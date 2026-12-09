@@ -134,12 +134,20 @@ function nodeText(nodes) {
 	return nodes.map(node => node.text ?? nodeText(node.children ?? [])).join('');
 }
 
-function linkify(nodes, insideLink = false) {
+function standaloneImage(source, start, end, href) {
+	const url = new URL(href);
+	if (url.protocol !== 'https:' || !/\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(url.pathname)) return false;
+	const lineStart = source.lastIndexOf('\n', start - 1) + 1;
+	const lineEnd = source.indexOf('\n', end);
+	return !source.slice(lineStart, start).trim() && !source.slice(end, lineEnd === -1 ? source.length : lineEnd).trim();
+}
+
+function linkify(nodes, source, insideLink = false) {
 	return nodes.flatMap(node => {
 		if (node.tag !== 'text') {
 			const link = node.tag === 'url';
 			if (link) node.href = insideLink ? null : bbcodeUrl(node.argument ?? nodeText(node.children));
-			if (node.children) node.children = linkify(node.children, insideLink || link);
+			if (node.children) node.children = linkify(node.children, source, insideLink || link);
 			return [node];
 		}
 		if (insideLink) return [node];
@@ -151,7 +159,9 @@ function linkify(nodes, insideLink = false) {
 			const href = bbcodeUrl(text);
 			if (!href) continue;
 			if (match.index > position) parts.push({ tag: 'text', text: node.text.slice(position, match.index), start: node.start + position });
-			parts.push({ tag: 'url', href, automatic: true, start: node.start + match.index, children: [{ tag: 'text', text, start: node.start + match.index }] });
+			const start = node.start + match.index;
+			const image = standaloneImage(source, start, start + text.length, href);
+			parts.push({ tag: 'url', href, automatic: true, image, start, children: [{ tag: 'text', text, start }] });
 			position = match.index + text.length;
 		}
 		if (position < node.text.length) parts.push({ tag: 'text', text: node.text.slice(position), start: node.start + position });
@@ -262,7 +272,7 @@ export function parseBBCode(source) {
 
 	append(source.slice(position), position);
 	while (stack.length > 1) preserveUnclosed();
-	return linkify(root.children);
+	return linkify(root.children, source);
 }
 
 const keepAChangelogHeading = /^(?:##[ \t]+\[?(?:unreleased|v?\d+\.\d+\.\d+)|###[ \t]+(?:added|changed|deprecated|removed|fixed|security)[ \t]*$)/im;

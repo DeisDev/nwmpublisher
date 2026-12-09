@@ -1,87 +1,77 @@
-<script>
-	import { onMount } from "svelte";
+<script context="module">
 	import { invoke } from '@tauri-apps/api/core';
-	import Modal from './Modal.svelte';
-	import { _ } from 'svelte-i18n';
-	import Logo from "./Logo.svelte";
-	export let active = false;
-	onMount(() => active = true);
+	import { taskError } from '../transactions.js';
 
-	const links = [
-		{ key: 'github_star_plz_i_need_a_job_maybe', href: 'https://github.com/DeisDev/nwmpublisher' },
-		{ key: 'vscode_glua_enhanced', href: 'https://marketplace.visualstudio.com/items?itemName=venner.vscode-glua-enhanced' },
-	];
+	const repositoryUrl = 'https://github.com/DeisDev/nwmpublisher';
+	const legacyPromptKey = 'nwmpublisher.github-star-prompt-shown';
 
-	async function openLink(event) {
-		const url = event.currentTarget.href;
+	export async function starAfterPublish({ result }, translate) {
+		if (result?.outcome !== 'published' || result.settingsError || result.translationFailures?.length || !document.hasFocus()) return null;
+		if (AppSettings.github_star_prompt_seen || (AppSettings.open_workshop_after_publish && !AppSettings.open_workshop_pages_in_app)) return null;
+
 		try {
-			await invoke('open_url', { url });
+			const previouslyShown = Boolean(localStorage.getItem(legacyPromptKey));
+			const claimed = await invoke('claim_github_star_prompt', { previouslyShown });
+			if (!claimed || !document.hasFocus()) return null;
 		} catch (error) {
-			console.error('Failed to open link:', url, error);
+			console.warn('Could not save GitHub star prompt state:', error);
+			return null;
 		}
-	}
 
-	function dismiss() {
-		active = false;
+		return {
+			message: translate('github_star_publish_done'),
+			label: translate('github_star'),
+			dismissible: true,
+			run: () => invoke('open_url', { url: repositoryUrl }).catch(error => taskError(translate('bbcode.link_failed', { values: { error: String(error) } }))),
+		};
 	}
 </script>
 
-<Modal id="github-star-modal" {active} cancel={dismiss}>
-	<Logo/>
-	<h2>{$_('enjoying_nwmpublisher')}<img src="/img/dog.gif"/></h2>
-	<p>
-		{#each links as link, index}
-			{#if index > 0}<br>{/if}
-			<span>{#each $_(link.key).split(/%(.+?)%/g) as part, partIndex}{#if partIndex % 2}<a class="color" href={link.href} on:click|preventDefault={openLink}>{part}</a>{:else}{part}{/if}{/each}</span>
-		{/each}
-	</p>
-	<button class="btn" type="button" on:click={dismiss}>{$_('done')}</button>
-</Modal>
+<script>
+	import { _ } from 'svelte-i18n';
+	import Star from '@lucide/svelte/icons/star';
+</script>
+
+<div class="support">
+	<p>{$_('github_star_hint')}</p>
+	<a href={repositoryUrl} target="_blank" rel="noopener noreferrer">
+		<Star size="1rem" aria-hidden="true"/>
+		{$_('github_star')}
+	</a>
+</div>
 
 <style>
-	:global(#github-star-modal > .hide-scroll) {
-		text-align: center;
-		padding: 1.5rem;
-		width: 31rem;
-		height: 31rem;
-	}
-	:global(#github-star-modal p) {
-		line-height: 2.4;
-	}
-
-	h2 img {
-		margin-left: .5rem;
-	}
-	h2 {
-		display: flex;
-		justify-content: center;
-		align-items: center;
-		margin-top: 0;
-	}
-
-	:global(#github-star-modal #logo) {
-		transform: rotate(-10deg);
-		margin-bottom: 1.5rem;
-		margin-top: 1rem;
-		width: 10rem;
-		height: auto;
-	}
-	.btn {
+	.support {
+		display: grid;
+		gap: .35rem;
+		justify-items: center;
 		width: 100%;
-		border: 0;
-		color: inherit;
-		font: inherit;
-		cursor: pointer;
-		background: var(--control);
-		box-shadow: 0px 0px 2px 0px rgb(0 0 0 / 40%);
-		border-radius: 4px;
-		padding: .7rem;
-		margin-top: 1rem;
-		display: flex;
+		padding-block-start: .5rem;
+		border-block-start: 1px solid var(--border);
+	}
+	p {
+		margin: 0;
+		color: var(--text-muted);
+		line-height: 1.35;
+	}
+	a {
+		display: inline-flex;
 		align-items: center;
 		justify-content: center;
+		gap: .45rem;
+		padding: .25rem .65rem;
+		border: 1px solid var(--border-strong);
+		border-radius: 4px;
+		background: var(--control);
+		color: var(--text);
+		text-decoration: none;
 	}
-	.btn:active {
-		background: var(--bg-raised);
+	a:hover {
+		background: var(--control-hover);
+		border-color: var(--neutral);
+	}
+	a:focus-visible {
+		outline: 2px solid #127cff;
+		outline-offset: 2px;
 	}
 </style>

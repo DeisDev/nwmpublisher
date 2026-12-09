@@ -402,6 +402,7 @@ pub struct Settings {
 	pub workshop_update_mode: WorkshopUpdateMode,
 	pub open_workshop_after_publish: bool,
 	pub open_workshop_pages_in_app: bool,
+	pub github_star_prompt_seen: bool,
 	pub changelogs: ChangelogSettings,
 	pub translations: HashMap<String, Translations>,
 
@@ -492,6 +493,7 @@ impl Default for Settings {
 			workshop_update_mode: WorkshopUpdateMode::Description,
 			open_workshop_after_publish: true,
 			open_workshop_pages_in_app: true,
+			github_star_prompt_seen: false,
 			changelogs: ChangelogSettings::default(),
 			translations: HashMap::new(),
 
@@ -604,6 +606,10 @@ impl Settings {
 		}
 		atomic_settings_write(path, &bytes)?;
 		Ok(())
+	}
+
+	fn mark_github_star_prompt_seen(&mut self) -> bool {
+		!std::mem::replace(&mut self.github_star_prompt_seen, true)
 	}
 
 	pub fn sanitize(&mut self) {
@@ -847,7 +853,7 @@ fn patched_settings(settings: &Settings, patch: serde_json::Map<String, serde_js
 	let metadata_name = patch.contains_key("extract_metadata_filename");
 	let preview_split = patch.contains_key("bbcode_preview_split");
 	for (key, value) in patch {
-		if !fields.contains_key(&key) || matches!(key.as_str(), "window_size" | "window_maximized" | "changelogs" | "translations" | "my_workshop_local_paths") {
+		if !fields.contains_key(&key) || matches!(key.as_str(), "window_size" | "window_maximized" | "changelogs" | "translations" | "my_workshop_local_paths" | "github_star_prompt_seen") {
 			return Err(format!("ERR_SETTINGS_FIELD:{}", key));
 		}
 		if let Some(range) = performance_range(&key) {
@@ -888,6 +894,15 @@ pub fn update_settings(patch: serde_json::Map<String, serde_json::Value>) -> Res
 	}
 	app_data!().send();
 	Ok(true)
+}
+
+#[tauri::command]
+pub fn claim_github_star_prompt(previously_shown: bool) -> Result<bool, String> {
+	let first = change_settings(|settings| Ok(settings.mark_github_star_prompt_seen()))?;
+	if first {
+		app_data!().send();
+	}
+	Ok(first && !previously_shown)
 }
 
 #[tauri::command]
@@ -1377,6 +1392,21 @@ mod tests {
 			assert_eq!(loaded.bbcode_steam_colors, enabled);
 			assert!(!loaded.sounds);
 		}
+	}
+
+	#[test]
+	fn github_star_prompt_seen_survives_reloading_settings() {
+		let root = tempfile::tempdir().unwrap();
+		let path = root.path().join("settings.json");
+		std::fs::write(&path, r#"{"sounds":false}"#).unwrap();
+		let mut settings = Settings::load(&path, false).unwrap();
+		assert!(!settings.github_star_prompt_seen);
+
+		assert!(settings.mark_github_star_prompt_seen());
+		settings.save_to(&path).unwrap();
+		let mut reloaded = Settings::load(&path, false).unwrap();
+		assert!(!reloaded.mark_github_star_prompt_seen());
+		assert!(!reloaded.sounds);
 	}
 
 	#[test]

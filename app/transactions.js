@@ -38,7 +38,7 @@ function acknowledge(id) {
 }
 
 class Transaction {
-	constructor(id, TASK_statusTextFn, cancellable = true) {
+	constructor(id, TASK_statusTextFn, cancellable = true, completionAction = null) {
 		if (id === null || id == undefined) return;
 
 		if (transactions[id]) return transactions[id];
@@ -49,6 +49,7 @@ class Transaction {
 		this.finished = false;
 		this.cancelled = false;
 		this.cancellable = cancellable;
+		this.completionAction = completionAction;
 		this.state = 'running';
 		this.cancelPending = false;
 		this.unconsumedEvents = [];

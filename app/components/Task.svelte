@@ -58,11 +58,16 @@
 		setTimeout(destroy, 500);
 	}
 
-	function finish() {
+	async function finish() {
 		if (finished || destroyed || expired) return;
 		finished = true;
 		if (transaction?.warnings?.length || transaction?.result?.cleanupWarnings?.length) return;
-		let delay = setTimeout(expire, action ? 6000 : 2500);
+		if (transaction?.completionAction) {
+			const completionAction = await transaction.completionAction(transaction, $_);
+			if (destroyed || expired) return;
+			action = completionAction;
+		}
+		let delay = setTimeout(expire, action?.dismissible ? 10000 : action ? 6000 : 2500);
 		subscriptions.push(() => clearTimeout(delay));
 	}
 
@@ -150,7 +155,7 @@
 				{$_('cancelled')}
 			{:else if finished}
 				{#if transaction}
-					<span class="error-message" title={warningText(transaction)}>{$_(transaction.warnings?.length || transaction.result?.cleanupWarnings?.length ? 'job_cleanup_warning' : 'done')}</span>
+					<span class="error-message" role={action?.dismissible ? 'status' : undefined} title={warningText(transaction)}>{action?.message ?? $_(transaction.warnings?.length || transaction.result?.cleanupWarnings?.length ? 'job_cleanup_warning' : 'done')}</span>
 				{:else if failed}
 					<span class="error-message" role="alert" title={statusTextFn}>{statusTextFn}</span>
 				{:else}
@@ -161,13 +166,18 @@
 			{/if}
 		</div>
 		{#if error || failed || transaction?.warnings?.length || transaction?.result?.cleanupWarnings?.length}
-			<div class="error-actions">
+			<div class="close-actions">
 				{#if transaction}<JobDiagnostics {transaction} context={{ task: statusTextFn(transaction) }}/>{/if}
 				<button type="button" on:click={expire} aria-label={$_('close')}><Cross class="icon" stroke-width="3"/></button>
 			</div>
 		{/if}
 		{#if action && !expired}
 			<button type="button" class="action" on:click={runAction}>{action.label}</button>
+			{#if action.dismissible}
+				<div class="close-actions">
+					<button type="button" on:click={expire} aria-label={$_('close')}><Cross class="icon" stroke-width="3"/></button>
+				</div>
+			{/if}
 		{/if}
 		{#if transaction && !finished && !cancelled && !expired}
 			<button type="button" id="cancel" disabled={!transaction.cancellable || transaction.cancelPending} aria-label={$_('cancel')} title={transaction.state === 'submitting' ? $_('publish_cannot_cancel') : $_('cancel')} on:click={cancel}><Cross class="icon" stroke-width="3"/></button>
@@ -180,8 +190,8 @@
 	.task.uncertain #status :global(#finished) { display: none; }
 	.task.uncertain #status :global(#error) { opacity: 1; transform: none; }
 	.error-message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; pointer-events: auto; }
-	.error-actions { display: flex; gap: .25rem; padding-right: .5rem; pointer-events: auto; }
-	.error-actions button { cursor: pointer; color: inherit; background: transparent; border: 0; }
+	.close-actions { display: flex; gap: .25rem; padding-right: .5rem; pointer-events: auto; }
+	.close-actions button { cursor: pointer; color: inherit; background: transparent; border: 0; }
 	.task .action { margin-inline-end: .6rem; padding: .35rem .7rem; border: 0; border-radius: 4px; background: rgb(0 0 0 / 30%); color: inherit; font: inherit; font-weight: 600; line-height: normal; cursor: pointer; pointer-events: auto; }
 	.task .action:hover { background: rgb(0 0 0 / 45%); }
 	.task .action:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }

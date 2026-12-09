@@ -27,7 +27,13 @@
 		<hr data-source-start={sourceMap ? node.start : undefined}/>
 	{:else if node.tag === 'url'}
 		{@const widget = widgets && node.automatic && node.href ? bbcodeWidget(node.href) : null}
-		{#if widget}
+		{#if node.image}
+			<BBCodeLink href={node.href}>
+				<BBCodeImage source={node.href} sourceStart={sourceMap ? node.start : undefined}>
+					<svelte:self nodes={node.children} {sourceMap} {steam}/>
+				</BBCodeImage>
+			</BBCodeLink>
+		{:else if widget}
 			<BBCodeWidget {widget} href={node.href} sourceStart={sourceMap ? node.start : undefined}/>
 		{:else if node.href}
 			{@const host = steam ? externalHost(node.href) : null}

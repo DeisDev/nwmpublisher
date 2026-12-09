@@ -95,6 +95,7 @@
 	//import ContentGenerator from '../pages/ContentGenerator.svelte';
 	import SidebarItem from './SidebarItem.svelte';
 	import Logo from './Logo.svelte';
+	import GitHubStar from './GitHubStar.svelte';
 	import ReportProblem from './ReportProblem.svelte';
 	import { browseOrigin, browseRequest } from '../browse.js';
 	import { collections, ensureCollections } from '../collections.js';
@@ -111,10 +112,10 @@
 	{/each}
 
 	<div id="credits" slot="footer">
-		<Logo/><br>
-		{AppData.name} v{AppData.version} by DeisDev "CatSniffer"<br>
-		<a tabindex="-1" href="https://github.com/DeisDev/nwmpublisher" target="_blank">{$_('github_star')}</a>&nbsp;🤩
+		<Logo/>
+		<span>{AppData.name} v{AppData.version} by DeisDev "CatSniffer"</span>
 		<ReportProblem/>
+		<GitHubStar/>
 	</div>
 </Sidebar>
 
@@ -131,23 +132,17 @@
 	}
 
 	#credits {
+		display: grid;
+		justify-items: center;
+		gap: .4rem;
+		padding: .65rem .4rem 0;
 		text-align: center;
 		font-size: .8rem;
-		padding-top: 1rem;
-		padding-bottom: 1rem;
-		line-height: 1.8em;
-	}
-	#credits a {
-		color: var(--text-faint);
-		transition: color .25s;
-	}
-	#credits a:hover {
-		color: var(--text);
+		line-height: 1.35;
 	}
 
 	:global(#nav-sidebar #logo) {
-		margin-bottom: .5rem;
-		width: min(calc(100% - 1rem), 50px);
+		width: min(100%, 2.5rem);
 		height: auto;
 	}
 </style>

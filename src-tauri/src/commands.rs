@@ -21,6 +21,7 @@ pub fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Sen
 		crate::transactions::snapshots::acknowledge_transaction,
 		crate::transactions::cancel_transaction,
 		crate::appdata::update_settings,
+		crate::appdata::claim_github_star_prompt,
 		crate::discord::discord_configured,
 		crate::discord::update_discord_presence,
 		crate::appdata::settings_recovery,

@@ -7,9 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Show linked images in descriptions.
+
 ### Changed
 
 - Tags are optional when publishing or updating addons.
+- Simplify problem reports and add feature suggestions.
+- Ask for a GitHub star once after publishing.
 
 ## [3.9.1] - 2026-11-21
 

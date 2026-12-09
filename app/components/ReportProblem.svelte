@@ -1,4 +1,5 @@
 <script>
+	import { tick } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { invoke } from '@tauri-apps/api/core';
 	import { writeText } from '@tauri-apps/plugin-clipboard-manager';
@@ -7,30 +8,38 @@
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import Bug from '@lucide/svelte/icons/bug';
 	import MonitorX from '@lucide/svelte/icons/monitor-x';
+	import Lightbulb from '@lucide/svelte/icons/lightbulb';
 	import LinkOut from '@lucide/svelte/icons/external-link';
+	import CircleHelp from '@lucide/svelte/icons/circle-help';
 	import X from '@lucide/svelte/icons/x';
 	import { translateError } from '../i18n';
 
-	const issues = 'https://github.com/DeisDev/nwmpublisher/issues/new';
+	const issues = 'https://github.com/DeisDev/nwmpublisher/issues';
 	// GitHub limits an issue to 65,536 characters, and the rest of the form needs some of them.
 	const longLog = 60000;
 
 	let open = false;
 	let root;
 	let toggleButton;
+	let heading;
 	let copying = false;
 	let copied = false;
 	let long = false;
 	let error = null;
 
 	function issueUrl(template) {
-		return issues + '?' + new URLSearchParams({ template, version: AppData.version });
+		return issues + '/new?' + new URLSearchParams({ template, version: AppData.version });
 	}
 
 	function toggle() {
-		open = !open;
+		if (open) {
+			close();
+			return;
+		}
 		copied = false;
 		error = null;
+		open = true;
+		tick().then(() => heading?.focus());
 	}
 
 	function close() {
@@ -79,33 +88,48 @@
 <svelte:window on:pointerdown={dismiss} on:keydown={onKeydown}/>
 
 <div class="report" bind:this={root}>
+	<button type="button" class="toggle" aria-expanded={open} aria-controls={open ? 'report-problem' : undefined} bind:this={toggleButton} on:click={toggle}>
+		<CircleHelp size="1rem" aria-hidden="true"/>{$_('report_problem')}
+	</button>
 	{#if open}
 		<div id="report-problem" class="popover" role="dialog" aria-labelledby="report-problem-title">
 			<header>
-				<h2 id="report-problem-title">{$_('report_problem')}</h2>
+				<h2 id="report-problem-title" tabindex="-1" bind:this={heading}>{$_('report_problem')}</h2>
 				<button type="button" class="close" aria-label={$_('close')} on:click={close}><X size="1rem"/></button>
 			</header>
-			<ol>
-				<li>
-					<span class="step">{$_('report_step_log')}</span>
-					<div class="row">
-						<button type="button" class="action primary" disabled={copying} on:click={copyLog} aria-live="polite">
-							{#if copied}<Check size="1rem"/>{$_('report_log_copied')}{:else}<Copy size="1rem"/>{$_('report_copy_log')}{/if}
-						</button>
-						<button type="button" class="action" on:click={openLogs}><FolderOpen size="1rem"/>{$_('settings.paths.open_logs')}</button>
-					</div>
-					{#if copied && long}<p class="note">{$_('report_log_long')}</p>{/if}
-					{#if error}<p class="note error" role="alert">{error}</p>{/if}
-				</li>
-				<li>
-					<span class="step">{$_('report_step_issue')}</span>
-					<a class="action link" href={issueUrl('1-bug.yml')} target="_blank"><Bug size="1rem"/><span>{$_('report_bug')}</span><LinkOut size=".8rem"/></a>
-					<a class="action link" href={issueUrl('2-crash-or-display.yml')} target="_blank"><MonitorX size="1rem"/><span>{$_('report_crash')}</span><LinkOut size=".8rem"/></a>
-				</li>
-			</ol>
+			<section>
+				<h3>{$_('report_step_log')}</h3>
+				<p class="note">{$_('report_log_help')}</p>
+				<div class="row">
+					<button type="button" class="action primary" disabled={copying} on:click={copyLog} aria-live="polite">
+						{#if copied}<Check size="1rem"/>{$_('report_log_copied')}{:else}<Copy size="1rem"/>{$_('report_copy_log')}{/if}
+					</button>
+					<button type="button" class="action" on:click={openLogs}><FolderOpen size="1rem"/>{$_('settings.paths.open_logs')}</button>
+				</div>
+				{#if copied && long}<p class="note">{$_('report_log_long')}</p>{/if}
+				{#if error}<p class="note error" role="alert">{error}</p>{/if}
+			</section>
+			<section>
+				<h3>{$_('report_choose')}</h3>
+				<a class="action link" href={issueUrl('1-bug.yml')} target="_blank" rel="noopener noreferrer">
+					<Bug size="1rem" aria-hidden="true"/>
+					<span><strong>{$_('report_bug')}</strong><small>{$_('report_bug_help')}</small></span>
+					<LinkOut size=".8rem" aria-hidden="true"/>
+				</a>
+				<a class="action link" href={issueUrl('2-crash-or-display.yml')} target="_blank" rel="noopener noreferrer">
+					<MonitorX size="1rem" aria-hidden="true"/>
+					<span><strong>{$_('report_crash')}</strong><small>{$_('report_crash_help')}</small></span>
+					<LinkOut size=".8rem" aria-hidden="true"/>
+				</a>
+				<div class="row report-links">
+					<a class="existing" href={issues} target="_blank" rel="noopener noreferrer">{$_('report_existing')}</a>
+					<a class="action suggestion" href={issues + '/new?template=3-suggestion.yml'} target="_blank" rel="noopener noreferrer">
+						<Lightbulb size=".9rem" aria-hidden="true"/>{$_('report_suggest_feature')}
+					</a>
+				</div>
+			</section>
 		</div>
 	{/if}
-	<button type="button" class="toggle" aria-expanded={open} aria-controls="report-problem" bind:this={toggleButton} on:click={toggle}>{$_('report_problem')}</button>
 </div>
 
 <style>
@@ -115,28 +139,33 @@
 		justify-content: center;
 	}
 	.toggle {
-		padding: 0;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: .4rem;
+		padding: .15rem .45rem;
 		border: 0;
+		border-radius: 4px;
 		background: none;
-		color: var(--text-faint);
+		color: var(--text-muted);
 		font: inherit;
-		line-height: inherit;
-		text-decoration: underline;
-		text-underline-offset: 5px;
 		cursor: pointer;
-		transition: color .25s;
 	}
 	.toggle:hover, .toggle[aria-expanded='true'] {
+		background: var(--fill);
 		color: var(--text);
 	}
 	.popover {
 		position: absolute;
 		inset-block-end: calc(100% + .5rem);
 		inset-inline-start: 0;
-		width: min(19rem, calc(100vw - 2rem));
-		padding: .9rem;
+		box-sizing: border-box;
+		width: min(22rem, calc(100vw - 2rem));
+		max-height: calc(100vh - 13.5rem);
+		overflow-y: auto;
+		padding: .8rem;
 		border: 1px solid var(--border-strong);
-		border-radius: 4px;
+		border-radius: 6px;
 		background: var(--bg-raised);
 		box-shadow: 0 6px 18px #0008;
 		color: var(--text);
@@ -152,22 +181,18 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: .95rem;
+		font-size: 1rem;
 	}
-	ol {
-		display: flex;
-		flex-direction: column;
-		gap: .75rem;
-		margin: .5rem 0 0;
-		padding-inline-start: 1.1rem;
+	h3 {
+		margin: 0;
+		font-size: .85rem;
 	}
-	li {
-		display: flex;
-		flex-direction: column;
-		gap: .4rem;
-	}
-	.step {
-		color: var(--text-soft);
+	section {
+		display: grid;
+		gap: .35rem;
+		margin-block-start: .55rem;
+		padding-block-start: .55rem;
+		border-block-start: 1px solid var(--border);
 	}
 	.row {
 		display: flex;
@@ -178,7 +203,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: .45rem;
-		padding: .5rem .65rem;
+		padding: .4rem .65rem;
 		border: 0;
 		border-radius: 4px;
 		background: var(--control);
@@ -202,8 +227,28 @@
 		opacity: .6;
 		cursor: default;
 	}
-	.link span {
-		flex: 1;
+	.link {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		gap: .65rem;
+		border: 1px solid var(--border);
+	}
+	.link small {
+		display: block;
+		color: var(--text-muted);
+		font-size: .8rem;
+	}
+	.report-links {
+		align-items: center;
+		justify-content: space-between;
+	}
+	.action.suggestion {
+		padding: .1rem .45rem;
+		border: 1px solid var(--border);
+	}
+	.existing {
+		color: var(--link);
+		text-underline-offset: 3px;
 	}
 	.note {
 		margin: 0;

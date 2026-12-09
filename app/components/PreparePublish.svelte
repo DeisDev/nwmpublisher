@@ -28,6 +28,7 @@
 	import ChangelogDefaults from './ChangelogDefaults.svelte';
 	import { writable } from 'svelte/store';
 	import { Transaction } from '../transactions';
+	import { starAfterPublish } from './GitHubStar.svelte';
 	import { showInBrowse } from '../browse.js';
 	import { formatSize } from '../format.js';
 	import Loading from './Loading.svelte';
@@ -452,7 +453,7 @@
 					data: formatSize((transaction.progress / 100) * gmaSize),
 					dataTotal: formatSize(gmaSize)
 				}});
-			});
+			}, true, starAfterPublish);
 
 			transaction.listen(event => {
 				if (event.finished) {

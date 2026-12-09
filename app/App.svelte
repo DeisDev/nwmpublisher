@@ -3,7 +3,6 @@
 	import TasksOverlay from './components/TasksOverlay.svelte';
 	import Navbar from './components/Navbar.svelte';
 	import NavSidebar, { pages, activeItem } from './components/NavSidebar.svelte';
-	import GitHubStar from './components/GitHubStar.svelte';
 	import ContextMenuContainer from './components/ContextMenuContainer.svelte';
 	import MigrateSettings from './components/MigrateSettings.svelte';
 	import RecoverSettings from './components/RecoverSettings.svelte';
@@ -56,9 +55,6 @@
 		{/each}
 	</div>
 
-	{#if AppData.open_count === 5}
-		<GitHubStar/>
-	{/if}
 
 	{#if migrateSettings}
 		<MigrateSettings bind:active={migrateSettings}/>

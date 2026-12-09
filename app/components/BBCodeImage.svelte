@@ -1,24 +1,14 @@
 <script>
 	import { _ } from 'svelte-i18n';
+	import { bbcodeUrl } from '../bbcode';
 
 	export let source;
 	export let sourceStart = undefined;
 	let failed = false;
 	let src;
 	$: {
-		src = imageUrl(source);
+		src = bbcodeUrl(source);
 		failed = false;
-	}
-
-	function imageUrl(value) {
-		let url;
-		try {
-			url = new URL(value.trim());
-		} catch (error) {
-			if (error instanceof TypeError) return null;
-			throw error;
-		}
-		return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
 	}
 </script>
 
@@ -26,7 +16,7 @@
 	{#if !src}
 		<span class="image-error" title={source} data-source-start={sourceStart}>{$_('bbcode.image_invalid')}</span>
 	{:else if failed}
-		<span class="image-error" title={src} data-source-start={sourceStart}>{$_('bbcode.image_failed')}</span>
+		<slot><span class="image-error" title={src} data-source-start={sourceStart}>{$_('bbcode.image_failed')}</span></slot>
 	{:else}
 		<img {src} data-source-start={sourceStart} alt={$_('bbcode.img')} title={src} decoding="async" referrerpolicy="no-referrer" on:error={() => failed = true}/>
 	{/if}
