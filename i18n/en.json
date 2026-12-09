@@ -1243,7 +1243,6 @@
 		"type_invalid": "\"{value}\" is not an addon type. Use one of: {values}",
 		"tag_invalid": "\"{value}\" is not an addon tag. Use up to 3 of: {values}",
 		"too_many_tags": "Use at most 3 tags.",
-		"tags_missing": "Choose at least one tag with --tags or in addon.json.",
 		"addon_json_invalid": "Could not read \"{path}\": {error}",
 		"output_failed": "Could not write the output: {error}",
 		"packed": "Packed to \"{path}\"",

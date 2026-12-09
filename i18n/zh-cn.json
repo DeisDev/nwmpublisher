@@ -1236,7 +1236,6 @@
 		"type_invalid": "“{value}”不是模组类型。请使用以下之一：{values}",
 		"tag_invalid": "“{value}”不是模组标签。请从以下选择最多 3 个：{values}",
 		"too_many_tags": "最多使用 3 个标签。",
-		"tags_missing": "请用 --tags 或在 addon.json 中至少选择一个标签。",
 		"addon_json_invalid": "无法读取“{path}”：{error}",
 		"output_failed": "无法写入输出：{error}",
 		"packed": "已打包到“{path}”",

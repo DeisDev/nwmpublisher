@@ -1236,7 +1236,6 @@
 		"type_invalid": "\"{value}\"은(는) 애드온 타입이 아닙니다. 다음 중 하나를 사용하세요: {values}",
 		"tag_invalid": "\"{value}\"은(는) 애드온 태그가 아닙니다. 다음 중 최대 3개를 사용하세요: {values}",
 		"too_many_tags": "태그는 최대 3개까지 사용할 수 있습니다.",
-		"tags_missing": "--tags 또는 addon.json에서 태그를 하나 이상 선택하세요.",
 		"addon_json_invalid": "\"{path}\"을(를) 읽을 수 없습니다: {error}",
 		"output_failed": "출력을 쓸 수 없습니다: {error}",
 		"packed": "\"{path}\"(으)로 패킹했습니다",

@@ -1236,7 +1236,6 @@
 		"type_invalid": "«{value}» — не тип дополнения. Используйте один из: {values}",
 		"tag_invalid": "«{value}» — не метка дополнения. Используйте до 3 из: {values}",
 		"too_many_tags": "Используйте не больше 3 меток.",
-		"tags_missing": "Выберите хотя бы одну метку через --tags или в addon.json.",
 		"addon_json_invalid": "Не удалось прочитать «{path}»: {error}",
 		"output_failed": "Не удалось записать вывод: {error}",
 		"packed": "Упаковано в «{path}»",

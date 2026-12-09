@@ -1236,7 +1236,6 @@
 		"type_invalid": "\"{value}\" is geen addontype. Gebruik een van: {values}",
 		"tag_invalid": "\"{value}\" is geen addontag. Gebruik maximaal 3 van: {values}",
 		"too_many_tags": "Gebruik maximaal 3 tags.",
-		"tags_missing": "Kies minstens één tag met --tags of in addon.json.",
 		"addon_json_invalid": "Kan \"{path}\" niet lezen: {error}",
 		"output_failed": "Kan de uitvoer niet schrijven: {error}",
 		"packed": "Ingepakt naar \"{path}\"",

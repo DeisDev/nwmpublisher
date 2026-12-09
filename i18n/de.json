@@ -1236,7 +1236,6 @@
 		"type_invalid": "„{value}“ ist kein Addon-Typ. Verwende einen von: {values}",
 		"tag_invalid": "„{value}“ ist kein Addon-Tag. Verwende bis zu 3 von: {values}",
 		"too_many_tags": "Verwende höchstens 3 Tags.",
-		"tags_missing": "Wähle mindestens einen Tag mit --tags oder in addon.json.",
 		"addon_json_invalid": "„{path}“ konnte nicht gelesen werden: {error}",
 		"output_failed": "Die Ausgabe konnte nicht geschrieben werden: {error}",
 		"packed": "Gepackt nach \"{path}\"",

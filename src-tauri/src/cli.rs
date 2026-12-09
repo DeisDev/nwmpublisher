@@ -430,9 +430,6 @@ fn connect_steam() -> Result<(), String> {
 
 fn publish(folder: &Path, matches: &ArgMatches) -> Result<(), String> {
 	let AddonDetails { folder, title, addon_type, tags, ignore } = addon_details(folder, matches)?;
-	if tags.is_empty() {
-		return Err(english::text("cli.tags_missing").to_owned());
-	}
 	let description = match matches.get_one::<PathBuf>("description-file") {
 		Some(path) => {
 			let text = std::fs::read_to_string(path).map_err(|error| IoError::new("read description", path, error).to_string())?;
@@ -547,6 +544,21 @@ mod tests {
 		assert_eq!(canonical(&ADDON_TYPES, "servercontent").as_deref(), Some("ServerContent"));
 		assert_eq!(canonical(&ADDON_TAGS, " Fun ").as_deref(), Some("fun"));
 		assert_eq!(canonical(&ADDON_TAGS, "cars"), None);
+	}
+
+	#[test]
+	fn publish_accepts_addon_json_without_tags() {
+		let folder = tempfile::tempdir().unwrap();
+		std::fs::write(folder.path().join("addon.json"), r#"{"title":"Addon","type":"tool"}"#).unwrap();
+		let description = folder.path().join("missing-description.txt");
+		let matches = command().try_get_matches_from([
+			std::ffi::OsStr::new("nwmpublisher"),
+			std::ffi::OsStr::new("--publish"),
+			folder.path().as_os_str(),
+			std::ffi::OsStr::new("--description-file"),
+			description.as_os_str(),
+		]).unwrap();
+		assert!(publish(folder.path(), &matches).unwrap_err().starts_with("read description"));
 	}
 
 	#[test]

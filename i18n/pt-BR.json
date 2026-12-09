@@ -1236,7 +1236,6 @@
 		"type_invalid": "\"{value}\" não é um tipo de addon. Use um destes: {values}",
 		"tag_invalid": "\"{value}\" não é uma tag de addon. Use até 3 destas: {values}",
 		"too_many_tags": "Use no máximo 3 tags.",
-		"tags_missing": "Escolha pelo menos uma tag com --tags ou no addon.json.",
 		"addon_json_invalid": "Não foi possível ler \"{path}\": {error}",
 		"output_failed": "Não foi possível gravar a saída: {error}",
 		"packed": "Empacotado em \"{path}\"",

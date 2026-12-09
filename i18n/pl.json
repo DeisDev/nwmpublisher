@@ -1236,7 +1236,6 @@
 		"type_invalid": "„{value}” nie jest typem dodatku. Użyj jednego z: {values}",
 		"tag_invalid": "„{value}” nie jest tagiem dodatku. Użyj maksymalnie 3 z: {values}",
 		"too_many_tags": "Użyj maksymalnie 3 tagów.",
-		"tags_missing": "Wybierz co najmniej jeden tag za pomocą --tags lub w addon.json.",
 		"addon_json_invalid": "Nie można odczytać „{path}”: {error}",
 		"output_failed": "Nie można zapisać wyniku: {error}",
 		"packed": "Spakowano do \"{path}\"",

@@ -1236,7 +1236,6 @@
 		"type_invalid": "«{value}» — не тип аддона. Використайте один із: {values}",
 		"tag_invalid": "«{value}» — не тег аддона. Використайте до 3 із: {values}",
 		"too_many_tags": "Використайте не більше 3 тегів.",
-		"tags_missing": "Виберіть принаймні один тег через --tags або в addon.json.",
 		"addon_json_invalid": "Не вдалося прочитати «{path}»: {error}",
 		"output_failed": "Не вдалося записати вивід: {error}",
 		"packed": "Запаковано в «{path}»",

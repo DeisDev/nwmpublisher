@@ -1236,7 +1236,6 @@
 		"type_invalid": "\"{value}\" bir eklenti türü değil. Şunlardan birini kullan: {values}",
 		"tag_invalid": "\"{value}\" bir eklenti etiketi değil. Şunlardan en fazla 3 tanesini kullan: {values}",
 		"too_many_tags": "En fazla 3 etiket kullan.",
-		"tags_missing": "--tags ile veya addon.json içinde en az bir etiket seç.",
 		"addon_json_invalid": "\"{path}\" okunamadı: {error}",
 		"output_failed": "Çıktı yazılamadı: {error}",
 		"packed": "\"{path}\" konumuna paketlendi",

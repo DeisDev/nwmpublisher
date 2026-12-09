@@ -242,7 +242,7 @@ your **Ignored File Patterns** setting are also skipped. `--pack` saves `FOLDER.
 folder unless you pass `--out`.
 
 `--publish` needs Steam running and signed in. Without `--update ID` it creates a new Workshop
-item, which needs at least one tag and gets the default icon unless you pass `--icon`. With
+item with the default icon unless you pass `--icon`. Tags are optional. With
 `--update ID`, the Workshop title stays the same, and the description and icon change only if you
 pass new ones. It prints the item's link when done. If Steam doesn't confirm the result, open
 the app to review it before trying again.

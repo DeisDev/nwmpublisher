@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Tags are optional when publishing or updating addons.
+
 ## [3.9.1] - 2026-11-21
 
 ### Added
