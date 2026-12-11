@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Remove colored strips from warnings and selections.
 - Ask for a GitHub star once after publishing.
 
+### Fixed
+
+- Select addons in a collection with Shift-click or Ctrl-click (Command-click on Mac).
+
 ## [3.9.1] - 2026-11-21
 
 ### Added

@@ -3,6 +3,7 @@
 	import { Channel, invoke } from '@tauri-apps/api/core';
 	import * as dialog from '@tauri-apps/plugin-dialog';
 	import { createEventDispatcher, onDestroy } from 'svelte';
+	import { on } from 'svelte/events';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Eye from '@lucide/svelte/icons/eye';
@@ -15,7 +16,7 @@
 	import X from '@lucide/svelte/icons/x';
 	import ImagePlus from '@lucide/svelte/icons/image-plus';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
-	import ListMinus from '@lucide/svelte/icons/list-minus';
+	import ListX from '@lucide/svelte/icons/list-x';
 	import Square from '@lucide/svelte/icons/square';
 	import Copy from '@lucide/svelte/icons/copy';
 	import FolderSync from '@lucide/svelte/icons/folder-sync';
@@ -135,6 +136,7 @@
 	let itemQuery = '';
 	let itemSort = 'order';
 	let selectedItems = new Set();
+	let selectionAnchor = null;
 	$: shownItems = sortItems(items, entries, itemQuery, itemSort);
 
 	function sortItems(items, entries, query, sort) {
@@ -147,10 +149,67 @@
 	}
 
 	function toggleItem(item, checked) {
+		selectionAnchor = item;
 		const next = new Set(selectedItems);
 		if (checked) next.add(item);
 		else next.delete(item);
 		selectedItems = next;
+	}
+
+	function replaceSelection(list) {
+		selectedItems = new Set(list);
+		selectionAnchor = null;
+	}
+
+	function selectRange(item, fallback = item) {
+		if (!shownItems.includes(selectionAnchor)) selectionAnchor = fallback;
+		const anchor = shownItems.indexOf(selectionAnchor);
+		const end = shownItems.indexOf(item);
+		const range = shownItems.slice(Math.min(anchor, end), Math.max(anchor, end) + 1);
+		selectedItems = new Set([...selectedItems, ...range]);
+	}
+
+	function selectCheckbox(event) {
+		const checkbox = event.currentTarget;
+		if (event.shiftKey && !event.altKey) {
+			selectRange(checkbox.value);
+			checkbox.checked = true;
+		} else toggleItem(checkbox.value, checkbox.checked);
+	}
+
+	function checkboxForRowClick(event) {
+		if (locked || event.defaultPrevented || event.altKey || event.button !== 0 || event.target.closest('button, input')) return null;
+		return event.target.closest('li')?.querySelector('input[type=checkbox]');
+	}
+
+	function selectWithModifiers(list) {
+		const stopMousedown = on(list, 'mousedown', event => {
+			if (event.shiftKey && checkboxForRowClick(event)) event.preventDefault();
+		});
+		const stopClick = on(list, 'click', event => {
+			if (!event.shiftKey && !event.ctrlKey && !event.metaKey) return;
+			const checkbox = checkboxForRowClick(event);
+			if (!checkbox) return;
+			event.preventDefault();
+			const item = checkbox.value;
+			if (event.shiftKey) selectRange(item);
+			else toggleItem(item, !selectedItems.has(item));
+			checkbox.focus({ preventScroll: true });
+		});
+		return { destroy() { stopMousedown(); stopClick(); } };
+	}
+
+	function extendSelection(event) {
+		if (locked || !event.shiftKey || event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+		const checkbox = event.currentTarget;
+		const row = checkbox.closest('li');
+		const adjacent = event.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+		event.preventDefault();
+		const next = adjacent?.querySelector('input[type=checkbox]');
+		if (!next) return;
+		selectRange(next.value, checkbox.value);
+		next.focus({ preventScroll: true });
+		next.scrollIntoView({ block: 'nearest' });
 	}
 
 	function addItems(list) {
@@ -167,6 +226,7 @@
 		const remove = new Set(list);
 		items = items.filter(item => !remove.has(item));
 		selectedItems = new Set([...selectedItems].filter(item => !remove.has(item)));
+		if (remove.has(selectionAnchor)) selectionAnchor = null;
 		toSubscribe = new Set([...toSubscribe].filter(item => !remove.has(item)));
 	}
 
@@ -285,7 +345,7 @@
 		visibility = original.visibility;
 		items = [...original.items];
 		preview = null;
-		selectedItems = new Set();
+		replaceSelection([]);
 		toSubscribe = new Set();
 		historyKey++;
 	}
@@ -651,10 +711,10 @@
 					{#each itemSortOptions as value}<option {value}>{$_('collections_items_sort_' + value)}</option>{/each}
 				</select>
 				<div class="item-selection" role="group" aria-label={$_('collections_item_selection')}>
-					<button type="button" class="icon-button" disabled={locked || !shownItems.length} aria-label={$_('collections_select_shown')} use:tippy={$_('collections_select_shown')} on:click={() => selectedItems = new Set(shownItems)}><ListChecks size="1rem"/></button>
-					<button type="button" class="icon-button" disabled={!selectedItems.size} aria-label={$_('clear_selection_label')} use:tippy={$_('clear_selection_label')} on:click={() => selectedItems = new Set()}><Square size="1rem"/></button>
+					<button type="button" class="icon-button" disabled={locked || !shownItems.length} aria-label={$_('collections_select_shown')} use:tippy={$_('collections_select_shown')} on:click={() => replaceSelection(shownItems)}><ListChecks size="1rem"/></button>
+					<button type="button" class="icon-button" disabled={!selectedItems.size} aria-label={$_('clear_selection_label')} use:tippy={$_('clear_selection_label')} on:click={() => replaceSelection([])}><Square size="1rem"/></button>
 					<button type="button" class="toolbar-action" disabled={!selectedItems.size} aria-label={$_('copy_workshop_ids')} use:tippy={$_('copy_workshop_ids')} on:click={() => copyWorkshopIds(items.filter(item => selectedItems.has(item)))}><Copy size="1rem"/><span>{$_('copy_workshop_ids')}</span></button>
-					<button type="button" class="icon-button" disabled={locked || !selectedItems.size} aria-label={$_('collections_remove_selected', { values: { count: selectedItems.size } })} use:tippy={$_('collections_remove_selected', { values: { count: selectedItems.size } })} on:click={() => removeItems([...selectedItems])}><ListMinus size="1rem"/></button>
+					<button type="button" class="icon-button" disabled={locked || !selectedItems.size} aria-label={$_('collections_remove_selected', { values: { count: selectedItems.size } })} use:tippy={$_('collections_remove_selected', { values: { count: selectedItems.size } })} on:click={() => removeItems([...selectedItems])}><ListX size="1rem"/></button>
 				</div>
 				<button type="button" class="toolbar-action" disabled={locked || pasting} aria-label={$_('collections_paste_label')} use:tippy={$_('collections_paste_label')} on:click={() => pasteInput.focus()}><Plus size="1rem"/><span>{$_('collections_paste_label')}</span></button>
 			</div>
@@ -665,10 +725,10 @@
 			{:else if !shownItems.length}
 				<div class="empty">{$_('collections_no_item_matches')}</div>
 			{/if}
-			<ul class="items">
+			<ul class="items" use:selectWithModifiers>
 				{#each shownItems as item (item)}
-					<CollectionItemRow id={item} entry={entries.get(item)} pending={!originalSet.has(item)} willSubscribe={toSubscribe.has(item)} note={duplicates.has(item) ? $_('collections_also_in', { values: { names: otherNames(item) } }) : ''}>
-						<input slot="start" type="checkbox" checked={selectedItems.has(item)} disabled={locked} on:change={event => toggleItem(item, event.currentTarget.checked)} aria-label={$_('collections_select_item', { values: { title: entries.get(item)?.title ?? item } })}/>
+					<CollectionItemRow id={item} entry={entries.get(item)} selected={selectedItems.has(item)} pending={!originalSet.has(item)} willSubscribe={toSubscribe.has(item)} note={duplicates.has(item) ? $_('collections_also_in', { values: { names: otherNames(item) } }) : ''}>
+						<input slot="start" type="checkbox" value={item} checked={selectedItems.has(item)} disabled={locked} on:keydown={extendSelection} on:click={selectCheckbox} aria-label={$_('collections_select_item', { values: { title: entries.get(item)?.title ?? item } })}/>
 						<button type="button" class="icon-button" disabled={locked} on:click={() => removeItems([item])} aria-label={$_('collections_remove_item', { values: { title: entries.get(item)?.title ?? item } })}><X size="1rem"/></button>
 					</CollectionItemRow>
 				{/each}
@@ -738,7 +798,7 @@
 				{#each [['unavailable', unavailable], ['banned', banned], ['unsupported', unsupported]] as [kind, list] (kind)}
 					{#if list.length}
 						<section>
-							<div class="group-heading"><h3>{$_('collections_problem_' + kind)} <span class="count">{list.length}</span></h3><button type="button" disabled={locked} on:click={() => removeItems(list)}><ListMinus size="1rem"/>{$_('collections_remove_all', { values: { count: list.length } })}</button></div>
+							<div class="group-heading"><h3>{$_('collections_problem_' + kind)} <span class="count">{list.length}</span></h3><button type="button" disabled={locked} on:click={() => removeItems(list)}><ListX size="1rem"/>{$_('collections_remove_all', { values: { count: list.length } })}</button></div>
 							<p class="hint">{$_('collections_problem_' + kind + '_help')}</p>
 							<ul class="items">
 								{#each list as item (item)}

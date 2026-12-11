@@ -9,11 +9,12 @@
 	export let id;
 	export let entry = null;
 	export let pending = false;
+	export let selected = false;
 	export let willSubscribe = false;
 	export let note = '';
 </script>
 
-<li class:pending data-preview-host>
+<li class:pending class:selected data-preview-host>
 	<slot name="start"></slot>
 	{#if entry?.previewUrl}<span class="thumbnail"><PreviewImage src={entry.previewUrl}/></span>{:else}<div class="image-placeholder" aria-hidden="true">?</div>{/if}
 	<div class="text">
@@ -27,6 +28,7 @@
 <style>
 	li { display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem; background: var(--bg-preview); border-radius: 4px; margin-bottom: .5rem; }
 	li.pending { background: color-mix(in srgb, var(--neutral) 12%, var(--bg-preview)); }
+	li.selected { background: color-mix(in srgb, var(--neutral) 18%, var(--bg-preview)); box-shadow: inset 0 0 0 2px var(--neutral); }
 	.thumbnail, .image-placeholder { width: 2.6rem; height: 2.6rem; border-radius: 4px; flex-shrink: 0; overflow: hidden; background: var(--control); }
 	.image-placeholder { display: grid; place-items: center; color: var(--text-muted); }
 	.text { min-width: 0; flex: 1; }

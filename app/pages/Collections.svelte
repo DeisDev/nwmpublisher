@@ -13,7 +13,6 @@
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import GitCompare from '@lucide/svelte/icons/git-compare';
-	import ListMinus from '@lucide/svelte/icons/list-minus';
 	import Search from '@lucide/svelte/icons/search';
 	import ListX from '@lucide/svelte/icons/list-x';
 	import CircleStop from '@lucide/svelte/icons/circle-stop';
@@ -385,7 +384,7 @@
 				</div>
 			</div>
 			<div class="toolbar-actions">
-				<button type="button" class="toolbar-button" disabled={!$collections.loaded} on:click={() => openRemove()} aria-label={$_('collections_remove_everywhere')} use:tippy={$_('collections_remove_everywhere')}><ListMinus size="1rem"/><span class="toolbar-label">{$_('collections_remove_everywhere')}</span></button>
+				<button type="button" class="toolbar-button" disabled={!$collections.loaded} on:click={() => openRemove()} aria-label={$_('collections_remove_everywhere')} use:tippy={$_('collections_remove_everywhere')}><ListX size="1rem"/><span class="toolbar-label">{$_('collections_remove_everywhere')}</span></button>
 				<button type="button" class="toolbar-button" class:active={selecting} aria-label={$_(selecting ? 'done' : 'select')} use:tippy={$_(selecting ? 'done' : 'select')} disabled={!all.length} on:click={toggleSelecting}>
 					{#if selecting}<Check size="1rem"/>{:else}<SquareCheck size="1rem"/>{/if}
 					<span class="toolbar-label">{$_(selecting ? 'done' : 'select')}</span>
@@ -496,7 +495,7 @@
 			{#each removing.failures as failure}<p class="error-text" role="alert"><strong>{failure.title}</strong>: {failure.error}</p>{/each}
 			<div class="actions">
 				<button type="button" disabled={removing.busy} on:click={cancelRemove}>{$_(removing.failures.length ? 'close' : 'cancel')}</button>
-				<button type="button" class="danger" disabled={removing.busy || !removing.entry || !removing.targets.size} on:click={removeEverywhere}>{#if removing.busy}<Loading inline size="1rem"/>{:else}<ListMinus size="1rem"/>{/if}{$_('collections_remove_from', { values: { count: removing.targets.size } })}</button>
+				<button type="button" class="danger" disabled={removing.busy || !removing.entry || !removing.targets.size} on:click={removeEverywhere}>{#if removing.busy}<Loading inline size="1rem"/>{:else}<ListX size="1rem"/>{/if}{$_('collections_remove_from', { values: { count: removing.targets.size } })}</button>
 			</div>
 		</div>
 	</Modal>
