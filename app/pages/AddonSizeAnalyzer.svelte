@@ -1025,7 +1025,7 @@
 </div>
 
 <section bind:this={main}>
-	<div class="toolbar">
+	<div class="page-toolbar">
 		<div class="heading">
 			{#if analysis}
 				{#if zoomTag}
@@ -1046,8 +1046,8 @@
 				<span class="total">{$_('size_analyzer')}</span>
 			{/if}
 		</div>
-		<div class="controls">
-			<div class="search">
+		<div class="toolbar-controls">
+			<div class="toolbar-search">
 				<Search size="1rem"/>
 				<input type="search" bind:value={query} bind:this={searchInput} placeholder={$_('analyzer_search')} aria-label={$_('analyzer_search')} on:keydown={searchKeydown}/>
 			</div>
@@ -1055,7 +1055,7 @@
 				<input type="checkbox" checked={folders} on:change={e => toggleFolders(e.currentTarget.checked)}/>
 				{$_('analyzer_include_folders')}
 			</label>
-			<button type="button" on:click={refresh} title={$_('analyzer_refresh')} aria-label={$_('analyzer_refresh')}>
+			<button type="button" class="toolbar-button" on:click={refresh} title={$_('analyzer_refresh')} aria-label={$_('analyzer_refresh')}>
 				<RefreshCw size="1rem"/>
 			</button>
 		</div>
@@ -1119,27 +1119,8 @@
 		min-height: 0;
 	}
 
-	.toolbar {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: .75rem;
-		padding: 1rem 1.5rem 0;
-	}
-	.heading {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: .4rem;
-		margin-inline-end: auto;
-		min-width: 0;
-	}
-	.controls {
-		display: flex;
-		align-items: center;
-		gap: .5rem;
-	}
-	.toolbar button {
+	.heading { display: flex; align-items: center; gap: .4rem; min-inline-size: 0; max-inline-size: 45%; white-space: nowrap; }
+	.page-toolbar button {
 		display: inline-flex;
 		align-items: center;
 		gap: .4rem;
@@ -1151,42 +1132,18 @@
 		font: inherit;
 		cursor: pointer;
 	}
-	.toolbar button:hover {
+	.page-toolbar button:hover {
 		background: var(--control-hover);
 	}
-	.toolbar button.plain {
+	.page-toolbar button.plain {
 		margin-inline-start: -.75rem;
 		border-color: transparent;
 		background: none;
 	}
-	.toolbar button.plain:hover {
+	.page-toolbar button.plain:hover {
 		background: var(--control);
 	}
-	.search {
-		display: flex;
-		align-items: center;
-		gap: .5rem;
-		padding-inline-start: .6rem;
-		border: 1px solid var(--border-strong);
-		border-radius: 4px;
-		background: var(--control);
-		color: var(--text-muted);
-	}
-	.search input {
-		min-width: 12rem;
-		padding: .6rem .75rem .6rem 0;
-		border: 0;
-		background: none;
-		color: var(--text);
-		font: inherit;
-	}
-	.search input:focus-visible {
-		outline: none;
-	}
-	.search:focus-within {
-		outline: 2px solid var(--text);
-		outline-offset: 2px;
-	}
+	.page-toolbar .plain { min-inline-size: 0; }
 	.folders {
 		display: flex;
 		align-items: center;
@@ -1194,7 +1151,7 @@
 		padding-inline: .25rem;
 		cursor: pointer;
 	}
-	.toolbar button:focus-visible, .folders input:focus-visible {
+	.page-toolbar button:focus-visible, .folders input:focus-visible {
 		outline: 2px solid var(--text);
 		outline-offset: 2px;
 	}
@@ -1202,9 +1159,7 @@
 	.total {
 		font-weight: 600;
 	}
-	.count {
-		color: var(--text-muted);
-	}
+	.count { color: var(--text-muted); min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
 
 	.legend {
 		display: flex;

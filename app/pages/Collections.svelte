@@ -1,9 +1,12 @@
 <script>
+	import Square from '@lucide/svelte/icons/square';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import { _, locale } from 'svelte-i18n';
+	import ToolbarSort from '../components/ToolbarSort.svelte';
+	import { tippy } from '../tippy.js';
 	import { Channel, invoke } from '@tauri-apps/api/core';
 	import { get } from 'svelte/store';
 	import Filter from '@lucide/svelte/icons/list-filter';
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import SquareCheck from '@lucide/svelte/icons/square-check';
 	import Check from '@lucide/svelte/icons/check';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -32,6 +35,7 @@
 	let saved = { visibility, sort };
 	let saveRequest = 0;
 	let filtersOpen = false;
+	$: filterLabel = $_('toolbar_filter_count', { values: { label: $_('workshop_filters'), shown: visibility.length, total: visibilityOptions.length } });
 	let filterMenu;
 	let filterButton;
 	let query = '';
@@ -354,58 +358,58 @@
 	<CollectionCompare left={byId.get(view.ids[0])} right={byId.get(view.ids[1])} on:close={() => view = null}/>
 {:else}
 	<section class="collections">
-		<div class="toolbar">
-			<div class="filters" bind:this={filterMenu}>
-				<button type="button" class:active={visibility.length !== visibilityOptions.length} aria-expanded={filtersOpen} aria-controls="collections-filters" bind:this={filterButton} on:click={() => filtersOpen = !filtersOpen}>
-					<Filter size="1rem"/>
-					{$_('workshop_filters')} ({visibility.length}/{visibilityOptions.length})
-					<ChevronDown size="1rem"/>
-				</button>
-				{#if filtersOpen}
-					<fieldset id="collections-filters">
-						<legend>{$_('workshop_visibility')}</legend>
-						{#each visibilityOptions as value}
-							<label>
-								<input type="checkbox" checked={visibility.includes(value)} on:change={event => toggleVisibility(value, event.currentTarget.checked)}/>
-								{$_('workshop_visibility_' + value)}
-							</label>
-						{/each}
-					</fieldset>
-				{/if}
+		<div class="page-toolbar">
+			<div class="toolbar-search"><Search size="1rem"/><input type="search" bind:value={query} placeholder={$_('collections_search')} aria-label={$_('collections_search')}/></div>
+			<div class="toolbar-options">
+				<ToolbarSort id="collections-sort-options">
+					<select class="toolbar-select" value={sort} aria-label={$_('workshop_sort')} use:tippy={$_('collections_sort_' + sort)} on:change={event => savePreferences(visibility, event.currentTarget.value)}>
+						{#each sortOptions as value}<option {value}>{$_('collections_sort_' + value)}</option>{/each}
+					</select>
+				</ToolbarSort>
+				<div class="filters" bind:this={filterMenu}>
+					<button type="button" class="toolbar-button" aria-label={filterLabel} use:tippy={filterLabel} class:active={visibility.length !== visibilityOptions.length} aria-expanded={filtersOpen} aria-controls="collections-filters" bind:this={filterButton} on:click={() => filtersOpen = !filtersOpen}>
+						<Filter size="1rem"/>
+						<span class="toolbar-label">{filterLabel}</span>
+					</button>
+					{#if filtersOpen}
+						<fieldset id="collections-filters">
+							<legend>{$_('workshop_visibility')}</legend>
+							{#each visibilityOptions as value}
+								<label>
+									<input type="checkbox" checked={visibility.includes(value)} on:change={event => toggleVisibility(value, event.currentTarget.checked)}/>
+									{$_('workshop_visibility_' + value)}
+								</label>
+							{/each}
+						</fieldset>
+					{/if}
+				</div>
 			</div>
-			<label class="sort">
-				<span>{$_('workshop_sort')}</span>
-				<select value={sort} on:change={event => savePreferences(visibility, event.currentTarget.value)}>
-					{#each sortOptions as value}
-						<option {value}>{$_('collections_sort_' + value)}</option>
-					{/each}
-				</select>
-			</label>
-			<div class="search"><Search size="1rem"/><input type="search" bind:value={query} placeholder={$_('collections_search')} aria-label={$_('collections_search')}/></div>
-			<span class="spacer"></span>
-			<button type="button" disabled={!$collections.loaded} on:click={() => openRemove()}><ListMinus size="1rem"/>{$_('collections_remove_everywhere')}</button>
-			<button type="button" class:active={selecting} disabled={!all.length} on:click={toggleSelecting}>
-				{#if selecting}<Check size="1rem"/>{$_('done')}{:else}<SquareCheck size="1rem"/>{$_('select')}{/if}
-			</button>
-			<button type="button" class="primary" on:click={newCollection}><Plus size="1rem"/>{$_('collections_new')}</button>
-			<button type="button" class="icon-button" disabled={$collections.loading} on:click={loadCollections} aria-label={$_('collections_reload')} title={$_('collections_reload')}><RefreshCw size="1rem"/></button>
+			<div class="toolbar-actions">
+				<button type="button" class="toolbar-button" disabled={!$collections.loaded} on:click={() => openRemove()} aria-label={$_('collections_remove_everywhere')} use:tippy={$_('collections_remove_everywhere')}><ListMinus size="1rem"/><span class="toolbar-label">{$_('collections_remove_everywhere')}</span></button>
+				<button type="button" class="toolbar-button" class:active={selecting} aria-label={$_(selecting ? 'done' : 'select')} use:tippy={$_(selecting ? 'done' : 'select')} disabled={!all.length} on:click={toggleSelecting}>
+					{#if selecting}<Check size="1rem"/>{:else}<SquareCheck size="1rem"/>{/if}
+					<span class="toolbar-label">{$_(selecting ? 'done' : 'select')}</span>
+				</button>
+				<button type="button" class="toolbar-button primary" on:click={newCollection} aria-label={$_('collections_new')} use:tippy={$_('collections_new')}><Plus size="1rem"/><span class="toolbar-label">{$_('collections_new')}</span></button>
+				<button type="button" class="toolbar-button" disabled={$collections.loading} on:click={loadCollections} aria-label={$_('collections_reload')} use:tippy={$_('collections_reload')}><RefreshCw size="1rem"/></button>
+			</div>
 		</div>
 
 		{#if selecting}
-			<div class="panel">
+			<div class="panel page-selection">
 				<div class="selection-summary">
-					<span class="count">{$_('collections_selected', { values: { count: selectedList.length } })}</span>
-					<button type="button" class="plain" on:click={() => selected = new Set(visible.map(collection => collection.id))}>{$_('collections_select_shown')}</button>
-					<button type="button" class="plain" disabled={!selectedList.length} on:click={() => selected = new Set()}>{$_('clear_selection')}</button>
+					<span class="count">{$_('browse_selection_count', { values: { count: selectedList.length } })}</span>
+					<button type="button" class="selection-button plain" on:click={() => selected = new Set(visible.map(collection => collection.id))} aria-label={$_('collections_select_shown')} use:tippy={$_('collections_select_shown')}><ListChecks size="1rem"/><span class="toolbar-label">{$_('collections_select_shown')}</span></button>
+					<button type="button" class="selection-button plain" disabled={!selectedList.length} on:click={() => selected = new Set()} aria-label={$_('clear_selection_label')} use:tippy={$_('clear_selection_label')}><Square size="1rem"/><span class="toolbar-label">{$_('clear_selection')}</span></button>
 				</div>
 				<div class="selection-actions">
-					<select value="" disabled={!selectedList.length || actionBusy} on:change={event => { const value = event.currentTarget.value; event.currentTarget.value = ''; changeVisibility(value); }} aria-label={$_('collections_change_visibility')}>
+					<select class="selection-select" value="" disabled={!selectedList.length || actionBusy} on:change={event => { const value = event.currentTarget.value; event.currentTarget.value = ''; changeVisibility(value); }} aria-label={$_('collections_change_visibility')}>
 						<option value="" disabled>{$_('collections_change_visibility')}</option>
 						{#each visibilityOptions as option}<option value={option}>{$_('workshop_visibility_' + option)}</option>{/each}
 					</select>
-					<button type="button" disabled={selectedList.length !== 2 || actionBusy} title={$_('collections_compare_help')} on:click={() => view = { kind: 'compare', ids: selectedList }}><GitCompare size="1rem"/>{$_('collections_compare')}</button>
-					<button type="button" disabled={!selectedList.length || actionBusy} on:click={openPrune}><ListX size="1rem"/>{$_('collections_sync_prune')}</button>
-					<button type="button" disabled={!selectedList.length || actionBusy} on:click={() => confirmDelete(selectedList)}><Trash2 size="1rem"/>{$_('collections_delete', { values: { count: selectedList.length } })}</button>
+					<button type="button" class="selection-button" disabled={selectedList.length !== 2 || actionBusy} title={$_('collections_compare_help')} on:click={() => view = { kind: 'compare', ids: selectedList }} aria-label={$_('collections_compare')} use:tippy={$_('collections_compare')}><GitCompare size="1rem"/><span class="toolbar-label">{$_('collections_compare')}</span></button>
+					<button type="button" class="selection-button" disabled={!selectedList.length || actionBusy} on:click={openPrune} aria-label={$_('collections_sync_prune')} use:tippy={$_('collections_sync_prune')}><ListX size="1rem"/><span class="toolbar-label">{$_('collections_sync_prune')}</span></button>
+					<button type="button" class="selection-button" disabled={!selectedList.length || actionBusy} on:click={() => confirmDelete(selectedList)} aria-label={$_('collections_delete', { values: { count: selectedList.length } })} use:tippy={$_('collections_delete', { values: { count: selectedList.length } })}><Trash2 size="1rem"/><span class="toolbar-label">{$_('collections_delete', { values: { count: selectedList.length } })}</span></button>
 					{#if actionBusy}<Loading inline size="1rem"/>{/if}
 				</div>
 			</div>
@@ -535,13 +539,11 @@
 
 <style>
 	.collections { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-	.toolbar, .panel, .selection-summary, .selection-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
-	.toolbar { padding: 1rem 1.5rem .5rem; }
+	.panel, .selection-summary, .selection-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
 	.panel { gap: .5rem 1rem; margin: .5rem 1.5rem 0; padding: .5rem; padding-inline-start: 1rem; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-panel); }
 	.selection-summary, .selection-actions { gap: .5rem; }
 	.selection-actions { margin-inline-start: auto; }
 	.panel button, .panel select { padding: .45rem .7rem; }
-	.spacer { flex: 1; }
 	button, select, input { border: 1px solid var(--border-strong); border-radius: 4px; padding: .6rem .75rem; background: var(--control); color: var(--text); font: inherit; }
 	button { display: inline-flex; align-items: center; gap: .5rem; cursor: pointer; }
 	select { cursor: pointer; }
@@ -555,19 +557,13 @@
 	button.danger:hover:not(:disabled) { background: var(--error-dark); }
 	button.plain { border-color: transparent; background: none; color: var(--link); }
 	button.plain:hover:not(:disabled) { background: var(--control); }
-	.icon-button { padding: .6rem; }
 	button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 	input[type='checkbox'] { accent-color: var(--neutral); }
 	option { background: var(--control); color: var(--text); }
 	.filters { position: relative; }
-	fieldset { position: absolute; top: calc(100% + .5rem); left: 0; z-index: 5; min-width: 200px; margin: 0; padding: .75rem; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-raised); box-shadow: 0 6px 18px #0008; }
+	fieldset { position: absolute; top: calc(100% + .5rem); inset-inline-end: 0; z-index: 5; min-width: 200px; margin: 0; padding: .75rem; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--bg-raised); box-shadow: 0 6px 18px #0008; }
 	legend { padding: 0 .35rem; background: var(--bg-raised); }
 	fieldset label { display: flex; align-items: center; gap: .5rem; padding: .5rem .25rem; cursor: pointer; }
-	.sort { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
-	.search { display: flex; align-items: center; gap: .5rem; padding-inline-start: .6rem; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--control); color: var(--text-muted); }
-	.search input { border: 0; background: none; min-width: 10rem; padding-inline-start: 0; }
-	.search input:focus-visible { outline: none; }
-	.search:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
 	.count { font-weight: 600; }
 	.status, .error { margin: .5rem 1.5rem 0; }
 	.status { display: flex; align-items: center; gap: .5rem; color: var(--text-soft); }

@@ -1,4 +1,6 @@
 <script>
+	import Square from '@lucide/svelte/icons/square';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import { tick } from 'svelte';
 	import { writable } from 'svelte/store';
 	import { _ } from 'svelte-i18n';
@@ -6,6 +8,7 @@
 	import { Steam, installedAddonsRevision } from '../steam';
 	import { saveSettings, settings } from '../settings.js';
 	import { formatSize } from '../format.js';
+	import ToolbarSort from '../components/ToolbarSort.svelte';
 	import { tippy } from '../tippy.js';
 	import { playSound } from '../sounds';
 	import { taskError, taskMessage } from '../transactions.js';
@@ -13,7 +16,6 @@
 	import { createSelection } from '../addon-selection.js';
 	import Filter from '@lucide/svelte/icons/list-filter';
 	import Search from '@lucide/svelte/icons/search';
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import SquareCheck from '@lucide/svelte/icons/square-check';
 	import Check from '@lucide/svelte/icons/check';
 	import FolderAdd from '@lucide/svelte/icons/folder-plus';
@@ -40,6 +42,7 @@
 	let saved = { types, sort };
 	let saveRequest = 0;
 	let filtersOpen = false;
+	$: filterLabel = $_('toolbar_filter_count', { values: { label: $_('workshop_filters'), shown: types.length, total: typeOptions.length } });
 	let filterMenu;
 	let filterButton;
 	let query = '';
@@ -328,48 +331,41 @@
 <svelte:window on:pointerdown={dismissFilters} on:keydown={onKeydown}/>
 
 <section class="installed" bind:this={section}>
-	<div class="toolbar">
-		<div class="filters" bind:this={filterMenu}>
-			<button type="button" class:active={types.length !== typeOptions.length} aria-expanded={filtersOpen} aria-controls="installed-filters" bind:this={filterButton} on:click={() => filtersOpen = !filtersOpen}>
-				<Filter size="1rem"/>
-				{$_('workshop_filters')} ({types.length}/{typeOptions.length})
-				<ChevronDown size="1rem"/>
-			</button>
-			{#if filtersOpen}
-				<fieldset id="installed-filters">
-					<legend>{$_('installed_types')}</legend>
-					{#each typeOptions as value}
-						<label>
-							<input type="checkbox" checked={types.includes(value)} on:change={event => toggleType(value, event.currentTarget.checked)}/>
-							{$_('addon_types.' + value)}
-						</label>
-					{/each}
-				</fieldset>
-			{/if}
-		</div>
-		<label class="sort">
-			<span>{$_('workshop_sort')}</span>
-			<select value={sort} on:change={event => savePreferences(types, event.currentTarget.value)}>
-				{#each sortOptions as value}
-					<option {value}>{$_('installed_sort_' + value)}</option>
-				{/each}
-			</select>
-		</label>
-		<div class="search">
+	<div class="page-toolbar">
+		<div class="toolbar-search">
 			<Search size="1rem"/>
 			<input type="search" bind:value={query} bind:this={searchInput} placeholder={$_('installed_search')} aria-label={$_('installed_search')} on:keydown={searchKeydown}/>
 		</div>
-		<button type="button" class:active={missingOnly} aria-pressed={missingOnly} on:click={toggleMissing}><Link2Off size="1rem"/>{$_('installed_missing')}</button>
-		<div class="end">
-			<CardSize/>
-			<button type="button" class:active={$selection.active} on:click={toggleSelecting}>
-				{#if $selection.active}
-					<Check size="1rem"/>
-					{$_('done')}
-				{:else}
-					<SquareCheck size="1rem"/>
-					{$_('select')}
+		<div class="toolbar-options">
+			<ToolbarSort id="installed-addons-sort-options">
+				<select class="toolbar-select" value={sort} aria-label={$_('workshop_sort')} use:tippy={$_('installed_sort_' + sort)} on:change={event => savePreferences(types, event.currentTarget.value)}>
+					{#each sortOptions as value}<option {value}>{$_('installed_sort_' + value)}</option>{/each}
+				</select>
+			</ToolbarSort>
+			<div class="filters" bind:this={filterMenu}>
+				<button type="button" class="toolbar-button" aria-label={filterLabel} use:tippy={filterLabel} class:active={types.length !== typeOptions.length} aria-expanded={filtersOpen} aria-controls="installed-filters" bind:this={filterButton} on:click={() => filtersOpen = !filtersOpen}>
+					<Filter size="1rem"/>
+					<span class="toolbar-label">{filterLabel}</span>
+				</button>
+				{#if filtersOpen}
+					<fieldset id="installed-filters">
+						<legend>{$_('installed_types')}</legend>
+						{#each typeOptions as value}
+							<label>
+								<input type="checkbox" checked={types.includes(value)} on:change={event => toggleType(value, event.currentTarget.checked)}/>
+								{$_('addon_types.' + value)}
+							</label>
+						{/each}
+					</fieldset>
 				{/if}
+			</div>
+		</div>
+		<div class="toolbar-actions">
+			<button type="button" class="toolbar-button" class:active={missingOnly} aria-pressed={missingOnly} on:click={toggleMissing} aria-label={$_('installed_missing')} use:tippy={$_('installed_missing')}><Link2Off size="1rem"/><span class="toolbar-label">{$_('installed_missing')}</span></button>
+			<CardSize/>
+			<button type="button" class="toolbar-button" class:active={$selection.active} aria-label={$_($selection.active ? 'done' : 'select')} use:tippy={$_($selection.active ? 'done' : 'select')} on:click={toggleSelecting}>
+				{#if $selection.active}<Check size="1rem"/>{:else}<SquareCheck size="1rem"/>{/if}
+				<span class="toolbar-label">{$_($selection.active ? 'done' : 'select')}</span>
 			</button>
 		</div>
 	</div>
@@ -384,22 +380,22 @@
 		</div>
 	{/if}
 	{#if $selection.active}
-		<div class="panel">
+		<div class="panel page-selection">
 			<div class="selection-summary">
-				<span class="count">{$_('selection_count', { values: { count: selectedCount } })}</span>
+				<span class="count">{$_('browse_selection_count', { values: { count: selectedCount } })}</span>
 				{#if selectedCount}<span class="size">{formatSize(selectedSize)}</span>{/if}
-				<button type="button" class="plain" on:click={selectAll}>{$_('select_all_count', { values: { count: total } })}</button>
-				<button type="button" class="plain" disabled={!selectedCount} on:click={selection.clear}>{$_('clear_selection')}</button>
+				<button type="button" class="selection-button plain" on:click={selectAll} aria-label={$_('select_all_count', { values: { count: total } })} use:tippy={$_('select_all_count', { values: { count: total } })}><ListChecks size="1rem"/><span class="toolbar-label">{$_('select_all_count', { values: { count: total } })}</span></button>
+				<button type="button" class="selection-button plain" disabled={!selectedCount} on:click={selection.clear} aria-label={$_('clear_selection_label')} use:tippy={$_('clear_selection_label')}><Square size="1rem"/><span class="toolbar-label">{$_('clear_selection')}</span></button>
 			</div>
 			<div class="selection-actions">
-				<button type="button" disabled={!selectedCount} on:click={chooseDestination}><FolderAdd size="1rem"/>{$_('extract')}</button>
-				<button type="button" bind:this={unsubscribeButton} disabled={!unsubscribePaths.length || !!$removalJob} on:click={() => removeSelected(true)}><CircleMinus size="1rem"/>{unsubscribeLabel}</button>
-				<button type="button" disabled={!deletePaths.length || !!$removalJob} on:click={() => removeSelected(false)}><Trash2 size="1rem"/>{deleteLabel}</button>
+				<button type="button" class="selection-button" disabled={!selectedCount} on:click={chooseDestination} aria-label={$_('extract')} use:tippy={$_('extract')}><FolderAdd size="1rem"/><span class="toolbar-label">{$_('extract')}</span></button>
+				<button type="button" class="selection-button" bind:this={unsubscribeButton} disabled={!unsubscribePaths.length || !!$removalJob} on:click={() => removeSelected(true)} aria-label={unsubscribeLabel} use:tippy={unsubscribeLabel}><CircleMinus size="1rem"/><span class="toolbar-label">{unsubscribeLabel}</span></button>
+				<button type="button" class="selection-button" disabled={!deletePaths.length || !!$removalJob} on:click={() => removeSelected(false)} aria-label={deleteLabel} use:tippy={deleteLabel}><Trash2 size="1rem"/><span class="toolbar-label">{deleteLabel}</span></button>
 				<span class="separator" aria-hidden="true"></span>
-				<button type="button" disabled={!linkIds.length} on:click={copyLinks}><LinkChain size="1rem"/>{$_('copy_links')}</button>
-				<button type="button" disabled={!linkIds.length} on:click={() => chooseCollections(linkIds)}><ListPlus size="1rem"/>{$_('collections_menu')}</button>
+				<button type="button" class="selection-button" disabled={!linkIds.length} on:click={copyLinks} aria-label={$_('copy_links')} use:tippy={$_('copy_links')}><LinkChain size="1rem"/><span class="toolbar-label">{$_('copy_links')}</span></button>
+				<button type="button" class="selection-button" disabled={!linkIds.length} on:click={() => chooseCollections(linkIds)} aria-label={$_('collections_menu')} use:tippy={$_('collections_menu')}><ListPlus size="1rem"/><span class="toolbar-label">{$_('collections_menu')}</span></button>
 				<span use:tippy={tooManyFolders ? $_('open_locations_limit', { values: { max: MAX_LOCATIONS } }) : ''}>
-					<button type="button" disabled={!folders.size || tooManyFolders} on:click={openLocations}><Folder size="1rem"/>{$_('open_locations')}</button>
+					<button type="button" class="selection-button" disabled={!folders.size || tooManyFolders} on:click={openLocations} aria-label={$_('open_locations')} use:tippy={$_('open_locations')}><Folder size="1rem"/><span class="toolbar-label">{$_('open_locations')}</span></button>
 				</span>
 			</div>
 			{#if blockedCount}<p class="note">{$_('bulk_cant_remove', { values: { count: blockedCount } })}</p>{/if}
@@ -432,14 +428,11 @@
 		height: 100%;
 		min-height: 0;
 	}
-	.toolbar, .panel, .selection-summary, .selection-actions {
+	.panel, .selection-summary, .selection-actions {
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
 		gap: .75rem;
-	}
-	.toolbar {
-		padding: 1rem 1.5rem .5rem;
 	}
 	.panel {
 		gap: .5rem 1rem;
@@ -458,12 +451,6 @@
 	}
 	.panel button {
 		padding: .45rem .7rem;
-	}
-	.end {
-		display: flex;
-		align-items: center;
-		gap: .75rem;
-		margin-inline-start: auto;
 	}
 	button, select {
 		border: 1px solid var(--border-strong);
@@ -509,10 +496,7 @@
 	.count {
 		font-weight: 600;
 	}
-	.size {
-		color: var(--text-muted);
-		margin-inline-end: .5rem;
-	}
+	.size { color: var(--text-muted); }
 	.separator {
 		align-self: stretch;
 		width: 1px;
@@ -547,7 +531,7 @@
 	fieldset {
 		position: absolute;
 		top: calc(100% + .5rem);
-		left: 0;
+		inset-inline-end: 0;
 		z-index: 5;
 		min-width: 200px;
 		margin: 0;
@@ -570,37 +554,6 @@
 	}
 	input {
 		accent-color: var(--neutral);
-	}
-	.sort {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: .5rem;
-	}
-	.search {
-		display: flex;
-		align-items: center;
-		gap: .5rem;
-		padding-inline-start: .6rem;
-		border: 1px solid var(--border-strong);
-		border-radius: 4px;
-		background: var(--control);
-		color: var(--text-muted);
-	}
-	.search input {
-		min-width: 12rem;
-		padding: .6rem .75rem .6rem 0;
-		border: 0;
-		background: none;
-		color: var(--text);
-		font: inherit;
-	}
-	.search input:focus-visible {
-		outline: none;
-	}
-	.search:focus-within {
-		outline: 2px solid var(--text);
-		outline-offset: 2px;
 	}
 	.status {
 		display: flex;

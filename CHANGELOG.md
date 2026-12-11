@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tags are optional when publishing or updating addons.
 - Simplify problem reports and add feature suggestions.
 - Show confirmations and warnings in the app.
+- Keep toolbars on one row in small windows.
 - Ask for a GitHub star once after publishing.
 
 ## [3.9.1] - 2026-11-21

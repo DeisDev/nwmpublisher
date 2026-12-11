@@ -162,18 +162,15 @@
 
 <section class="cleaner" bind:this={cleaner}>
 	<header>
-		<h2>{$_('addon_cleaner')}</h2>
-		<p>{$_('cleaner_intro')}</p>
-		<div class="toolbar">
-			<button class="scan" on:click={scanAddons} disabled={busy || saving}><ScanSearch size={18}/>{$_('cleaner_scan')}</button>
-			<label class="mode">
-				<span>{$_('cleaner_removal')}</span>
-				<select value={permanent ? 'permanent' : 'trash'} on:change={changeMode} disabled={busy || saving}>
-					<option value="trash">{$_('cleaner_trash')}</option>
-					<option value="permanent">{$_('cleaner_permanent')}</option>
-				</select>
-			</label>
+		<div class="page-toolbar">
+			<h2>{$_('addon_cleaner')}</h2>
+			<select class="toolbar-select" aria-label={$_('cleaner_removal')} value={permanent ? 'permanent' : 'trash'} on:change={changeMode} disabled={busy || saving}>
+				<option value="trash">{$_('cleaner_trash')}</option>
+				<option value="permanent">{$_('cleaner_permanent')}</option>
+			</select>
+			<button type="button" class="scan toolbar-button" on:click={scanAddons} disabled={busy || saving}><ScanSearch size="1rem"/>{$_('cleaner_scan')}</button>
 		</div>
+		<p>{$_('cleaner_intro')}</p>
 	</header>
 	{#if busy && progress}
 		<div class="progress-panel">
@@ -263,12 +260,11 @@
 
 <style>
 	.cleaner { height: 100%; overflow: auto; padding: 1.5rem; }
-	h2 { margin: 0 0 .75rem; }
+	.page-toolbar { padding: 0; }
+	h2 { margin: 0; margin-inline-end: auto; font-size: 1.15rem; overflow-wrap: anywhere; }
 	p { line-height: 1.5; }
 	header > p, .account, small { color: var(--text-muted); }
-	.toolbar, .selection, .actions, footer { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
-	.toolbar { margin: 1rem 0; }
-	.mode { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+	.selection, .actions, footer { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
 	button, select { padding: .65rem .85rem; border: 0; border-radius: .25rem; color: var(--text); background: var(--control); font: inherit; }
 	button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; cursor: pointer; }
 	button.scan { background: var(--neutral); color: #fff; }

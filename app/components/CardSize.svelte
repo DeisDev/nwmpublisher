@@ -31,6 +31,10 @@
 		accent-color: var(--neutral);
 		cursor: pointer;
 	}
+	@container page-toolbar (max-width: 44rem) {
+		.card-size input { width: 3.5rem; }
+		.card-size :global(svg:last-child) { display: none; }
+	}
 	input:focus-visible {
 		outline: 2px solid var(--text);
 		outline-offset: 2px;

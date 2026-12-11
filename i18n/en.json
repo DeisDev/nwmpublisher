@@ -282,6 +282,7 @@
 	"workshop_save_settings": "Save Workshop settings",
 	"workshop_saving": "Saving to Steam…",
 	"workshop_filters": "Filters",
+	"toolbar_filter_count": "{label} ({shown, number}/{total, number})",
 	"workshop_visibility": "Show visibility",
 	"workshop_visibility_public": "Public",
 	"workshop_visibility_friends_only": "Friends only",

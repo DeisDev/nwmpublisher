@@ -589,11 +589,11 @@
 </script>
 
 <section class="editor-view">
-	<header>
-		<button type="button" class="icon-button" on:click={back} aria-label={$_('collections_back')} title={$_('collections_back')}><ArrowLeft size="1rem"/></button>
+	<header class="page-toolbar">
+		<button type="button" class="toolbar-button" on:click={back} aria-label={$_('collections_back')} title={$_('collections_back')}><ArrowLeft size="1rem"/></button>
 		{#if preview || previewUrl}<img src={preview?.dataUrl ?? previewUrl} alt=""/>{:else}<div class="image-placeholder" aria-hidden="true">?</div>{/if}
 		<div class="heading">
-			<h2>{creating ? $_('collections_new') : original.title}</h2>
+			<h2 use:tippy={creating ? $_('collections_new') : original.title}>{creating ? $_('collections_new') : original.title}</h2>
 			{#if !creating}
 				<p>
 					{$_('workshop_visibility_' + original.visibility)} · {$_('collections_item_count', { values: { count: original.items.length } })}{#if totalSize}{' · '}{formatSize(totalSize)}{/if}
@@ -604,13 +604,16 @@
 			{/if}
 		</div>
 		{#if !creating}
-			<div class="header-actions">
-				<label class="toggle" title={$_('collections_sync_mirror_help')}><input type="checkbox" checked={mirrored} disabled={mirrorSaving} on:change={event => toggleMirror(event.currentTarget.checked)}/>{$_('collections_sync_mirror')}</label>
-				<a class="button" href={workshopUrl(id)} target="_blank" rel="noreferrer"><svelte:component this={$settings.open_workshop_pages_in_app ? Eye : ExternalLink} size="1rem"/>{$_('steam_workshop')}</a>
-				<button type="button" disabled={!!subscribing || saving || !!reverseRun || !original.items.length} on:click={subscribeAll}>{#if subscribing}<Loading inline size="1rem"/>{:else}<BellPlus size="1rem"/>{/if}{$_('collections_subscribe_all')}</button>
-				<button type="button" disabled={!original.items.length} on:click={downloadAll}><CloudDownload size="1rem"/>{$_('collections_download_all')}</button>
-				<button type="button" class="icon-button" disabled={saving || reloading} on:click={reload} aria-label={$_('collections_reload')} title={$_('collections_reload')}><RefreshCw size="1rem"/></button>
-				<button type="button" class="icon-button danger" disabled={saving} on:click={() => dispatch('delete', id)} aria-label={$_('collections_delete_one')} title={$_('collections_delete_one')}><Trash2 size="1rem"/></button>
+			<div class="header-actions toolbar-actions">
+				<label class="toggle mirror-toggle" use:tippy={$_('collections_sync_mirror_help')}>
+					<input type="checkbox" checked={mirrored} disabled={mirrorSaving} aria-label={$_('collections_sync_mirror')} on:change={event => toggleMirror(event.currentTarget.checked)}/>
+					<FolderSync size="1rem"/><span class="toolbar-label">{$_('collections_sync_mirror')}</span>
+				</label>
+				<a class="button toolbar-button" href={workshopUrl(id)} target="_blank" rel="noreferrer" aria-label={$_('steam_workshop')} use:tippy={$_('steam_workshop')}><svelte:component this={$settings.open_workshop_pages_in_app ? Eye : ExternalLink} size="1rem"/><span class="toolbar-label">{$_('steam_workshop')}</span></a>
+				<button type="button" class="toolbar-button" disabled={!!subscribing || saving || !!reverseRun || !original.items.length} aria-label={$_('collections_subscribe_all')} use:tippy={$_('collections_subscribe_all')} on:click={subscribeAll}>{#if subscribing}<Loading inline size="1rem"/>{:else}<BellPlus size="1rem"/>{/if}<span class="toolbar-label">{$_('collections_subscribe_all')}</span></button>
+				<button type="button" class="toolbar-button" disabled={!original.items.length} aria-label={$_('collections_download_all')} use:tippy={$_('collections_download_all')} on:click={downloadAll}><CloudDownload size="1rem"/><span class="toolbar-label">{$_('collections_download_all')}</span></button>
+				<button type="button" class="toolbar-button" disabled={saving || reloading} on:click={reload} aria-label={$_('collections_reload')} title={$_('collections_reload')}><RefreshCw size="1rem"/></button>
+				<button type="button" class="toolbar-button danger" disabled={saving} on:click={() => dispatch('delete', id)} aria-label={$_('collections_delete_one')} title={$_('collections_delete_one')}><Trash2 size="1rem"/></button>
 			</div>
 		{/if}
 	</header>
@@ -950,20 +953,22 @@
 
 <style>
 	.editor-view { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-	header { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem 1rem; padding: 1rem 1.5rem .75rem; }
+	header { padding-block-end: .75rem; }
 	header > img, header > .image-placeholder { width: 3.5rem; height: 3.5rem; border-radius: 4px; object-fit: cover; flex-shrink: 0; background: var(--control); }
 	.image-placeholder { display: grid; place-items: center; color: var(--text-muted); background: var(--control); }
-	.heading { flex: 1; min-width: 12rem; }
+	.heading { flex: 1; min-inline-size: 0; }
+	.heading h2, .heading p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
 	.heading p { margin: .3rem 0 0; color: var(--text-soft); font-size: .85rem; line-height: 1.6; }
-	.header-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+	.header-actions .toolbar-label { max-inline-size: 8rem; }
+	.mirror-toggle { flex: none; }
 	button, select, input, textarea, .button { font: inherit; font-size: .9em; border: 1px solid var(--border-strong); border-radius: 4px; color: var(--text); background: var(--control); padding: .55rem .75rem; }
 	button, .button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; cursor: pointer; flex-shrink: 0; text-decoration: none; line-height: 1.2; }
 	button:hover:not(:disabled), .button:hover, select:hover:not(:disabled) { background: var(--control-hover); }
 	button:disabled { opacity: .45; cursor: default; }
 	button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, .button:focus-visible, .tabs button:focus-visible { outline: 2px solid #127cff; outline-offset: 1px; }
 	.icon-button { padding: .55rem; }
-	.icon-button.danger:hover:not(:disabled) { background: var(--error); color: #fff; }
+	.toolbar-button.danger:hover:not(:disabled) { background: var(--error); color: #fff; }
 	button.plain { border-color: transparent; background: none; color: var(--link); }
 	button.plain:hover:not(:disabled) { background: var(--control); }
 	input, textarea, select { background: var(--fill); }

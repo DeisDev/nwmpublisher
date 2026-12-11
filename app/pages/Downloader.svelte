@@ -305,14 +305,14 @@
 </script>
 
 <main class="hide-scroll" use:gmaDrop>
-	<div id="top-controls">
-		<button type="button" id="download" class="icon-button" aria-label={$_('bulk_extract_gmas')} on:click={browseGMA} use:tippyFollow={$_('bulk_extract_gmas')}>
-			<Folder class="icon" size="1.2rem"/>
-		</button>
+	<div id="top-controls" class="page-toolbar">
 		<div id="download-input-container">
-			<input type="text" id="download-input" placeholder={$_('download-input')} on:paste={parseInput} on:change={parseInput} on:input={checkEmptyInput} on:focus={showFocusTip} on:blur={hideFocusTip}/>
+			<input type="text" id="download-input" aria-label={$_('download-input')} placeholder={$_('download-input')} on:paste={parseInput} on:change={parseInput} on:input={checkEmptyInput} on:focus={showFocusTip} on:blur={hideFocusTip}/>
 			<LinkChain class="icon" size="1rem"/>
 		</div>
+		<button type="button" id="download" class="icon-button toolbar-button" aria-label={$_('bulk_extract_gmas')} on:click={browseGMA} use:tippyFollow={$_('bulk_extract_gmas')}>
+			<Folder class="icon" size="1.2rem"/>
+		</button>
 	</div>
 
 	<div id="layout">
@@ -590,21 +590,17 @@
 	}
 
 	#top-controls {
-		display: grid;
-		grid-template-columns: auto 1fr;
-		grid-template-rows: 1fr;
+		padding: 0;
 		margin-bottom: 1.5rem;
 
 		position: sticky;
 		top: 0;
 	}
-	#download-input-container {
-		position: relative;
-	}
+	#download-input-container { position: relative; flex: 1; min-inline-size: 0; }
 	#download-input-container :global(.icon) {
 		position: absolute;
 		top: calc(50% - .5rem);
-		left: 1rem;
+		inset-inline-start: .65rem;
 		opacity: .3;
 		vertical-align: initial !important;
 	}
@@ -616,8 +612,9 @@
 		background: var(--control);
 		box-shadow: 0px 0px 2px 0px rgba(0, 0, 0, .4);
 		width: 100%;
-		padding: 1rem;
-		padding-left: 2.5rem;
+		block-size: 2.25rem;
+		padding: 0 .75rem;
+		padding-inline-start: 2.25rem;
 		color: var(--text);
 	}
 	#download-input:focus {
@@ -634,9 +631,6 @@
 	}
 	#download-input:focus + :global(.icon) {
 		opacity: 1;
-	}
-	#download {
-		margin-right: .75rem;
 	}
 
 	#layout .btn {

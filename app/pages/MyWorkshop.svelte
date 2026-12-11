@@ -2,13 +2,14 @@
 	import { Steam, myWorkshopCount } from '../steam';
 	import AddonScroller from '../components/AddonScroller.svelte';
 	import { _ } from 'svelte-i18n';
+	import ToolbarSort from '../components/ToolbarSort.svelte';
+	import { tippy } from '../tippy.js';
 	import { writable } from 'svelte/store';
 	import PreparePublish, { remountAddonScroller } from '../components/PreparePublish.svelte';
 	import { afterUpdate, onDestroy } from 'svelte';
 	import { saveSettings } from '../settings.js';
 	import Filter from '@lucide/svelte/icons/list-filter';
 	import Search from '@lucide/svelte/icons/search';
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Loading from '../components/Loading.svelte';
 	import CardSize from '../components/CardSize.svelte';
 
@@ -19,6 +20,7 @@
 	let saved = { visibility, sort };
 	let saveRequest = 0;
 	let filtersOpen = false;
+	$: filterLabel = $_('toolbar_filter_count', { values: { label: $_('workshop_filters'), shown: visibility.length, total: visibilityOptions.length } });
 	let filterMenu;
 	let filterButton;
 	let section;
@@ -162,38 +164,38 @@
 <svelte:window on:pointerdown={dismissFilters} on:keydown={onKeydown}/>
 
 <section class="workshop" bind:this={section}>
-	<div class="toolbar">
-		<div class="filters" bind:this={filterMenu}>
-			<button type="button" class:active={visibility.length !== visibilityOptions.length} aria-expanded={filtersOpen} aria-controls="workshop-filters" bind:this={filterButton} on:click={() => filtersOpen = !filtersOpen}>
-				<Filter size="1rem"/>
-				{$_('workshop_filters')} ({visibility.length}/{visibilityOptions.length})
-				<ChevronDown size="1rem"/>
-			</button>
-			{#if filtersOpen}
-				<fieldset id="workshop-filters">
-					<legend>{$_('workshop_visibility')}</legend>
-					{#each visibilityOptions as value}
-						<label>
-							<input type="checkbox" checked={visibility.includes(value)} on:change={event => toggleVisibility(value, event.currentTarget.checked)}/>
-							{$_('workshop_visibility_' + value)}
-						</label>
-					{/each}
-				</fieldset>
-			{/if}
-		</div>
-		<label class="sort">
-			<span>{$_('workshop_sort')}</span>
-			<select value={sort} on:change={event => savePreferences(visibility, event.currentTarget.value)}>
-				{#each sortOptions as value}
-					<option {value}>{$_('workshop_sort_' + value)}</option>
-				{/each}
-			</select>
-		</label>
-		<div class="search">
+	<div class="page-toolbar">
+		<div class="toolbar-search">
 			<Search size="1rem"/>
 			<input type="search" bind:value={query} bind:this={searchInput} placeholder={$_('my_workshop_search')} aria-label={$_('my_workshop_search')} on:keydown={searchKeydown}/>
 		</div>
-		<div class="end"><CardSize/></div>
+		<div class="toolbar-options">
+			<ToolbarSort id="my-workshop-sort-options">
+				<select class="toolbar-select" value={sort} aria-label={$_('workshop_sort')} use:tippy={$_('workshop_sort_' + sort)} on:change={event => savePreferences(visibility, event.currentTarget.value)}>
+					{#each sortOptions as value}<option {value}>{$_('workshop_sort_' + value)}</option>{/each}
+				</select>
+			</ToolbarSort>
+			<div class="filters" bind:this={filterMenu}>
+				<button type="button" class="toolbar-button" aria-label={filterLabel} use:tippy={filterLabel} class:active={visibility.length !== visibilityOptions.length} aria-expanded={filtersOpen} aria-controls="workshop-filters" bind:this={filterButton} on:click={() => filtersOpen = !filtersOpen}>
+					<Filter size="1rem"/>
+					<span class="toolbar-label">{filterLabel}</span>
+				</button>
+				{#if filtersOpen}
+					<fieldset id="workshop-filters">
+						<legend>{$_('workshop_visibility')}</legend>
+						{#each visibilityOptions as value}
+							<label>
+								<input type="checkbox" checked={visibility.includes(value)} on:change={event => toggleVisibility(value, event.currentTarget.checked)}/>
+								{$_('workshop_visibility_' + value)}
+							</label>
+						{/each}
+					</fieldset>
+				{/if}
+			</div>
+		</div>
+		<div class="toolbar-actions">
+			<CardSize/>
+		</div>
 	</div>
 	{#if loading}
 		<p class="status" role="status"><Loading inline size="1rem"/> {$_('workshop_loading', { values: { num: loadedCount, total } })}</p>
@@ -227,13 +229,6 @@
 		height: 100%;
 		min-height: 0;
 	}
-	.toolbar {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: .75rem;
-		padding: 1rem 1.5rem .5rem;
-	}
 	button, select {
 		border: 1px solid var(--border-strong);
 		border-radius: 4px;
@@ -260,16 +255,13 @@
 		outline: 2px solid var(--text);
 		outline-offset: 2px;
 	}
-	.end {
-		margin-inline-start: auto;
-	}
 	.filters {
 		position: relative;
 	}
 	fieldset {
 		position: absolute;
 		top: calc(100% + .5rem);
-		left: 0;
+		inset-inline-end: 0;
 		z-index: 5;
 		min-width: 200px;
 		margin: 0;
@@ -292,37 +284,6 @@
 	}
 	input {
 		accent-color: var(--neutral);
-	}
-	.sort {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: .5rem;
-	}
-	.search {
-		display: flex;
-		align-items: center;
-		gap: .5rem;
-		padding-inline-start: .6rem;
-		border: 1px solid var(--border-strong);
-		border-radius: 4px;
-		background: var(--control);
-		color: var(--text-muted);
-	}
-	.search input {
-		min-width: 12rem;
-		padding: .6rem .75rem .6rem 0;
-		border: 0;
-		background: none;
-		color: var(--text);
-		font: inherit;
-	}
-	.search input:focus-visible {
-		outline: none;
-	}
-	.search:focus-within {
-		outline: 2px solid var(--text);
-		outline-offset: 2px;
 	}
 	.status, .error {
 		margin: .5rem 1.5rem 0;
