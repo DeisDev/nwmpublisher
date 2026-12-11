@@ -483,6 +483,7 @@
 						<button type="button" disabled={!toSubscribe.length || !!$browseJob} on:click={() => subscribe(toSubscribe)}><CirclePlus size="1rem"/>{$_('browse_subscribe_count', { values: { count: toSubscribe.length } })}</button>
 						<button type="button" disabled={!toUnsubscribe.length || !!$browseJob} on:click={() => unsubscribe(toUnsubscribe)}><CircleMinus size="1rem"/>{$_('browse_unsubscribe_count', { values: { count: toUnsubscribe.length } })}</button>
 						<button type="button" disabled={!selectedCount} on:click={() => chooseCollections(ids(selectedItems))}><ListPlus size="1rem"/>{$_('collections_menu')}</button>
+						<button type="button" disabled={!selectedCount} on:click={() => copyLinks(selectedItems)}><LinkChain size="1rem"/>{$_('copy_links')}</button>
 						{#if query.kind === 'addon'}
 							<button type="button" disabled={!downloadable.length} on:click={() => downloadItems(ids(downloadable))}><CloudDownload size="1rem"/>{$_('browse_download_count', { values: { count: downloadable.length } })}</button>
 						{/if}

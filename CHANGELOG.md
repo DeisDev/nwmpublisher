@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Show linked images in descriptions.
 - Copy Workshop IDs and jump to bulk add in Collections.
+- Copy selected links in Browse.
 
 ### Changed
 
