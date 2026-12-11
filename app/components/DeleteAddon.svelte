@@ -96,7 +96,7 @@
 	legend { padding: 0 .35rem; font-size: .85rem; color: var(--text-muted); }
 	label { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
 	input { accent-color: var(--neutral); }
-	.warning { color: var(--text); border-inline-start: 3px solid var(--error); padding-inline-start: .75rem; }
+	.warning { color: var(--text-error-soft); }
 	.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; margin-top: 1.5rem; }
 	button { display: inline-flex; align-items: center; gap: .5rem; padding: .65rem .85rem; border: 0; border-radius: .25rem; color: var(--text); background: var(--control); font: inherit; cursor: pointer; }
 	button.remove { background: var(--error); color: #fff; }

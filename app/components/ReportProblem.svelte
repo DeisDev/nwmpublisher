@@ -256,9 +256,7 @@
 		font-size: .8rem;
 	}
 	.error {
-		color: var(--text);
-		border-inline-start: 3px solid var(--error);
-		padding-inline-start: .5rem;
+		color: var(--text-error-soft);
 		overflow-wrap: anywhere;
 	}
 	.close {

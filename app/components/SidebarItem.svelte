@@ -65,15 +65,6 @@
 		background-color: var(--bg-hover);
 		color: var(--text);
 	}
-	item.active::before {
-		content: '';
-		position: absolute;
-		inset-block: .45rem;
-		inset-inline-start: 0;
-		width: 3px;
-		border-radius: 3px;
-		background: var(--neutral);
-	}
 	item:not(:last-child) {
 		margin-bottom: .5rem;
 	}

@@ -1050,7 +1050,7 @@
 	.unsubscribe-options { margin: 0 0 .75rem 1.5rem; }
 	fieldset { display: flex; flex-direction: column; margin: 0 0 .5rem; padding: .5rem .75rem 0; border: 1px solid var(--border); border-radius: 4px; }
 	legend { padding: 0 .35rem; font-size: .85rem; color: var(--text-muted); }
-	.warning { margin: 0 0 1rem; line-height: 1.5; border-inline-start: 3px solid var(--error); padding-inline-start: .75rem; }
+	.warning { margin: 0 0 1rem; line-height: 1.5; color: var(--text-error-soft); }
 	.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; margin-top: 1.25rem; }
 	.danger { background: var(--error); border-color: var(--error); color: #fff; }
 	.danger:hover:not(:disabled) { background: var(--error-dark); }

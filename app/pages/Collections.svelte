@@ -591,7 +591,7 @@
 	.names { padding-inline-start: 1.75rem; }
 	.choices { list-style: none; }
 	.choices label { display: flex; align-items: center; gap: .5rem; padding: .25rem 0; cursor: pointer; }
-	.warning { border-inline-start: 3px solid var(--error); padding-inline-start: .75rem; }
+	.warning { color: var(--text-error-soft); }
 	.find { display: flex; gap: .5rem; margin-bottom: 1rem; }
 	.find input { flex: 1; min-width: 0; }
 	.dialog progress { width: 100%; height: .5rem; accent-color: var(--neutral); margin-bottom: 1rem; }

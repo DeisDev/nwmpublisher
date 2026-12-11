@@ -148,7 +148,7 @@
 	li + li { border-top: 1px solid var(--border); }
 	li > button { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .6rem .75rem; border: 0; border-radius: 0; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 	li > button:hover:not(:disabled) { background: var(--bg-hover); filter: none; }
-	li > button.changed { box-shadow: inset 3px 0 0 var(--neutral); }
+	li > button.changed { background: color-mix(in srgb, var(--neutral) 12%, var(--bg-preview)); }
 	.box { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 1rem; height: 1rem; border: 2px solid var(--border-strong); border-radius: 3px; color: #fff; }
 	.box.all, .box.some { border-color: var(--neutral); background: var(--neutral); }
 	.dash { width: .5rem; height: 2px; background: #fff; }

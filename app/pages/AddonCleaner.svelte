@@ -288,7 +288,7 @@
 	.size { white-space: nowrap; }
 	input[type='checkbox'] { flex-shrink: 0; accent-color: var(--neutral); }
 	footer { justify-content: flex-end; margin-top: 1rem; }
-	.error { color: var(--text); border-inline-start: 3px solid var(--error); padding-inline-start: .75rem; overflow-wrap: anywhere; }
+	.error { color: var(--text-error-soft); overflow-wrap: anywhere; }
 	.progress-panel { background: var(--bg-panel); border-radius: .3rem; padding: 1rem; margin-block: 1rem; }
 	.progress { display: flex; align-items: center; gap: .75rem; }
 	progress { width: 100%; height: .5rem; accent-color: var(--neutral); margin-block: .75rem .25rem; }

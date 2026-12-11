@@ -35,7 +35,7 @@
 	.prompt { width: min(29rem, 70vw); }
 	h2 { margin: 0 0 1rem; font-size: 1.15rem; overflow-wrap: anywhere; }
 	.message { max-block-size: 45vh; margin: 0; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-	.warning { border-inline-start: 3px solid var(--error); padding-inline-start: .75rem; }
+	.warning { color: var(--text-error-soft); }
 	.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; margin-top: 1.5rem; }
 	button { padding: .65rem .85rem; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--control); color: var(--text); font: inherit; cursor: pointer; }
 	button:hover { background: var(--control-hover); }

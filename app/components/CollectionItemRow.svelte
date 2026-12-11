@@ -25,8 +25,8 @@
 </li>
 
 <style>
-	li { display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem; border-inline-start: 3px solid transparent; background: var(--bg-preview); border-radius: 4px; margin-bottom: .5rem; }
-	li.pending { border-inline-start-color: var(--neutral); }
+	li { display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem; background: var(--bg-preview); border-radius: 4px; margin-bottom: .5rem; }
+	li.pending { background: color-mix(in srgb, var(--neutral) 12%, var(--bg-preview)); }
 	.thumbnail, .image-placeholder { width: 2.6rem; height: 2.6rem; border-radius: 4px; flex-shrink: 0; overflow: hidden; background: var(--control); }
 	.image-placeholder { display: grid; place-items: center; color: var(--text-muted); }
 	.text { min-width: 0; flex: 1; }

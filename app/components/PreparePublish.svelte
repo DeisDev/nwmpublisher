@@ -1409,8 +1409,7 @@
 		background: transparent;
 	}
 	#publish-modes button[aria-pressed='true'] {
-		background: var(--control-hover);
-		box-shadow: inset 3px 0 var(--neutral);
+		background: color-mix(in srgb, var(--neutral) 16%, var(--control-hover));
 	}
 	#publish-modes button:hover {
 		background: var(--control-hover-strong);

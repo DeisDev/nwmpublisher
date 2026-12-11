@@ -269,8 +269,8 @@
 	.visibility p { margin-bottom: 0; }
 	.count { color: var(--text-muted); background: var(--control); border-radius: 4px; padding: .1rem .4rem; font-size: .85em; margin-left: .3rem; }
 	.addon-list { list-style: none; margin: 1rem 0; padding: 0; }
-	li { display: flex; align-items: center; gap: 1rem; padding: 1rem; border-left: 3px solid transparent; background: var(--bg-preview); border-radius: 4px; margin-bottom: .75rem; }
-	li.pending { border-left-color: var(--neutral); }
+	li { display: flex; align-items: center; gap: 1rem; padding: 1rem; background: var(--bg-preview); border-radius: 4px; margin-bottom: .75rem; }
+	li.pending { background: color-mix(in srgb, var(--neutral) 12%, var(--bg-preview)); }
 	li img, .image-placeholder { width: 2.6rem; height: 2.6rem; border-radius: 4px; flex-shrink: 0; object-fit: cover; background: var(--control); }
 	.image-placeholder { display: grid; place-items: center; color: var(--text-muted); }
 	.addon-text { min-width: 0; flex: 1; }

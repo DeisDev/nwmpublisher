@@ -34,7 +34,7 @@
 <style>
 	.confirmation { width: min(28rem, 70vw); }
 	h2 { margin: 0 0 1rem; font-size: 1.1rem; overflow-wrap: anywhere; }
-	.warning { margin: 0 0 1rem; padding-inline-start: .75rem; border-inline-start: 3px solid var(--error); line-height: 1.5; }
+	.warning { margin: 0 0 1rem; color: var(--text-error-soft); line-height: 1.5; }
 	.names { max-height: 10rem; overflow-y: auto; margin: 0; padding: .5rem .75rem; padding-inline-start: 1.75rem; border: 1px solid var(--border); border-radius: 4px; font-size: .85rem; line-height: 1.5; overflow-wrap: anywhere; }
 	.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; margin-top: 1.5rem; }
 	button { display: inline-flex; align-items: center; gap: .5rem; padding: .65rem .85rem; border: 0; border-radius: .25rem; color: var(--text); background: var(--control); font: inherit; cursor: pointer; }
