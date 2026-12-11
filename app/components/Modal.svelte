@@ -7,10 +7,11 @@
 	export let cancel = null;
 	export let padding = null;
 	export let labelledby = null;
+	export let describedby = null;
 
 	let dialog;
 
-	$: if (dialog) active ? show() : hide();
+	$: if (dialog) active ? show() : close();
 
 	function show() {
 		if (dialog.open) return;
@@ -18,7 +19,7 @@
 		openDialog(dialog);
 	}
 
-	function hide() {
+	export function close() {
 		if (dialog.open) dialog.close();
 	}
 
@@ -33,6 +34,7 @@
 
 	// Browsers may close a modal despite a prevented cancel, for example on repeated Escape presses.
 	async function closed() {
+		if (!dialog?.isConnected || dialog.open) return;
 		closeDialog(dialog);
 		if (!active) return;
 		cancel?.();
@@ -45,7 +47,7 @@
 	});
 </script>
 
-<dialog {id} bind:this={dialog} aria-labelledby={labelledby} on:cancel={requestCancel} on:close={closed} on:click={clickOutside}>
+<dialog {id} bind:this={dialog} aria-labelledby={labelledby} aria-describedby={describedby} on:cancel={requestCancel} on:close={closed} on:click={clickOutside}>
 	<div class="hide-scroll" style={padding ? ('padding:' + padding) : null}>
 		<slot></slot>
 	</div>

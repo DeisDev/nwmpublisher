@@ -1,7 +1,7 @@
 <script>
 	import { _ } from 'svelte-i18n';
 	import { invoke } from '@tauri-apps/api/core';
-	import * as dialog from '@tauri-apps/plugin-dialog';
+	import { taskError } from '../transactions.js';
 	import { changelogImportSection, changelogToBBCode, markdownToBBCode } from '../bbcode';
 	import { readAddonDocument } from '../addon-documents';
 	import BBCodeEditor from './BBCodeEditor.svelte';
@@ -110,7 +110,7 @@
 			if (text === null) return;
 			const section = changelogImportSection(text);
 			if (section) editor.insert(markdownToBBCode(section));
-			else await dialog.message($_('addon_document.changelog_empty'), { kind: 'warning' });
+			else taskError($_('addon_document.changelog_empty'));
 		} finally {
 			importing = false;
 		}

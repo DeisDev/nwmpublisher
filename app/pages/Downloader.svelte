@@ -17,7 +17,8 @@
 	import { listen, TauriEvent } from '@tauri-apps/api/event';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 	import DestinationSelect from '../components/DestinationSelect.svelte';
-	import { Transaction } from '../transactions';
+	import { Transaction, taskError } from '../transactions';
+	import { showPrompt } from '../modals.js';
 	import * as dialog from '@tauri-apps/plugin-dialog';
 	import { tippyFollow } from '../tippy';
 	import { playSound } from '../sounds';
@@ -251,7 +252,7 @@
 		if (unsupported.length > 0) {
 			const names = unsupported.slice(0, MAX_LISTED_FILES).map(path => path.split(/[\\/]/).pop());
 			if (unsupported.length > MAX_LISTED_FILES) names.push('…');
-			dialog.message($_('extraction_drop_unsupported', { values: { count: unsupported.length, files: names.join('\n') } }), { kind: 'warning' });
+			showPrompt({ title: $_('downloader'), message: $_('extraction_drop_unsupported', { values: { count: unsupported.length, files: names.join('\n') } }) });
 		}
 	}
 
@@ -269,7 +270,7 @@
 			else unlisten = stop;
 		}, error => {
 			console.error('Failed to listen for GMA drops:', error);
-			if (!closed) dialog.message($_('extraction_drop_error', { values: { error: String(error) } }), { kind: 'error' });
+			if (!closed) taskError($_('extraction_drop_error', { values: { error: String(error) } }));
 		});
 		return {
 			destroy() {

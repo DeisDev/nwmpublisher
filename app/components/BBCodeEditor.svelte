@@ -8,7 +8,6 @@
 <script>
 	import { _ } from 'svelte-i18n';
 	import { saveSettings, settings } from '../settings.js';
-	import { message } from '@tauri-apps/plugin-dialog';
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -41,9 +40,8 @@
 		try {
 			await saveSettings({ bbcode_preview_layout: layout });
 			AppSettings.bbcode_preview_layout = layout;
-		} catch (error) {
+		} catch {
 			event.target.value = $settings.bbcode_preview_layout;
-			await message($_('settings_save_failed') + ': ' + String(error), { kind: 'error' });
 		} finally {
 			$savingLayout = false;
 		}
@@ -55,8 +53,8 @@
 		try {
 			await saveSettings({ bbcode_sync_scroll: enabled });
 			AppSettings.bbcode_sync_scroll = enabled;
-		} catch (error) {
-			await message($_('settings_save_failed') + ': ' + String(error), { kind: 'error' });
+		} catch {
+			return;
 		} finally {
 			$savingScrollSync = false;
 		}
@@ -68,8 +66,8 @@
 		try {
 			await saveSettings({ bbcode_preview_first: first });
 			AppSettings.bbcode_preview_first = first;
-		} catch (error) {
-			await message($_('settings_save_failed') + ': ' + String(error), { kind: 'error' });
+		} catch {
+			return;
 		} finally {
 			$savingSide = false;
 		}
@@ -148,9 +146,8 @@
 		try {
 			await saveSettings({ bbcode_preview_split: value });
 			AppSettings.bbcode_preview_split = value;
-		} catch (error) {
+		} catch {
 			split = $settings.bbcode_preview_split;
-			await message($_('settings_save_failed') + ': ' + String(error), { kind: 'error' });
 		}
 	}
 

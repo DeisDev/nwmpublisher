@@ -1,9 +1,9 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
-import { message } from '@tauri-apps/plugin-dialog';
 import { get, writable } from 'svelte/store';
 import { _ } from 'svelte-i18n';
 import { settings } from './settings.js';
-import { taskMessage } from './transactions.js';
+import { taskError, taskMessage } from './transactions.js';
+import { showPrompt } from './modals.js';
 import { playSound } from './sounds.js';
 
 const PROBLEMS_SHOWN = 10;
@@ -32,9 +32,9 @@ function errorText(error) {
 	return error?.key ? get(_)(error.key, { values: { detail: error.detail } }) : String(error);
 }
 
-async function failed(key, name, error) {
+function failed(key, name, error) {
 	playSound('error');
-	await message(get(_)(key, { values: { name, error: errorText(error) } }), { kind: 'error' });
+	taskError(get(_)(key, { values: { name, error: errorText(error) } }));
 	return null;
 }
 
@@ -73,7 +73,7 @@ export async function unsubscribeAddon(path, name, deleteFiles, permanent, undo 
 	if (result.failed.length) {
 		playSound('error');
 		const errors = result.failed.map(failure => `${failure.path}: ${errorText(failure.error)}`).join('\n');
-		await message(get(_)('addon_unsubscribe_partial', { values: { name, count: result.failed.length, errors } }), { kind: 'warning' });
+		await showPrompt({ title: get(_)('installed_addons'), message: get(_)('addon_unsubscribe_partial', { values: { name, count: result.failed.length, errors } }) });
 	} else {
 		playSound('success');
 	}
@@ -100,7 +100,7 @@ export async function removeAddons(items, unsubscribe, deleteFiles, permanent) {
 		outcomes = await runRemoval(unsubscribe, items.map(item => item.path), unsubscribe ? { deleteFiles, permanent } : { permanent });
 	} catch (error) {
 		playSound('error');
-		await message(get(_)('bulk_removal_error', { values: { error: errorText(error) } }), { kind: 'error' });
+		taskError(get(_)('bulk_removal_error', { values: { error: errorText(error) } }));
 		return null;
 	}
 	const names = new Map(items.map(item => [item.path, item.name]));
@@ -126,7 +126,7 @@ export async function removeAddons(items, unsubscribe, deleteFiles, permanent) {
 		playSound('error');
 		const shown = problems.slice(0, PROBLEMS_SHOWN);
 		if (problems.length > PROBLEMS_SHOWN) shown.push(get(_)('bulk_removal_more', { values: { count: problems.length - PROBLEMS_SHOWN } }));
-		await message(get(_)('bulk_removal_failed', { values: { count: failedAddons, errors: shown.join('\n') } }), { kind: 'warning' });
+		await showPrompt({ title: get(_)('installed_addons'), message: get(_)('bulk_removal_failed', { values: { count: failedAddons, errors: shown.join('\n') } }) });
 	} else if (removed.length) {
 		playSound(unsubscribe ? 'success' : 'delete');
 	}

@@ -3,7 +3,6 @@
 	import { writable } from 'svelte/store';
 	import { _ } from 'svelte-i18n';
 	import { invoke } from '@tauri-apps/api/core';
-	import { message } from '@tauri-apps/plugin-dialog';
 	import { Steam, installedAddonsRevision } from '../steam';
 	import { saveSettings, settings } from '../settings.js';
 	import { formatSize } from '../format.js';
@@ -288,7 +287,7 @@
 			}
 			if (queued < paths.length) taskMessage($_('bulk_extract_skipped', { values: { count: paths.length - queued } }));
 		} catch (error) {
-			await message($_('bulk_extract_failed', { values: { error: String(error) } }), { kind: 'error' });
+			taskError($_('bulk_extract_failed', { values: { error: String(error) } }));
 		}
 	}
 

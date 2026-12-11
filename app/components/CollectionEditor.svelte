@@ -27,6 +27,7 @@
 	import { formatSize } from '../format.js';
 	import { playSound } from '../sounds';
 	import { settings } from '../settings.js';
+	import { showPrompt } from '../modals.js';
 	import { stopRemoval } from '../addon-removal.js';
 	import { collections, compareTitles, ensureSnapshot, includeExtras, loadCollections, loadSnapshot, mirrors, planSync, setIncludeExtras, setMirror, setSubscribeOnAdd, subscribeOnAdd, subscriptionSnapshot, workshopUrl } from '../collections.js';
 
@@ -185,7 +186,7 @@
 		playSound('error');
 		const shown = problems.slice(0, problemsShown);
 		if (problems.length > problemsShown) shown.push($_('bulk_removal_more', { values: { count: problems.length - problemsShown } }));
-		await dialog.message(shown.join('\n'), { title, kind: 'warning' });
+		await showPrompt({ title, message: shown.join('\n') });
 	}
 
 	let query = '';
@@ -430,7 +431,7 @@
 	async function back() {
 		if (saving) return;
 		const unsaved = creating ? !!(title || description || preview) : dirty;
-		if (unsaved && !await dialog.confirm($_('collections_discard_confirm'), { title: $_('collections'), kind: 'warning' })) return;
+		if (unsaved && !await showPrompt({ title: $_('collections'), message: $_('collections_discard_confirm'), confirmLabel: $_('workshop_discard'), danger: true })) return;
 		dispatch('close');
 	}
 

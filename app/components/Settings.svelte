@@ -3,7 +3,7 @@
 	import { getLocaleFromNavigator, _ } from 'svelte-i18n';
 	import Gear from '@lucide/svelte/icons/settings';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
-	import { message } from '@tauri-apps/plugin-dialog';
+	import { taskError } from '../transactions.js';
 	import Modal from './Modal.svelte';
 	import Sidebar from './Sidebar.svelte';
 	import Setting from './Setting.svelte';
@@ -56,7 +56,7 @@
 	}
 
 	function openLogs() {
-		invoke('open_logs').catch(error => message(translateError(error), { kind: 'error' }));
+		invoke('open_logs').catch(error => taskError(translateError(error)));
 	}
 
 	let form;

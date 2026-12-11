@@ -10,6 +10,7 @@
 	import DeleteAddon from './components/DeleteAddon.svelte';
 	import AddToCollection from './components/AddToCollection.svelte';
 	import SubscriptionPrompt from './components/SubscriptionPrompt.svelte';
+	import AppPrompt from './components/AppPrompt.svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import { onMount } from 'svelte';
 	import { Transaction } from './transactions.js';
@@ -65,6 +66,7 @@
 	<AddToCollection/>
 
 	<SubscriptionPrompt/>
+	<AppPrompt/>
 
 </main>
 

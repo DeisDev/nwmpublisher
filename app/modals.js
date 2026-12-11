@@ -1,6 +1,20 @@
 import { writable } from 'svelte/store';
 
 const openDialogs = writable([]);
+export const dialogPrompts = writable([]);
+
+export function showPrompt(options) {
+	return new Promise(resolve => {
+		const prompt = {
+			...options,
+			answer(value) {
+				dialogPrompts.update(prompts => prompts.filter(pending => pending !== prompt));
+				resolve(value);
+			}
+		};
+		dialogPrompts.update(prompts => [...prompts, prompt]);
+	});
+}
 
 export function openDialog(dialog) {
 	openDialogs.update(dialogs => [...dialogs.filter(open => open !== dialog), dialog]);

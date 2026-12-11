@@ -975,6 +975,7 @@
 	"translation_drafts_error": "Could not load translation drafts. {error}",
 	"translation_save_error": "Could not save translation drafts. {error}",
 	"translation_failure": "{language}: {error}",
+	"translation_results_title": "Translation results",
 	"translation_failures": "Some translations were not sent. They are kept so you can try again.\n{failures}",
 	"workshop_description_help": "Enter plain text or Steam BBCode, such as [b]bold[/b]. An untouched description is left unchanged. Editing it and leaving it empty clears the description.",
 	"workshop_description_size": "{bytes} / {max} bytes (UTF-8)",

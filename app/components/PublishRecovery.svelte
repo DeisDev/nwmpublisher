@@ -2,9 +2,8 @@
 	import { onMount } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { invoke } from '@tauri-apps/api/core';
-	import { confirm } from '@tauri-apps/plugin-dialog';
 	import { translateError } from '../i18n';
-	import { followDialogs } from '../modals.js';
+	import { followDialogs, showPrompt } from '../modals.js';
 	let operations = [];
 	let error = null;
 	let evidence = {};
@@ -22,7 +21,7 @@
 		finally { busy = false; }
 	}
 	async function reviewed(operation) {
-		if (!await confirm($_('publish_recovery_confirm'), { title: $_('publish_recovery_title'), kind: 'warning' })) return;
+		if (!await showPrompt({ title: $_('publish_recovery_title'), message: $_('publish_recovery_confirm'), confirmLabel: $_('publish_recovery_reviewed') })) return;
 		busy = true;
 		try {
 			await invoke('review_publish', { key: operation.key, workshopId: String(operation.workshopId ?? chosenIds[operation.key] ?? '') });

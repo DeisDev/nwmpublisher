@@ -12,6 +12,7 @@
 	import { afterUpdate, onDestroy } from 'svelte';
 	import Dead from './Dead.svelte';
 	import * as dialog from '@tauri-apps/plugin-dialog';
+	import { taskError } from '../transactions.js';
 	import { TauriEvent } from '@tauri-apps/api/event';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 
@@ -149,7 +150,7 @@
 				const target = document.elementFromPoint(position.x / window.devicePixelRatio, position.y / window.devicePixelRatio);
 				if (!node.contains(target)) return;
 				if (paths.length !== 1) {
-					dialog.message($_('file_browser_drop_one_folder'), { kind: 'error' });
+					taskError($_('file_browser_drop_one_folder'));
 					return;
 				}
 				fileSelect(paths[0]);
@@ -159,7 +160,7 @@
 				else unlisten = stop;
 			}, error => {
 				console.error('Failed to listen for folder drops:', error);
-				if (!closed) dialog.message($_('file_browser_drop_error', { values: { error: String(error) } }), { kind: 'error' });
+				if (!closed) taskError($_('file_browser_drop_error', { values: { error: String(error) } }));
 			});
 
 			stopListening = () => {

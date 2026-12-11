@@ -1,6 +1,6 @@
 <script>
 	import { writeText } from '@tauri-apps/plugin-clipboard-manager';
-	import { message } from '@tauri-apps/plugin-dialog';
+	import { taskError } from '../transactions.js';
 	import { _ } from 'svelte-i18n';
 
 	export let transaction;
@@ -26,7 +26,7 @@
 			await writeText(diagnostics);
 			copied = true;
 		} catch (error) {
-			await message($_('copy_diagnostics_failed', { values: { error: String(error) } }), { kind: 'error' });
+			taskError($_('copy_diagnostics_failed', { values: { error: String(error) } }));
 		}
 	}
 </script>

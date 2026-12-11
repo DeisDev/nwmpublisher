@@ -27,7 +27,8 @@
 	import { readAddonDocument } from '../addon-documents';
 	import ChangelogDefaults from './ChangelogDefaults.svelte';
 	import { writable } from 'svelte/store';
-	import { Transaction } from '../transactions';
+	import { Transaction, taskError } from '../transactions';
+	import { showPrompt } from '../modals.js';
 	import { starAfterPublish } from './GitHubStar.svelte';
 	import { showInBrowse } from '../browse.js';
 	import { formatSize } from '../format.js';
@@ -66,12 +67,12 @@
 
 	async function togglePreparePublish() {
 		if (settingsBusy || changelogSettingsBusy) return false;
-		if ($preparePublish && settingsDirty && !await dialog.confirm($_('workshop_discard_confirm'), { title: $_('workshop_settings'), kind: 'warning' })) return false;
+		if ($preparePublish && settingsDirty && !await showPrompt({ title: $_('workshop_settings'), message: $_('workshop_discard_confirm'), confirmLabel: $_('workshop_discard'), danger: true })) return false;
 		try {
 			await changelogEditor.flush();
 			await translationPicker.flush();
 		} catch (error) {
-			await dialog.message(String(error), { kind: 'error' });
+			taskError(String(error));
 			return false;
 		}
 		$preparePublish = !$preparePublish;
@@ -146,8 +147,8 @@
 		try {
 			await saveSettings({ workshop_update_mode: mode });
 			AppSettings.workshop_update_mode = mode;
-		} catch (error) {
-			await dialog.message($_('remember_update_mode_error', { values: { error: String(error) } }), { kind: 'error' });
+		} catch {
+			return;
 		} finally {
 			savingPublishMode = false;
 		}
@@ -198,7 +199,7 @@
 		if ($updatingAddon === publishingAddon) translationPicker.published(sent, failures);
 		if (!failures.length) return;
 		const list = failures.map(failure => $_('translation_failure', { values: { language: translationPicker.nameOf(failure.language), error: translateError(failure.error) } })).join('\n');
-		dialog.message($_('translation_failures', { values: { failures: list } }), { kind: 'warning' });
+		showPrompt({ title: $_('translation_results_title'), message: $_('translation_failures', { values: { failures: list } }) });
 	}
 
 	function onTabKeydown(event, index) {
@@ -235,7 +236,7 @@
 			if (icon) defaultIconUrl = 'data:image/png;base64,' + icon;
 		}).catch(error => {
 			defaultIconUrl = null;
-			dialog.message(translateError(String(error)), { kind: 'error' });
+			taskError(translateError(String(error)));
 		});
 	}
 	refreshDefaultIcon();
@@ -469,17 +470,17 @@
 						showInBrowse(event.data.workshopId);
 						if ($preparePublish) togglePreparePublish();
 					}
-					if (event.data?.cleanupWarnings?.length) dialog.message($_('publish_cleanup_warning') + '\n' + event.data.cleanupWarnings.join('\n'), { kind: 'warning' });
-					if (event.data?.settingsError) dialog.message($_('changelog_defaults.published_save_error', { values: { error: event.data.settingsError } }), { kind: 'error' });
+					if (event.data?.cleanupWarnings?.length) showPrompt({ title: $_('job_cleanup_warning'), message: $_('publish_cleanup_warning') + '\n\n' + event.data.cleanupWarnings.join('\n') });
+					if (event.data?.settingsError) taskError($_('changelog_defaults.published_save_error', { values: { error: event.data.settingsError } }));
 				}
 
 				if (event.finished || event.error || event.cancelled || event.state === 'unknown') {
 					$isPublishing = false;
 				}
 			});
-		}).catch(async error => {
+		}).catch(error => {
 			$isPublishing = false;
-			await dialog.message(translateError(String(error)), { kind: 'error' });
+			taskError(translateError(String(error)));
 		});
 	}
 
@@ -519,7 +520,7 @@
 			});
 		} catch (error) {
 			$isPublishing = false;
-			await dialog.message(translateError(String(error)), { kind: 'error' });
+			taskError(translateError(String(error)));
 		}
 	}
 
@@ -550,13 +551,13 @@
 					playSound('success');
 					if ($updatingAddon?.id === publishingAddon.id) workshopSettings?.refresh();
 					translationsPublished(publishingAddon, translations, event.data?.translationFailures);
-					if (event.data?.settingsError) dialog.message($_('changelog_defaults.published_save_error', { values: { error: event.data.settingsError } }), { kind: 'error' });
+					if (event.data?.settingsError) taskError($_('changelog_defaults.published_save_error', { values: { error: event.data.settingsError } }));
 				}
 				if (event.finished || event.error || event.cancelled || event.state === 'unknown') $isPublishing = false;
 			});
 		} catch (error) {
 			$isPublishing = false;
-			await dialog.message(translateError(String(error)), { kind: 'error' });
+			taskError(translateError(String(error)));
 		}
 	}
 
@@ -564,7 +565,7 @@
 		try {
 			await invoke('open_url', { url: event.currentTarget.href });
 		} catch (error) {
-			await dialog.message(String(error), { kind: 'error' });
+			taskError(String(error));
 		}
 	}
 
@@ -712,9 +713,9 @@
 					$isPublishing = false;
 				}
 			});
-		}).catch(async error => {
+		}).catch(error => {
 			$isPublishing = false;
-			await dialog.message(translateError(String(error)), { kind: 'error' });
+			taskError(translateError(String(error)));
 		});
 	}
 </script>
