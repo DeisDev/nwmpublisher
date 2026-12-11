@@ -1,6 +1,9 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
+import { writeText } from '@tauri-apps/plugin-clipboard-manager';
+import { _ } from 'svelte-i18n';
 import { derived, get, writable } from 'svelte/store';
 import { saveSettings, settings } from './settings.js';
+import { taskError, taskMessage } from './transactions.js';
 
 export const collections = writable({ loading: false, loaded: false, error: null, items: [] });
 export const collectionPicker = writable(null);
@@ -91,6 +94,17 @@ export function planSync(collection, items, entries, subscriptions, extras) {
 
 export function chooseCollections(ids) {
 	collectionPicker.set({ items: [...new Set(ids.map(String))] });
+}
+
+export async function copyWorkshopIds(ids) {
+	if (!ids.length) return;
+	try {
+		await writeText(ids.join('\n'));
+	} catch (error) {
+		taskError(get(_)('workshop_ids_copy_failed', { values: { error: String(error) } }));
+		return;
+	}
+	taskMessage(get(_)('workshop_ids_copied', { values: { count: ids.length } }));
 }
 
 export function workshopUrl(id) {

@@ -14,7 +14,10 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
 	import ImagePlus from '@lucide/svelte/icons/image-plus';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import ListMinus from '@lucide/svelte/icons/list-minus';
+	import Square from '@lucide/svelte/icons/square';
+	import Copy from '@lucide/svelte/icons/copy';
 	import FolderSync from '@lucide/svelte/icons/folder-sync';
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import CircleStop from '@lucide/svelte/icons/circle-stop';
@@ -27,9 +30,10 @@
 	import { formatSize } from '../format.js';
 	import { playSound } from '../sounds';
 	import { settings } from '../settings.js';
+	import { tippy } from '../tippy.js';
 	import { showPrompt } from '../modals.js';
 	import { stopRemoval } from '../addon-removal.js';
-	import { collections, compareTitles, ensureSnapshot, includeExtras, loadCollections, loadSnapshot, mirrors, planSync, setIncludeExtras, setMirror, setSubscribeOnAdd, subscribeOnAdd, subscriptionSnapshot, workshopUrl } from '../collections.js';
+	import { collections, compareTitles, copyWorkshopIds, ensureSnapshot, includeExtras, loadCollections, loadSnapshot, mirrors, planSync, setIncludeExtras, setMirror, setSubscribeOnAdd, subscribeOnAdd, subscriptionSnapshot, workshopUrl } from '../collections.js';
 
 	export let collection = null;
 	export let others = [];
@@ -242,6 +246,7 @@
 		}
 	}
 
+	let pasteInput;
 	let pasteText = '';
 	let pasting = false;
 
@@ -635,17 +640,20 @@
 	<div class="body">
 		{#if tab === 'items'}
 			<div class="list-toolbar">
-				<input type="search" bind:value={itemQuery} placeholder={$_('collections_filter_items')} aria-label={$_('collections_filter_items')}/>
-				<label class="inline">
-					<span>{$_('workshop_sort')}</span>
-					<select bind:value={itemSort}>
-						{#each itemSortOptions as value}<option {value}>{$_('collections_items_sort_' + value)}</option>{/each}
-					</select>
+				<label class="item-filter">
+					<Search size="1rem"/>
+					<input type="search" bind:value={itemQuery} placeholder={$_('collections_filter_items')} aria-label={$_('collections_filter_items')}/>
 				</label>
-				<span class="spacer"></span>
-				<button type="button" class="plain" disabled={locked || !shownItems.length} on:click={() => selectedItems = new Set(shownItems)}>{$_('collections_select_shown')}</button>
-				<button type="button" class="plain" disabled={!selectedItems.size} on:click={() => selectedItems = new Set()}>{$_('clear_selection')}</button>
-				<button type="button" disabled={locked || !selectedItems.size} on:click={() => removeItems([...selectedItems])}><ListMinus size="1rem"/>{$_('collections_remove_selected', { values: { count: selectedItems.size } })}</button>
+				<select class="item-sort" bind:value={itemSort} aria-label={$_('workshop_sort')} use:tippy={$_('collections_items_sort_' + itemSort)}>
+					{#each itemSortOptions as value}<option {value}>{$_('collections_items_sort_' + value)}</option>{/each}
+				</select>
+				<div class="item-selection" role="group" aria-label={$_('collections_item_selection')}>
+					<button type="button" class="icon-button" disabled={locked || !shownItems.length} aria-label={$_('collections_select_shown')} use:tippy={$_('collections_select_shown')} on:click={() => selectedItems = new Set(shownItems)}><ListChecks size="1rem"/></button>
+					<button type="button" class="icon-button" disabled={!selectedItems.size} aria-label={$_('clear_selection_label')} use:tippy={$_('clear_selection_label')} on:click={() => selectedItems = new Set()}><Square size="1rem"/></button>
+					<button type="button" class="toolbar-action" disabled={!selectedItems.size} aria-label={$_('copy_workshop_ids')} use:tippy={$_('copy_workshop_ids')} on:click={() => copyWorkshopIds(items.filter(item => selectedItems.has(item)))}><Copy size="1rem"/><span>{$_('copy_workshop_ids')}</span></button>
+					<button type="button" class="icon-button" disabled={locked || !selectedItems.size} aria-label={$_('collections_remove_selected', { values: { count: selectedItems.size } })} use:tippy={$_('collections_remove_selected', { values: { count: selectedItems.size } })} on:click={() => removeItems([...selectedItems])}><ListMinus size="1rem"/></button>
+				</div>
+				<button type="button" class="toolbar-action" disabled={locked || pasting} aria-label={$_('collections_paste_label')} use:tippy={$_('collections_paste_label')} on:click={() => pasteInput.focus()}><Plus size="1rem"/><span>{$_('collections_paste_label')}</span></button>
 			</div>
 			{#if entriesLoading}<p class="message status" role="status"><Loading inline size="1rem"/> {$_('collections_loading_items')}</p>{/if}
 			{#if entriesError}<div class="message error" role="alert"><p>{entriesError}</p><button type="button" on:click={() => loadEntries(items)}>{$_('workshop_retry')}</button></div>{/if}
@@ -686,7 +694,7 @@
 				{/if}
 				<form class="paste" on:submit|preventDefault={addPasted}>
 					<label for="collection-paste">{$_('collections_paste_label')}</label>
-					<textarea id="collection-paste" rows="3" bind:value={pasteText} disabled={locked || pasting} placeholder={$_('collections_paste_placeholder')}></textarea>
+					<textarea id="collection-paste" rows="3" bind:this={pasteInput} bind:value={pasteText} disabled={locked || pasting} placeholder={$_('collections_paste_placeholder')}></textarea>
 					<button type="submit" disabled={locked || pasting || !pasteText.trim()}>{#if pasting}<Loading inline size="1rem"/>{:else}<Plus size="1rem"/>{/if}{$_('collections_paste_add')}</button>
 				</form>
 			</section>
@@ -976,10 +984,21 @@
 	.tabs button:hover { background: var(--bg-hover); color: var(--text); }
 	.tabs button.active { border-bottom-color: var(--neutral); color: var(--text); }
 	.body { flex: 1; min-height: 0; overflow: auto; padding: 1rem 1.5rem; }
-	.list-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
-	.list-toolbar input[type='search'] { min-width: 12rem; }
+	.list-toolbar { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; container-type: inline-size; }
+	.list-toolbar > select, .list-toolbar button, .item-filter { block-size: 2.25rem; }
+	.item-filter { flex: 1; min-inline-size: 0; display: flex; align-items: center; gap: .4rem; padding-inline: .55rem; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--control); color: var(--text-muted); }
+	.item-filter :global(svg) { flex: none; }
+	.item-filter:focus-within { outline: 2px solid #127cff; outline-offset: 1px; }
+	.item-filter input { min-inline-size: 0; inline-size: 100%; padding: 0; border: 0; outline: none; background: none; }
+	.item-sort { min-inline-size: 0; max-inline-size: 14rem; }
+	.item-selection { display: flex; align-items: center; gap: .35rem; padding-inline: .5rem; border-inline: 1px solid var(--border); }
+	.toolbar-action span { max-inline-size: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	@container (max-width: 56rem) {
+		.item-sort { max-inline-size: 10rem; }
+		.toolbar-action { padding: .55rem; }
+		.toolbar-action span { display: none; }
+	}
 	.inline { display: flex; align-items: center; gap: .5rem; color: var(--text-soft); }
-	.spacer { flex: 1; }
 	.items { list-style: none; margin: 0 0 1rem; padding: 0; }
 	.items :global(li > button) { padding: .45rem .7rem; }
 	.empty { margin-bottom: 1rem; border-radius: 4px; padding: 1.25rem; background: var(--bg-preview); color: var(--text-muted); text-align: center; font-size: .9em; }
