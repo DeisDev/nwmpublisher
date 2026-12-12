@@ -763,27 +763,29 @@
 			</section>
 		{:else if tab === 'details'}
 			<div class="details">
-				<div class="field">
-					<label for="collection-title">{$_('collections_title')}</label>
-					<input id="collection-title" type="text" bind:value={title} disabled={locked} on:input={() => titleTouched = true} aria-invalid={!!titleError && (titleTouched || !creating)}/>
-					<p class="hint">{$_('workshop_description_size', { values: { bytes: titleBytes, max: titleMaxBytes } })}</p>
-					{#if titleError && (titleTouched || !creating)}<p class="error-text">{titleError}</p>{/if}
-				</div>
-				<div class="field">
-					<label for="collection-visibility">{$_('workshop_settings_visibility')}</label>
-					<select id="collection-visibility" bind:value={visibility} disabled={locked}>
-						{#each visibilityOptions as option}<option value={option}>{$_('workshop_visibility_' + option)}</option>{/each}
-					</select>
-					<p class="hint">{$_('collections_visibility_help_' + visibility)}</p>
-				</div>
-				<div class="field">
-					<span class="label">{$_('collections_image')}</span>
-					<div class="image-row">
-						{#if preview || previewUrl}<img src={preview?.dataUrl ?? previewUrl} alt=""/>{:else}<div class="image-placeholder large" aria-hidden="true">?</div>{/if}
-						<div class="image-actions">
-							<button type="button" disabled={locked} on:click={chooseImage}><ImagePlus size="1rem"/>{$_('collections_image_choose')}</button>
-							{#if preview}<button type="button" class="plain" disabled={locked} on:click={() => preview = null}>{$_('workshop_undo')}</button>{/if}
-							<p class="hint">{$_('collections_image_help')}</p>
+				<div class="details-fields">
+					<div class="field">
+						<label for="collection-title">{$_('collections_title')}</label>
+						<input id="collection-title" type="text" bind:value={title} disabled={locked} on:input={() => titleTouched = true} aria-invalid={!!titleError && (titleTouched || !creating)}/>
+						<p class="hint">{$_('workshop_description_size', { values: { bytes: titleBytes, max: titleMaxBytes } })}</p>
+						{#if titleError && (titleTouched || !creating)}<p class="error-text">{titleError}</p>{/if}
+					</div>
+					<div class="field">
+						<label for="collection-visibility">{$_('workshop_settings_visibility')}</label>
+						<select id="collection-visibility" bind:value={visibility} disabled={locked}>
+							{#each visibilityOptions as option}<option value={option}>{$_('workshop_visibility_' + option)}</option>{/each}
+						</select>
+						<p class="hint">{$_('collections_visibility_help_' + visibility)}</p>
+					</div>
+					<div class="field image-field">
+						<span class="label">{$_('collections_image')}</span>
+						<div class="image-row">
+							{#if preview || previewUrl}<img src={preview?.dataUrl ?? previewUrl} alt=""/>{:else}<div class="image-placeholder large" aria-hidden="true">?</div>{/if}
+							<div class="image-actions">
+								<button type="button" disabled={locked} on:click={chooseImage}><ImagePlus size="1rem"/>{$_('collections_image_choose')}</button>
+								{#if preview}<button type="button" class="plain" disabled={locked} on:click={() => preview = null}>{$_('workshop_undo')}</button>{/if}
+								<p class="hint">{$_('collections_image_help')}</p>
+							</div>
 						</div>
 					</div>
 				</div>
@@ -1022,6 +1024,7 @@
 	.heading p { margin: .3rem 0 0; color: var(--text-soft); font-size: .85rem; line-height: 1.6; }
 	.header-actions .toolbar-label { max-inline-size: 8rem; }
 	.mirror-toggle { flex: none; }
+	.mirror-toggle .toolbar-label { max-inline-size: none; }
 	button, select, input, textarea, .button { font: inherit; font-size: .9em; border: 1px solid var(--border-strong); border-radius: 4px; color: var(--text); background: var(--control); padding: .55rem .75rem; }
 	button, .button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; cursor: pointer; flex-shrink: 0; text-decoration: none; line-height: 1.2; }
 	button:hover:not(:disabled), .button:hover, select:hover:not(:disabled) { background: var(--control-hover); }
@@ -1048,7 +1051,7 @@
 	.tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--text-muted); padding: .6rem .9rem; }
 	.tabs button:hover { background: var(--bg-hover); color: var(--text); }
 	.tabs button.active { border-bottom-color: var(--neutral); color: var(--text); }
-	.body { flex: 1; min-height: 0; overflow: auto; padding: 1rem 1.5rem; }
+	.body { flex: 1; min-height: 0; overflow: auto; padding: 1rem 1.5rem; container: collection-body / inline-size; }
 	.list-toolbar { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; container-type: inline-size; }
 	.list-toolbar > select, .list-toolbar button, .item-filter { block-size: 2.25rem; }
 	.item-filter { flex: 1; min-inline-size: 0; display: flex; align-items: center; gap: .4rem; padding-inline: .55rem; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--control); color: var(--text-muted); }
@@ -1075,13 +1078,38 @@
 	.paste { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 	.paste textarea { display: block; width: 100%; resize: vertical; margin-bottom: .5rem; }
 	.hint { margin: .35rem 0 .75rem; color: var(--text-muted); font-size: .85em; line-height: 1.5; }
-	.details { display: flex; flex-direction: column; gap: 1rem; max-width: 70rem; }
-	.field input, .field select { width: 100%; max-width: 40rem; }
+	.details {
+		display: grid;
+		grid-template-columns: 22rem minmax(0, 1fr);
+		gap: 1.25rem;
+		block-size: 100%;
+		min-block-size: 26rem;
+	}
+	.details-fields {
+		display: grid;
+		gap: 1rem;
+		align-self: start;
+		padding: 1rem;
+		border: 1px solid var(--border);
+		border-radius: 4px;
+		background: var(--bg-panel);
+	}
+	.field input, .field select { inline-size: 100%; }
 	.field .hint { margin-bottom: 0; }
 	.image-row { display: flex; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
-	.image-row img, .image-placeholder.large { width: 7rem; height: 7rem; border-radius: 4px; object-fit: cover; }
-	.image-actions { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; }
-	.description { display: flex; min-height: 26rem; }
+	.image-row img, .image-placeholder.large { inline-size: 8rem; block-size: 8rem; border-radius: 4px; object-fit: cover; }
+	.image-actions { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; flex: 1; min-inline-size: min(100%, 9rem); }
+	.description { display: flex; min-block-size: 0; }
+	@container collection-body (max-width: 56rem) {
+		.details {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: auto minmax(26rem, 1fr);
+			block-size: auto;
+			min-block-size: 100%;
+		}
+		.details-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+		.image-field { grid-column: 2; grid-row: 1 / span 2; }
+	}
 	.problems section, .sync details { margin-bottom: 1.5rem; }
 	.nowrap { white-space: nowrap; }
 	.sync-bar { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1.5rem; margin-bottom: 1rem; }

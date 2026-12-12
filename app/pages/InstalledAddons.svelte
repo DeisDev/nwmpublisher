@@ -489,7 +489,7 @@
 	button.plain:hover:not(:disabled) {
 		background: var(--control);
 	}
-	button:focus-visible, select:focus-visible, input:focus-visible {
+	button:focus-visible, select:focus-visible, input[type='checkbox']:focus-visible {
 		outline: 2px solid var(--text);
 		outline-offset: 2px;
 	}
