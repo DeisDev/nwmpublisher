@@ -32,46 +32,7 @@
 	import Star from '@lucide/svelte/icons/star';
 </script>
 
-<div class="support">
-	<p>{$_('github_star_hint')}</p>
-	<a href={repositoryUrl} target="_blank" rel="noopener noreferrer">
-		<Star size="1rem" aria-hidden="true"/>
-		{$_('github_star')}
-	</a>
-</div>
-
-<style>
-	.support {
-		display: grid;
-		gap: .35rem;
-		justify-items: center;
-		width: 100%;
-		padding-block-start: .5rem;
-		border-block-start: 1px solid var(--border);
-	}
-	p {
-		margin: 0;
-		color: var(--text-muted);
-		line-height: 1.35;
-	}
-	a {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: .45rem;
-		padding: .25rem .65rem;
-		border: 1px solid var(--border-strong);
-		border-radius: 4px;
-		background: var(--control);
-		color: var(--text);
-		text-decoration: none;
-	}
-	a:hover {
-		background: var(--control-hover);
-		border-color: var(--neutral);
-	}
-	a:focus-visible {
-		outline: 2px solid #127cff;
-		outline-offset: 2px;
-	}
-</style>
+<a class="sidebar-footer-action" href={repositoryUrl} target="_blank" rel="noopener noreferrer">
+	<Star size="1rem" aria-hidden="true"/>
+	<span>{$_('github_star')}</span>
+</a>

@@ -88,17 +88,17 @@
 <svelte:window on:pointerdown={dismiss} on:keydown={onKeydown}/>
 
 <div class="report" bind:this={root}>
-	<button type="button" class="toggle" aria-expanded={open} aria-controls={open ? 'report-problem' : undefined} bind:this={toggleButton} on:click={toggle}>
-		<CircleHelp size="1rem" aria-hidden="true"/>{$_('report_problem')}
+	<button type="button" class="sidebar-footer-action" aria-expanded={open} aria-controls={open ? 'report-problem' : undefined} bind:this={toggleButton} on:click={toggle}>
+		<CircleHelp size="1rem" aria-hidden="true"/>
+		<span>{$_('report_problem')}</span>
 	</button>
 	{#if open}
-		<div id="report-problem" class="popover" role="dialog" aria-labelledby="report-problem-title">
+		<div id="report-problem" class="popover scrollbar" role="dialog" aria-labelledby="report-problem-title">
 			<header>
 				<h2 id="report-problem-title" tabindex="-1" bind:this={heading}>{$_('report_problem')}</h2>
 				<button type="button" class="close" aria-label={$_('close')} on:click={close}><X size="1rem"/></button>
 			</header>
-			<section>
-				<h3>{$_('report_step_log')}</h3>
+			<section aria-label={$_('report_step_log')}>
 				<p class="note">{$_('report_log_help')}</p>
 				<div class="row">
 					<button type="button" class="action primary" disabled={copying} on:click={copyLog} aria-live="polite">
@@ -121,13 +121,13 @@
 					<span><strong>{$_('report_crash')}</strong><small>{$_('report_crash_help')}</small></span>
 					<LinkOut size=".8rem" aria-hidden="true"/>
 				</a>
-				<div class="row report-links">
-					<a class="existing" href={issues} target="_blank" rel="noopener noreferrer">{$_('report_existing')}</a>
-					<a class="action suggestion" href={issues + '/new?template=3-suggestion.yml'} target="_blank" rel="noopener noreferrer">
-						<Lightbulb size=".9rem" aria-hidden="true"/>{$_('report_suggest_feature')}
-					</a>
-				</div>
 			</section>
+			<footer class="row">
+				<a class="existing" href={issues} target="_blank" rel="noopener noreferrer">{$_('report_existing')}</a>
+				<a class="action" href={issues + '/new?template=3-suggestion.yml'} target="_blank" rel="noopener noreferrer">
+					<Lightbulb size="1rem" aria-hidden="true"/>{$_('report_suggest_feature')}
+				</a>
+			</footer>
 		</div>
 	{/if}
 </div>
@@ -135,41 +135,22 @@
 <style>
 	.report {
 		position: relative;
-		display: flex;
-		justify-content: center;
-	}
-	.toggle {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: .4rem;
-		padding: .15rem .45rem;
-		border: 0;
-		border-radius: 4px;
-		background: none;
-		color: var(--text-muted);
-		font: inherit;
-		cursor: pointer;
-	}
-	.toggle:hover, .toggle[aria-expanded='true'] {
-		background: var(--fill);
-		color: var(--text);
 	}
 	.popover {
 		position: absolute;
 		inset-block-end: calc(100% + .5rem);
 		inset-inline-start: 0;
 		box-sizing: border-box;
-		width: min(22rem, calc(100vw - 2rem));
-		max-height: calc(100vh - 13.5rem);
+		width: min(30rem, calc(100vw - 3rem));
+		max-height: calc(100vh - 11rem);
 		overflow-y: auto;
-		padding: .8rem;
+		padding: 1.25rem;
 		border: 1px solid var(--border-strong);
 		border-radius: 6px;
 		background: var(--bg-raised);
 		box-shadow: 0 6px 18px #0008;
 		color: var(--text);
-		font-size: .85rem;
+		font-size: .875rem;
 		line-height: 1.5;
 		text-align: start;
 	}
@@ -177,33 +158,36 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: .5rem;
+		gap: .75rem;
+		margin-block-end: .75rem;
 	}
 	h2 {
 		margin: 0;
-		font-size: 1rem;
+		font-size: 1.125rem;
 	}
 	h3 {
 		margin: 0;
-		font-size: .85rem;
+		font-size: .875rem;
 	}
 	section {
 		display: grid;
-		gap: .35rem;
-		margin-block-start: .55rem;
-		padding-block-start: .55rem;
+		gap: .55rem;
+	}
+	section + section {
+		margin-block-start: 1rem;
+		padding-block-start: 1rem;
 		border-block-start: 1px solid var(--border);
 	}
 	.row {
 		display: flex;
 		flex-wrap: wrap;
-		gap: .4rem;
+		gap: .6rem;
 	}
 	.action {
 		display: inline-flex;
 		align-items: center;
-		gap: .45rem;
-		padding: .4rem .65rem;
+		gap: .5rem;
+		padding: .5rem .75rem;
 		border: 0;
 		border-radius: 4px;
 		background: var(--control);
@@ -230,21 +214,20 @@
 	.link {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr) auto;
-		gap: .65rem;
+		gap: .75rem;
+		padding: .65rem .75rem;
 		border: 1px solid var(--border);
+		background: var(--bg-panel);
 	}
 	.link small {
 		display: block;
 		color: var(--text-muted);
-		font-size: .8rem;
+		font-size: inherit;
 	}
-	.report-links {
+	footer {
 		align-items: center;
 		justify-content: space-between;
-	}
-	.action.suggestion {
-		padding: .1rem .45rem;
-		border: 1px solid var(--border);
+		margin-block-start: 1rem;
 	}
 	.existing {
 		color: var(--link);
@@ -253,7 +236,6 @@
 	.note {
 		margin: 0;
 		color: var(--text-muted);
-		font-size: .8rem;
 	}
 	.error {
 		color: var(--text-error-soft);
@@ -261,7 +243,7 @@
 	}
 	.close {
 		display: inline-flex;
-		padding: .25rem;
+		padding: .375rem;
 		border: 0;
 		border-radius: 4px;
 		background: none;

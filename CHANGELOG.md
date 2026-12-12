@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Give the collection description editor and preview more space.
 - Remove colored strips from warnings and selections.
 - Ask for a GitHub star once after publishing.
+- Align the sidebar footer actions with the navigation items.
 
 ### Fixed
 

@@ -112,8 +112,13 @@
 	{/each}
 
 	<div id="credits" slot="footer">
-		<Logo/>
-		<span>{AppData.name} v{AppData.version} by DeisDev "CatSniffer"</span>
+		<div class="identity">
+			<Logo/>
+			<div>
+				<strong>{AppData.name}</strong> <span>v{AppData.version}</span>
+				<div>{$_('nav_credit', { values: { author: 'DeisDev "CatSniffer"' } })}</div>
+			</div>
+		</div>
 		<ReportProblem/>
 		<GitHubStar/>
 	</div>
@@ -133,16 +138,68 @@
 
 	#credits {
 		display: grid;
-		justify-items: center;
-		gap: .4rem;
-		padding: .65rem .4rem 0;
-		text-align: center;
+		gap: .15rem;
+		padding-block-start: .65rem;
+		border-block-start: 1px solid var(--border);
 		font-size: .8rem;
 		line-height: 1.35;
 	}
 
-	:global(#nav-sidebar #logo) {
-		width: min(100%, 2.5rem);
+	.identity {
+		display: grid;
+		grid-template-columns: 1.75rem minmax(0, 1fr);
+		align-items: center;
+		gap: .5rem;
+		padding-block: .2rem .5rem;
+		padding-inline-start: .7rem;
+		color: var(--text-muted);
+		font-size: .75rem;
+		overflow-wrap: anywhere;
+	}
+
+	.identity strong {
+		color: var(--text);
+		font-size: .8rem;
+	}
+
+	.identity :global(#logo) {
+		width: 100%;
 		height: auto;
+	}
+
+	#credits :global(.sidebar-footer-action) {
+		display: grid;
+		grid-template-columns: 1rem minmax(0, 1fr);
+		align-items: center;
+		gap: .55rem;
+		width: 100%;
+		box-sizing: border-box;
+		padding: .4rem .7rem;
+		border: 0;
+		border-radius: 4px;
+		background: transparent;
+		color: var(--text-soft);
+		font: inherit;
+		text-align: start;
+		text-decoration: none;
+		cursor: pointer;
+		transition: background-color .12s, color .12s;
+	}
+
+	#credits :global(.sidebar-footer-action:hover),
+	#credits :global(.sidebar-footer-action[aria-expanded='true']) {
+		background: var(--fill);
+		color: var(--text);
+	}
+
+	#credits :global(.sidebar-footer-action:focus-visible) {
+		outline: 2px solid #127cff;
+		outline-offset: 2px;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		#credits :global(.sidebar-footer-action) {
+			transition: none;
+		}
 	}
 </style>
