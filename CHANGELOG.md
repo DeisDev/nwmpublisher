@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Download an installable Arch Linux package from GitHub Releases.
+
 ### Security
 
 - Update dependencies to fix security vulnerabilities. (Not that they would affect this app anyways)

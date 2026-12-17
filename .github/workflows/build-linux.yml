@@ -153,6 +153,47 @@ jobs:
           timeout 30s gst-launch-1.0 -q filesrc location="$sound" ! decodebin ! audioconvert ! fakesink
         done
 
+    - name: Build and verify the Arch package
+      if: ${{ !inputs.nightly }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        bundle="$GITHUB_WORKSPACE/src-tauri/target/release/bundle"
+        debs=("$bundle"/deb/*.deb)
+        test "${#debs[@]}" -eq 1
+        version=$(dpkg-deb --field "${debs[0]}" Version)
+        if [[ "$version" != "$(sed -n 's/^pkgver=//p' PKGBUILD)" ]]; then
+          echo "::error::PKGBUILD pkgver must match the Debian package version ($version)."
+          exit 1
+        fi
+
+        arch="$bundle/arch"
+        mkdir -p "$arch"
+        cp PKGBUILD "$arch/"
+        cp "${debs[0]}" "$arch/nwmpublisher.deb"
+        docker run --rm -i --mount "type=bind,source=$arch,target=/package" \
+          archlinux:base-devel bash -euo pipefail -s <<'ARCH'
+        pacman -Syu --noconfirm
+        useradd --create-home builder
+        work=$(mktemp -d)
+        cp /package/PKGBUILD /package/nwmpublisher.deb "$work/"
+        chown -R builder:builder "$work"
+        cd "$work"
+        runuser -u builder -- env NWMPUBLISHER_DEB_SOURCE=nwmpublisher.deb makepkg --nodeps
+        packages=("$work"/*.pkg.tar.zst)
+        test "${#packages[@]}" -eq 1
+        test -f "${packages[0]}"
+
+        pacman -U --noconfirm "${packages[0]}"
+        test -f /usr/lib/nwmpublisher/libsteam_api.so
+        test -f /usr/share/applications/nwmpublisher.desktop
+        test -f /usr/share/applications/nwmpublisher-extract.desktop
+        grep -Fx '50:application/x-gma:*.gma' /usr/share/mime/globs2
+        cd /tmp
+        runuser -u builder -- env -u LD_LIBRARY_PATH /usr/bin/nwmpublisher --help
+        cp "${packages[0]}" /package/
+        ARCH
+
     - name: Upload Linux packages
       uses: actions/upload-artifact@v4
       with:
@@ -163,3 +204,4 @@ jobs:
           src-tauri/target/release/bundle/appimage/*.AppImage
           src-tauri/target/release/bundle/deb/*.deb
           src-tauri/target/release/bundle/rpm/*.rpm
+          src-tauri/target/release/bundle/arch/*.pkg.tar.zst

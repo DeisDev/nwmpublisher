@@ -126,6 +126,7 @@ body:
         - macOS disk image (.dmg)
         - Debian / Ubuntu package (.deb)
         - Fedora package (.rpm)
+        - Arch package (.pkg.tar.zst)
         - Arch PKGBUILD
         - AppImage
         - Built from source

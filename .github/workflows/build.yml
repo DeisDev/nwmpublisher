@@ -39,9 +39,9 @@ jobs:
       run: |
         set -euo pipefail
         mkdir release
-        find artifacts -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.dmg' -o -name '*.msi' -o -name '*_x64_portable.zip' \) -exec cp -t release -- {} +
+        find artifacts -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' -o -name '*.dmg' -o -name '*.msi' -o -name '*_x64_portable.zip' \) -exec cp -t release -- {} +
         cd release
-        for extension in AppImage deb rpm dmg msi zip; do
+        for extension in AppImage deb rpm pkg.tar.zst dmg msi zip; do
           packages=(*."$extension")
           test "${#packages[@]}" -eq 1
           test -f "${packages[0]}"
@@ -59,7 +59,8 @@ jobs:
           - **macOS 13.3+ (Intel and Apple Silicon):** open the universal `.dmg`, drag nwmpublisher into Applications, then open it from Applications. Builds without Developer ID signing require approval in System Settings → Privacy & Security → Open Anyway after the first launch attempt.
           - **Ubuntu / Debian:** download the `.deb` and install it with `sudo apt install ./nwmpublisher_*.deb`.
           - **Fedora:** download the `.rpm` and install it with `sudo dnf install ./nwmpublisher-*.rpm`.
-          - **Other Linux distributions / Steam Deck:** download the `.AppImage`, mark it executable in its file properties, and open it. Linux packages are x86_64 and built on Ubuntu 22.04.
+          - **Arch Linux:** download the `.pkg.tar.zst` and install it with `sudo pacman -U ./nwmpublisher-bin-*.pkg.tar.zst`.
+          - **Other Linux distributions / Steam Deck:** download the `.AppImage`, mark it executable in its file properties, and open it. Linux binaries are x86_64 and built on Ubuntu 22.04.
 
           Keep Steam running and signed in when using Workshop features. See the [installation instructions](${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/README.md#installation) for details. `SHA256SUMS` contains checksums for every download.
         files: release/*

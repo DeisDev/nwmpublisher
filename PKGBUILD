@@ -14,7 +14,8 @@ depends=('webkit2gtk-4.1' 'gtk3' 'openssl' 'xz' 'hicolor-icon-theme'
          'gst-plugins-base' 'gst-plugins-good' 'gst-plugins-bad' 'gst-libav')
 provides=("${_realname}")
 conflicts=("${_realname}")
-source=("${url}/releases/download/${pkgver}/${_realname}_${pkgver}_amd64.deb")
+options=('!strip' '!debug')
+source=("${NWMPUBLISHER_DEB_SOURCE:-${url}/releases/download/${pkgver}/${_realname}_${pkgver}_amd64.deb}")
 sha256sums=('SKIP')
 
 package() {

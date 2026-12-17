@@ -149,7 +149,7 @@ Keep Steam running and signed in when using Workshop features.
 | macOS 13.3+, Intel or Apple Silicon | Universal `.dmg` | Open the disk image, drag nwmpublisher into Applications, then launch it from there. |
 | Ubuntu 22.04+ / Debian 12+ | `amd64.deb` | In your download folder, run `sudo apt install ./nwmpublisher_*.deb`. |
 | Fedora | `x86_64.rpm` | In your download folder, run `sudo dnf install ./nwmpublisher-*.rpm`. |
-| Arch Linux | [`PKGBUILD`](PKGBUILD) | Save it in an empty folder and run `makepkg -si` there. |
+| Arch Linux | `x86_64.pkg.tar.zst` | In your download folder, run `sudo pacman -U ./nwmpublisher-bin-*.pkg.tar.zst`. |
 | Other Linux / Steam Deck | `amd64.AppImage` | In the file's properties, allow it to run as a program, then open it. On Steam Deck, use Desktop Mode. |
 
 The portable Windows build shares settings with the installed app in `%APPDATA%\nwmpublisher`, but does not add
