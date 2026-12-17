@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Update dependencies to fix security vulnerabilities. (Not that they would affect this app anyways)
+
 ## [3.9.2] - 2026-12-16
 
 ### Added
