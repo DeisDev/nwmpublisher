@@ -20,7 +20,7 @@
 
 <p align="center">
   <a href="https://github.com/DeisDev/nwmpublisher/releases/latest"><b>Download</b></a> ·
-  <a href="https://nwmpublisher.deis.me/">Website</a> ·
+  <a href="https://nwmpublisher.catsniffer.com/">Website</a> ·
   <a href="#installation">Install guide</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>

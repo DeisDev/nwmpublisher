@@ -7,7 +7,7 @@ import en from './i18n/en.json' with { type: 'json' };
 import { releasesUrl, repositoryUrl } from './downloads.js';
 
 const name = 'nwmpublisher';
-const siteUrl = 'https://nwmpublisher.deis.me/';
+const siteUrl = 'https://nwmpublisher.catsniffer.com/';
 const socialCard = 'social-card.png';
 const { website } = en;
 const root = fileURLToPath(new URL('.', import.meta.url));
