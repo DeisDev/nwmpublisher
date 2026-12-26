@@ -264,8 +264,8 @@ import { playSound } from '../sounds';
 				if (transaction.status === 'verifying') return $_('verifying', { values: { progress: transaction.progress + '%' } });
 				return $_('extracting_progress', { values: {
 					pct: transaction.progress,
-					data: formatSize((transaction.progress / 100) * gmaSize),
-					dataTotal: formatSize(gmaSize)
+					data: $formatSize((transaction.progress / 100) * gmaSize),
+					dataTotal: $formatSize(gmaSize)
 				}});
 			}));
 	}

@@ -61,16 +61,18 @@
 	let nightly = null;
 	let nightlyLoading = true;
 	let nightlyFailed = false;
-	let theme = savedTheme();
+	let theme = 'system';
 	$: recommendedDownload = release?.downloads[detectedPlatform];
-	$: applyTheme(theme);
 
 	function changeTheme() {
 		theme = nextTheme(theme);
+		applyTheme(theme);
 		saveTheme(theme);
 	}
 
 	onMount(() => {
+		theme = savedTheme();
+		applyTheme(theme);
 		detectedPlatform = detectPlatform(navigator);
 		const controller = new AbortController();
 		let active = true;

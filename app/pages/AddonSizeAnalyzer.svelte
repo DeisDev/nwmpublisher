@@ -769,12 +769,12 @@
 		return new DOMRect(canvas.left + tile.left, canvas.top + tile.top, tile.w, tile.h);
 	}
 
-	function fillTooltip(tile, selectedLocale = $locale) {
+	function fillTooltip(tile, selectedLocale = $locale, sizeFormatter = $formatSize) {
 		const archive = tile.item?.archive?.installed;
 		popperName.textContent = tileTitle(tile);
 		popperType.setAttribute('class', 'tag ' + tagClass(tile.tag));
 		popperType.textContent = tagLabel(tile.tag);
-		popperSize.textContent = formatSize(Number(tile.size), selectedLocale);
+		popperSize.textContent = sizeFormatter(Number(tile.size));
 		popperShare.textContent = analysis?.totalSize > 0 ? formatPercent(Number(tile.size) / Number(analysis.totalSize), selectedLocale) : '';
 		popperIdRow.hidden = archive?.id == null;
 		popperId.textContent = archive?.id != null ? String(archive.id) : '';
@@ -783,10 +783,10 @@
 		popperPath.textContent = path ?? '';
 		tooltip.setContent(popperContent.innerHTML);
 	}
-	function relocalizeTooltip(selectedLocale) {
-		if (activeTile && tooltip) fillTooltip(activeTile, selectedLocale);
+	function relocalizeTooltip(selectedLocale, sizeFormatter) {
+		if (activeTile && tooltip) fillTooltip(activeTile, selectedLocale, sizeFormatter);
 	}
-	$: relocalizeTooltip($locale);
+	$: relocalizeTooltip($locale, $formatSize);
 
 	function showTooltip(tile) {
 		clearTimeout(hideTimeout);
@@ -1030,13 +1030,13 @@
 			{#if analysis}
 				{#if zoomTag}
 					<button type="button" class="plain" on:click={zoomOut}>
-						<span class="total">{formatSize(Number(analysis.totalSize), $locale)}</span>
+						<span class="total">{$formatSize(Number(analysis.totalSize))}</span>
 						<span class="count">{$_('analyzer_count', { values: { count: addonCount(analysis) } })}</span>
 					</button>
 					<ChevronRight size="1rem"/>
 					<span class="tag {tagClass(zoomTag)}">{tagLabel(zoomTag)}</span>
 				{:else}
-					<span class="total">{formatSize(Number(analysis.totalSize), $locale)}</span>
+					<span class="total">{$formatSize(Number(analysis.totalSize))}</span>
 					<span class="count">{$_('analyzer_count', { values: { count: addonCount(analysis) } })}</span>
 				{/if}
 				{#if queryWords(query).length}
@@ -1064,7 +1064,7 @@
 	{#if analysis}
 		<div class="legend">
 			{#each analysis.tags as group (group.tag)}
-				<button type="button" class="chip" class:active={zoomTag === group.tag} title={formatSize(Number(group.size), $locale)} on:click={() => zoomInto(group.tag)}>
+				<button type="button" class="chip" class:active={zoomTag === group.tag} title={$formatSize(Number(group.size))} on:click={() => zoomInto(group.tag)}>
 					<span class="swatch" style="background: {getTagColor(group.tag) ?? 'var(--bg-content)'}"></span>
 					<span>{tagLabel(group.tag)}</span>
 					<span class="share">{shareLabel(Number(group.size), Number(analysis.totalSize), $locale)}</span>

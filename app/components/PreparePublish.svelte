@@ -451,8 +451,8 @@
 			const transaction = new Transaction(transactionId, transaction => {
 				return $_(transaction.status ?? 'PUBLISH_PACKING', { values: {
 					pct: transaction.progress,
-					data: formatSize((transaction.progress / 100) * gmaSize),
-					dataTotal: formatSize(gmaSize)
+					data: $formatSize((transaction.progress / 100) * gmaSize),
+					dataTotal: $formatSize(gmaSize)
 				}});
 			}, true, starAfterPublish);
 
@@ -509,8 +509,8 @@
 			const id = await invoke('package_addon', { request: { ...request, destination } });
 			new Transaction(id, transaction => $_(transaction.status ?? 'PUBLISH_PACKING', { values: {
 				pct: transaction.progress,
-				data: formatSize((transaction.progress / 100) * size),
-				dataTotal: formatSize(size),
+				data: $formatSize((transaction.progress / 100) * size),
+				dataTotal: $formatSize(size),
 			} })).listen(event => {
 				if (event.finished && session === addonSession) {
 					packageResult = event.data.path;
@@ -697,8 +697,8 @@
 			const transaction = new Transaction(transactionId, transaction => {
 				return $_(transaction.status ?? 'PUBLISH_PROCESSING_ICON', { values: {
 					pct: transaction.progress,
-					data: formatSize((transaction.progress / 100) * gmaSize),
-					dataTotal: formatSize(gmaSize)
+					data: $formatSize((transaction.progress / 100) * gmaSize),
+					dataTotal: $formatSize(gmaSize)
 				}});
 			});
 

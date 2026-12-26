@@ -1,7 +1,7 @@
 const themeStorageKey = 'nwmpublisher.theme';
 const themes = ['system', 'light', 'dark'];
-const root = document.documentElement;
-const themeColors = document.querySelectorAll('meta[name="theme-color"]');
+const root = import.meta.env.SSR ? null : document.documentElement;
+const themeColors = import.meta.env.SSR ? [] : document.querySelectorAll('meta[name="theme-color"]');
 const systemColors = Array.from(themeColors, meta => meta.content);
 
 export function savedTheme() {

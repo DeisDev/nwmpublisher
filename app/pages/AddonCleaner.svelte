@@ -1,5 +1,5 @@
 <script>
-	import { _, locale } from 'svelte-i18n';
+	import { _ } from 'svelte-i18n';
 	import { invoke, Channel } from '@tauri-apps/api/core';
 	import { onDestroy } from 'svelte';
 	import ScanSearch from '@lucide/svelte/icons/scan-search';
@@ -209,7 +209,7 @@
 			{/if}
 			<div class="selection">
 				<label><input type="checkbox" checked={selected.length === scan.files.length} disabled={busy} on:change={event => selected = event.currentTarget.checked ? scan.files.map((_, index) => index) : []}>{$_('cleaner_select_all', { values: { count: scan.files.length } })}</label>
-				<span>{$_('cleaner_selected', { values: { count: selected.length, size: formatSize(selectedSize, $locale) } })}</span>
+				<span>{$_('cleaner_selected', { values: { count: selected.length, size: $formatSize(selectedSize) } })}</span>
 			</div>
 			<div class="files">
 				{#each visibleFiles as file, index (file.path)}
@@ -227,7 +227,7 @@
 							<small>{$_(file.steamCache ? 'cleaner_source_steam_cache' : `cleaner_source_${file.source}`)} · {$_('cleaner_workshop_id', { values: { id: file.workshopId } })}{#if file.folder}{' · '}{$_('cleaner_empty_folder')}{/if}</small>
 							<small class="path">{file.path}</small>
 						</div>
-						<span class="size">{formatSize(file.size, $locale)}</span>
+						<span class="size">{$formatSize(file.size)}</span>
 					</div>
 				{/each}
 			</div>
@@ -249,7 +249,7 @@
 	<Modal active={true} cancel={() => confirming = false} padding="1.5rem" labelledby="cleaner-confirm-title">
 		<div class="confirmation">
 			<h2 id="cleaner-confirm-title">{$_(permanent ? 'cleaner_permanent' : 'cleaner_trash')}</h2>
-			<p>{$_(permanent ? 'cleaner_confirm_delete' : 'cleaner_confirm_trash', { values: { count: selected.length, size: formatSize(selectedSize, $locale) } })}</p>
+			<p>{$_(permanent ? 'cleaner_confirm_delete' : 'cleaner_confirm_trash', { values: { count: selected.length, size: $formatSize(selectedSize) } })}</p>
 			<div class="actions">
 				<button on:click={() => confirming = false}>{$_('cancel')}</button>
 				<button class="remove" on:click={clean}>{$_(permanent ? 'cleaner_permanent' : 'cleaner_trash')}</button>

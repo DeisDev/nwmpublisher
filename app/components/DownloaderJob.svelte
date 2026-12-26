@@ -3,7 +3,7 @@
 	import LinkChain from '@lucide/svelte/icons/link';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import Dead from "./Dead.svelte";
-	import { _, locale } from 'svelte-i18n';
+	import { _ } from 'svelte-i18n';
 	import { translateError } from '../i18n';
 	import { Steam } from '../steam';
 	import { formatSize, formatRate } from '../format.js';
@@ -90,12 +90,12 @@
 	</td>
 	<td class="speed">
 		{#if !job.transaction.finished && !job.transaction.error && job.transaction.progress > 0 && job.transaction.progress < 100 && !!job.size}
-			{formatRate(jobSpeed(job), $locale)}
+			{$formatRate(jobSpeed(job))}
 		{/if}
 	</td>
 	<td class="total">
 		{#if !!job.size}
-			{formatSize(job.size, $locale)}
+			{$formatSize(job.size)}
 		{/if}
 	</td>
 	{#if job.type === JOB_TYPE_EXTRACT && job.transaction.finished}

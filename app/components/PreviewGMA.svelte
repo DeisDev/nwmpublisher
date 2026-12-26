@@ -1,6 +1,6 @@
 <script>
 	import { Steam } from '../steam.js';
-	import { _, locale } from 'svelte-i18n';
+	import { _ } from 'svelte-i18n';
 	import { translateError } from '../i18n';
 	import { formatSize } from '../format.js';
 	import Dead from './Dead.svelte';
@@ -54,8 +54,8 @@
 				if (transaction.status === 'verifying') return $_('verifying', { values: { progress: transaction.progress + '%' } });
 				return $_('extracting_progress', { values: {
 					pct: transaction.progress,
-					data: formatSize((transaction.progress / 100) * size),
-					dataTotal: formatSize(size)
+					data: $formatSize((transaction.progress / 100) * size),
+					dataTotal: $formatSize(size)
 				}});
 			}));
 	}
@@ -70,8 +70,8 @@
 				if (transaction.status === 'verifying') return $_('verifying', { values: { progress: transaction.progress + '%' } });
 				return $_('extracting_progress', { values: {
 					pct: transaction.progress,
-					data: formatSize((transaction.progress / 100) * size),
-					dataTotal: formatSize(size)
+					data: $formatSize((transaction.progress / 100) * size),
+					dataTotal: $formatSize(size)
 				}});
 			}));
 	}
@@ -259,12 +259,12 @@
 								{#if gma && gma.size > 0}
 									<tr>
 										<th>{$_('size')}</th>
-										<td>{formatSize(gma.size, $locale)}</td>
+										<td>{$formatSize(gma.size)}</td>
 									</tr>
 								{:else if workshop && workshop.fileSize > 0}
 									<tr>
 										<th>{$_('size')}</th>
-										<td>{formatSize(workshop.fileSize, $locale)}</td>
+										<td>{$formatSize(workshop.fileSize)}</td>
 									</tr>
 								{/if}
 								{#if workshop}

@@ -656,7 +656,7 @@
 			<h2 use:tippy={creating ? $_('collections_new') : original.title}>{creating ? $_('collections_new') : original.title}</h2>
 			{#if !creating}
 				<p>
-					{$_('workshop_visibility_' + original.visibility)} · {$_('collections_item_count', { values: { count: original.items.length } })}{#if totalSize}{' · '}{formatSize(totalSize)}{/if}
+					{$_('workshop_visibility_' + original.visibility)} · {$_('collections_item_count', { values: { count: original.items.length } })}{#if totalSize}{' · '}{$formatSize(totalSize)}{/if}
 					{#if collection.views != null}{' · '}{$_('collections_visitors', { values: { count: collection.views.toLocaleString(numberLocale) } })}{/if}
 					{#if collection.timeUpdated}{' · '}{$_('collections_updated')} <Timestamp unix={collection.timeUpdated}/>{/if}
 					{#if drift}{' · '}<span class="nowrap">{$_('collections_sync_differences', { values: { count: drift } })}</span>{/if}

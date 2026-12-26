@@ -1,21 +1,20 @@
 import { filesize } from 'filesize';
 import { locale } from 'svelte-i18n';
-import { get } from 'svelte/store';
+import { derived, get } from 'svelte/store';
+import { settings } from './settings.js';
 
-export function formatSize(bytes, selectedLocale = get(locale)) {
+const sizeUnit = derived(settings, values => values.size_unit);
+export const formatSize = derived([locale, sizeUnit], ([selectedLocale, standard]) => {
 	// The Korean translation uses "kr" as its application language key.
 	const numberLocale = selectedLocale === 'kr' ? 'ko' : (selectedLocale ?? 'en');
-	return filesize(bytes, {
-		base: 2,
-		standard: 'iec',
+	return bytes => filesize(bytes, {
+		standard,
 		round: 2,
 		locale: numberLocale,
 	});
-}
+});
 
-export function formatRate(bytesPerSecond, selectedLocale = get(locale)) {
-	return formatSize(bytesPerSecond, selectedLocale) + '/s';
-}
+export const formatRate = derived(formatSize, size => bytesPerSecond => size(bytesPerSecond) + '/s');
 
 export function formatPercent(ratio, selectedLocale = get(locale)) {
 	const numberLocale = selectedLocale === 'kr' ? 'ko' : (selectedLocale ?? 'en');

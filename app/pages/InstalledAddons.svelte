@@ -383,7 +383,7 @@
 		<div class="panel page-selection">
 			<div class="selection-summary">
 				<span class="count">{$_('browse_selection_count', { values: { count: selectedCount } })}</span>
-				{#if selectedCount}<span class="size">{formatSize(selectedSize)}</span>{/if}
+				{#if selectedCount}<span class="size">{$formatSize(selectedSize)}</span>{/if}
 				<button type="button" class="selection-button plain" on:click={selectAll} aria-label={$_('select_all_count', { values: { count: total } })} use:tippy={$_('select_all_count', { values: { count: total } })}><ListChecks size="1rem"/><span class="toolbar-label">{$_('select_all_count', { values: { count: total } })}</span></button>
 				<button type="button" class="selection-button plain" disabled={!selectedCount} on:click={selection.clear} aria-label={$_('clear_selection_label')} use:tippy={$_('clear_selection_label')}><Square size="1rem"/><span class="toolbar-label">{$_('clear_selection')}</span></button>
 			</div>

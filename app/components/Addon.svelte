@@ -148,7 +148,7 @@
 				{/await}
 			{:then workshop}
 				<div id="title" class="select">{workshop.title}</div>
-				{#if details}<div class="details">{[workshop.fileSize == null ? null : formatSize(workshop.fileSize), workshop.timeUpdated ? formatDate(workshop.timeUpdated) : null].filter(Boolean).join(' · ')}</div>{/if}
+				{#if details}<div class="details">{[workshop.fileSize == null ? null : $formatSize(workshop.fileSize), workshop.timeUpdated ? formatDate(workshop.timeUpdated) : null].filter(Boolean).join(' · ')}</div>{/if}
 			{:catch}
 				{#await installed}
 					<div id="title" class="select">{fallbackName ?? '¯\\_(ツ)_/¯'}</div>

@@ -1,6 +1,6 @@
 <script>
 	import { getFileTypeInfo } from '../steam.js';
-	import { _, locale } from 'svelte-i18n';
+	import { _ } from 'svelte-i18n';
 	import { formatSize } from '../format.js';
 	import { tippyFollow } from '../tippy.js';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
@@ -250,7 +250,7 @@
 									</button>
 								</td>
 								<td><span>{entries.total_files === 1 ? $_('items_one') : $_('items_num', { values: { n: entries.total_files } })}</span></td>
-								<td><span>{formatSize(entries.size, $locale)}</span></td>
+								<td><span>{$formatSize(entries.size)}</span></td>
 								{#if previewEntry}<td></td>{/if}
 							</tr>
 						{/if}
@@ -260,7 +260,7 @@
 							<td><img class="icon" use:tippyFollow={entry.typeTip} src="/img/silkicons/{entry.icon}" alt=""/></td>
 							<td><button type="button" class="file-name" on:click|stopPropagation={() => (previewEntry ?? openEntry)(entry.path)}>{entry.name}</button></td>
 							<td><span>{entry.typeTip}</span></td>
-							<td><span>{formatSize(entry.size, $locale)}</span></td>
+							<td><span>{$formatSize(entry.size)}</span></td>
 							{#if previewEntry}
 								<td><button type="button" class="entry-action" title={$_(entryAction === 'open' ? 'file_preview.open_file' : 'file_preview.extract_file', { values: { name: entry.name } })} aria-label={$_(entryAction === 'open' ? 'file_preview.open_file' : 'file_preview.extract_file', { values: { name: entry.name } })} on:click|stopPropagation={() => openEntry(entry.path)}>{#if entryAction === 'open'}<ExternalLink class="icon" size="1rem"/>{:else}<FileDown class="icon" size="1rem"/>{/if}</button></td>
 							{/if}
@@ -272,7 +272,7 @@
 	</div>
 
 	<div id="ribbon">
-		{browsing.total_files === 1 ? $_('items_one') : $_('items_num', { values: { n: browsing.total_files } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$_('items_shown', { values: { n: browsing.files.length + countDirs(browsing.dirs) } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{formatSize(browsing.size, $locale)}
+		{browsing.total_files === 1 ? $_('items_one') : $_('items_num', { values: { n: browsing.total_files } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$_('items_shown', { values: { n: browsing.files.length + countDirs(browsing.dirs) } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$formatSize(browsing.size)}
 	</div>
 </main>
 

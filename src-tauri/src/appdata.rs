@@ -168,6 +168,14 @@ impl Performance {
 
 #[derive(Debug, Default, Serialize, Deserialize, Clone, Copy, PartialEq)]
 #[serde(rename_all = "lowercase")]
+pub enum SizeUnit {
+	#[default]
+	Iec,
+	Si,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize, Clone, Copy, PartialEq)]
+#[serde(rename_all = "lowercase")]
 pub enum Theme {
 	#[default]
 	System,
@@ -408,6 +416,7 @@ pub struct Settings {
 
 	pub language: Option<String>,
 	pub theme: Theme,
+	pub size_unit: SizeUnit,
 
 	pub extract_overwrite_mode: ExtractionOverwriteMode,
 	pub addon_cleaner_permanent_delete: bool,
@@ -499,6 +508,7 @@ impl Default for Settings {
 
 			language: None,
 			theme: Theme::System,
+			size_unit: SizeUnit::Iec,
 
 			extract_overwrite_mode: ExtractionOverwriteMode::default(),
 			addon_cleaner_permanent_delete: false,
@@ -1487,6 +1497,16 @@ mod tests {
 		let settings = super::patched_settings(&defaults, serde_json::from_value(serde_json::json!({"theme": "light"})).unwrap()).unwrap();
 		let loaded: Settings = serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
 		assert_eq!(loaded.theme, super::Theme::Light);
+	}
+
+	#[test]
+	fn size_unit_defaults_to_iec_and_round_trips() {
+		let defaults: Settings = serde_json::from_str("{}").unwrap();
+		assert_eq!(defaults.size_unit, super::SizeUnit::Iec);
+		let settings = super::patched_settings(&defaults, serde_json::from_value(serde_json::json!({"size_unit": "si"})).unwrap()).unwrap();
+		let loaded: Settings = serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
+		assert_eq!(loaded.size_unit, super::SizeUnit::Si);
+		assert!(serde_json::from_str::<Settings>(r#"{"size_unit":"unknown"}"#).is_err());
 	}
 
 	#[test]

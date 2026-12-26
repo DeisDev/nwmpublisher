@@ -30,10 +30,10 @@
 				<dl>
 					<div><dt>{$_('workshop_settings_visibility')}</dt><dd>{item.visibility ? $_('workshop_visibility_' + item.visibility) : $_('workshop_unknown')}</dd></div>
 					{#if !collection}
-						<div><dt>{$_('workshop_published_size')}</dt><dd>{item.fileSize == null ? $_('workshop_unknown') : formatSize(item.fileSize, $locale)}</dd></div>
+						<div><dt>{$_('workshop_published_size')}</dt><dd>{item.fileSize == null ? $_('workshop_unknown') : $formatSize(item.fileSize)}</dd></div>
 					{/if}
 					{#if estimatedSize != null}
-						<div title={$_('workshop_estimated_size_help')}><dt>{$_('workshop_estimated_size')}</dt><dd>{formatSize(estimatedSize, $locale)}</dd></div>
+						<div title={$_('workshop_estimated_size_help')}><dt>{$_('workshop_estimated_size')}</dt><dd>{$formatSize(estimatedSize)}</dd></div>
 					{/if}
 					{#each metrics as metric}
 						<div><dt>{$_('workshop_stat_' + metric)}</dt><dd>{item.dead || item[metric] == null ? $_('workshop_unknown') : item[metric].toLocaleString(numberLocale)}</dd></div>

@@ -104,6 +104,7 @@
 		saveSettings({ language: AppSettings.language }).catch(() => {});
 	}
 
+	const sizeUnits = [['iec', ['settings.size_unit.iec']], ['si', ['settings.size_unit.si']]];
 	const themes = [
 		['system', ['settings.theme.system']],
 		['dark', ['settings.theme.dark']],
@@ -208,6 +209,7 @@
 			<button type="button" class="open-logs" on:click={openLogs}><FolderOpen size="1rem"/>{$_('settings.paths.open_logs')}</button>
 		{:else if activeItem === 'appearance'}
 			<Setting id="theme" type="select" value={AppSettings.theme} choices={themes} afterChange={chooseTheme}>{$_('settings.theme.theme')}</Setting>
+			<Setting id="size_unit" type="select" value={AppSettings.size_unit} choices={sizeUnits} {afterChange}>{$_('settings.size_unit.label')}</Setting>
 			<Setting afterChange={changeCustomColor} id="color_neutral" type="color" value={AppSettings.color_neutral}>{$_('settings.accessibility.color_neutral')}</Setting>
 			<Setting afterChange={changeCustomColor} id="color_success" type="color" value={AppSettings.color_success}>{$_('settings.accessibility.color_success')}</Setting>
 			<Setting afterChange={changeCustomColor} id="color_error" type="color" value={AppSettings.color_error}>{$_('settings.accessibility.color_error')}</Setting>

@@ -825,6 +825,11 @@
 			"open_logs": "Open Logs Folder"
 		},
 
+		"size_unit": {
+			"label": "File size units",
+			"iec": "Binary (KiB, MiB, GiB)",
+			"si": "Decimal (kB, MB, GB)"
+		},
 		"theme": {
 			"theme": "Theme",
 			"system": "Match system",

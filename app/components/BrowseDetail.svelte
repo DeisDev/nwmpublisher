@@ -151,9 +151,9 @@
 				<dl class="facts">
 					{#if collection}
 						<div><dt>{$_('browse_items')}</dt><dd>{(workshop.numChildren ?? 0).toLocaleString($locale === 'kr' ? 'ko' : $locale)}</dd></div>
-						{#if details.totalSize != null}<div><dt>{$_('browse_total_size')}</dt><dd>{formatSize(details.totalSize, $locale)}</dd></div>{/if}
+						{#if details.totalSize != null}<div><dt>{$_('browse_total_size')}</dt><dd>{$formatSize(details.totalSize)}</dd></div>{/if}
 					{:else if workshop.fileSize != null}
-						<div><dt>{$_('browse_column_size')}</dt><dd>{formatSize(workshop.fileSize, $locale)}</dd></div>
+						<div><dt>{$_('browse_column_size')}</dt><dd>{$formatSize(workshop.fileSize)}</dd></div>
 					{/if}
 					<div><dt>{$_('browse_column_rating')}</dt><dd>{formatPercent(workshop.score ?? 0, $locale)}</dd></div>
 					{#if workshop.timeCreated}<div><dt>{$_('browse_column_created')}</dt><dd>{formatDate(workshop.timeCreated, $locale)}</dd></div>{/if}
