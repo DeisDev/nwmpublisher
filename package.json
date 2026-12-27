@@ -15,7 +15,8 @@
 	"dependencies": {
 		"@tauri-apps/api": "^2.13.0",
 		"@tauri-apps/plugin-clipboard-manager": "^2.4.2",
-		"@tauri-apps/plugin-dialog": "^2.9.0"
+		"@tauri-apps/plugin-dialog": "^2.9.0",
+		"gifsicle-wasm-browser": "1.5.19"
 	},
 	"devDependencies": {
 		"@lucide/svelte": "^1.47.0",

@@ -85,7 +85,6 @@ pub fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Sen
 		crate::steam::publish_jobs::publish_operations,
 		crate::steam::publish_jobs::reconcile_publish,
 		crate::steam::publish_jobs::review_publish,
-		crate::steam::publishing::verify_icon,
 		crate::steam::publishing::publish_icon,
 		crate::steam::publishing::publish_description,
 		crate::steam::translations::workshop_languages,

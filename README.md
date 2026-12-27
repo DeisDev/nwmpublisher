@@ -49,7 +49,7 @@ Keep Steam open and signed in while you use it.
 
 ### Publishing
 
-* Pick the addon's file name and icon yourself (GIFs work)
+* Pick the addon's file name and icon yourself. The desktop app fits oversized GIFs, JPGs and PNGs to the Workshop limit locally, including collection images. Open **Icon options** to compare with the original or adjust size, GIF colours and compression, or JPEG quality. The original file stays untouched.
 * Format descriptions and changelogs with Steam's formatting tags (BBCode), and see how they'll look on Steam as you type
 * Save changelog templates, or import your addon's `README.md` or `CHANGELOG.md`
 * Translate the title and description into other Steam languages

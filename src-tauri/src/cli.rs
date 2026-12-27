@@ -15,7 +15,7 @@ use crate::{
 		ExtractDestination, ExtractGMAMut, ExtractOptions,
 	},
 	logging::Level,
-	steam::publishing::{run_publish, PublishOutcome, PublishRequest},
+	steam::publishing::{run_publish, IconInput, PublishOutcome, PublishRequest},
 	util::english,
 	GMAError, GMAFile, IoError, APP_NAME, APP_VERSION,
 };
@@ -439,7 +439,7 @@ fn publish(folder: &Path, matches: &ArgMatches) -> Result<(), String> {
 	};
 	let request = PublishRequest {
 		content_path_src: folder,
-		icon_path: matches.get_one::<PathBuf>("icon").cloned(),
+		icon_path: matches.get_one::<PathBuf>("icon").cloned().map(IconInput::Path),
 		title,
 		description,
 		tags,

@@ -1,7 +1,7 @@
 <script>
 	import { _, locale } from 'svelte-i18n';
 	import { Channel, invoke } from '@tauri-apps/api/core';
-	import * as dialog from '@tauri-apps/plugin-dialog';
+	import IconOptimizer from './IconOptimizer.svelte';
 	import { createEventDispatcher, onDestroy } from 'svelte';
 	import { on } from 'svelte/events';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
@@ -27,7 +27,7 @@
 	import Timestamp from './Timestamp.svelte';
 	import BBCodeEditor from './BBCodeEditor.svelte';
 	import CollectionItemRow from './CollectionItemRow.svelte';
-	import { Transaction, taskError, taskMessage } from '../transactions.js';
+	import { taskError, taskMessage } from '../transactions.js';
 	import { formatSize } from '../format.js';
 	import { playSound } from '../sounds';
 	import { settings } from '../settings.js';
@@ -56,6 +56,9 @@
 	let items = [...original.items];
 	let previewUrl = collection?.previewUrl ?? null;
 	let preview = null;
+	let picker;
+	let originalImage = null;
+	let imageBusy = false;
 	let historyKey = 0;
 	let titleTouched = false;
 	let tab = creating ? 'details' : 'items';
@@ -329,17 +332,8 @@
 		}
 	}
 
-	function chooseImage() {
-		dialog.open({ filters: [{ extensions: ['jpg', 'jpeg', 'png', 'gif'], name: $_('collections_image_pick') }] }).then(path => {
-			if (!path || destroyed) return;
-			invoke('verify_icon', { path }).then(([dataUrl]) => {
-				if (destroyed) return;
-				preview = { path, dataUrl };
-			}, transactionId => new Transaction(transactionId, () => ''));
-		});
-	}
-
 	function discard() {
+		picker?.cancel();
 		title = original.title;
 		description = original.description;
 		visibility = original.visibility;
@@ -368,13 +362,13 @@
 	}
 
 	async function save() {
-		if (locked || !dirty || invalid || subscribeBusy) return;
+		if (locked || imageBusy || !dirty || invalid || subscribeBusy) return;
 		saving = true;
 		stopping = false;
 		error = null;
 		try {
 			if (creating) {
-				const created = await invoke('create_collection', { draft: { title, description, visibility, preview: preview?.path ?? null } });
+				const created = await invoke('create_collection', { draft: { title, description, visibility, preview: preview ? { data: preview.dataUrl } : null } });
 				playSound('success');
 				dispatch('created', created);
 				return;
@@ -410,12 +404,13 @@
 				collectionId: id,
 				original,
 				desired: { title, description, visibility, items },
-				preview: preview?.path ?? null,
+				preview: preview ? { data: preview.dataUrl } : null,
 			},
 			onProgress: new Channel(update => { if (saving) saveProgress = update; }),
 		});
 		original = result.saved;
 		if (result.previewSaved) {
+			picker?.cancel();
 			previewUrl = preview.dataUrl;
 			preview = null;
 		}
@@ -651,7 +646,7 @@
 <section class="editor-view">
 	<header class="page-toolbar">
 		<button type="button" class="toolbar-button" on:click={back} aria-label={$_('collections_back')} title={$_('collections_back')}><ArrowLeft size="1rem"/></button>
-		{#if preview || previewUrl}<img src={preview?.dataUrl ?? previewUrl} alt=""/>{:else}<div class="image-placeholder" aria-hidden="true">?</div>{/if}
+		{#if preview || previewUrl}<img src={originalImage ?? preview?.dataUrl ?? previewUrl} alt=""/>{:else}<div class="image-placeholder" aria-hidden="true">?</div>{/if}
 		<div class="heading">
 			<h2 use:tippy={creating ? $_('collections_new') : original.title}>{creating ? $_('collections_new') : original.title}</h2>
 			{#if !creating}
@@ -780,11 +775,12 @@
 					<div class="field image-field">
 						<span class="label">{$_('collections_image')}</span>
 						<div class="image-row">
-							{#if preview || previewUrl}<img src={preview?.dataUrl ?? previewUrl} alt=""/>{:else}<div class="image-placeholder large" aria-hidden="true">?</div>{/if}
+							{#if preview || previewUrl}<img src={originalImage ?? preview?.dataUrl ?? previewUrl} alt=""/>{:else}<div class="image-placeholder large" aria-hidden="true">?</div>{/if}
 							<div class="image-actions">
-								<button type="button" disabled={locked} on:click={chooseImage}><ImagePlus size="1rem"/>{$_('collections_image_choose')}</button>
-								{#if preview}<button type="button" class="plain" disabled={locked} on:click={() => preview = null}>{$_('workshop_undo')}</button>{/if}
-								<p class="hint">{$_('collections_image_help')}</p>
+								<button type="button" disabled={locked} on:click={() => picker.browse()}><ImagePlus size="1rem"/>{$_('collections_image_choose')}</button>
+								{#if preview}<button type="button" class="plain" disabled={locked} on:click={() => { picker.cancel(); preview = null; }}>{$_('workshop_undo')}</button>{/if}
+								<IconOptimizer bind:this={picker} bind:result={preview} bind:busy={imageBusy} bind:original={originalImage}
+									disabled={locked}/>
 							</div>
 						</div>
 					</div>
@@ -972,7 +968,7 @@
 			{:else}
 				<button type="button" disabled={locked || !dirty} on:click={discard}>{$_('workshop_discard')}</button>
 			{/if}
-			<button type="button" class="primary" disabled={locked || !dirty || invalid || subscribeBusy} on:click={save}>{#if saving}<Loading inline size="1rem"/>{/if}{$_(saving ? 'workshop_saving' : creating ? 'collections_create' : 'collections_save')}</button>
+			<button type="button" class="primary" disabled={locked || imageBusy || !dirty || invalid || subscribeBusy} on:click={save}>{#if saving}<Loading inline size="1rem"/>{/if}{$_(saving ? 'workshop_saving' : creating ? 'collections_create' : 'collections_save')}</button>
 		</div>
 	</footer>
 </section>

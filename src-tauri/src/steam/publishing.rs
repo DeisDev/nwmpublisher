@@ -191,6 +191,40 @@ fn with_publish_staging<T>(parent: &Path, operation: impl FnOnce(&Path, &Path) -
 const WORKSHOP_ICON_MAX_SIZE: u64 = 1048576;
 const WORKSHOP_ICON_MIN_SIZE: u64 = 16;
 
+// CLI requests use a path. The picker sends exactly the bytes shown in its preview.
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+pub enum IconInput {
+	Path(PathBuf),
+	Preview { data: String },
+}
+
+impl IconInput {
+	pub(super) fn stage(self, root: &Path) -> Result<PathBuf, String> {
+		let data = match self {
+			Self::Path(path) => return Ok(path),
+			Self::Preview { data } => data,
+		};
+		let (header, encoded) = data.split_once(',').ok_or_else(|| PublishError::IconInvalidFormat.to_string())?;
+		let suffix = match header {
+			"data:image/gif;base64" => ".gif",
+			"data:image/jpeg;base64" => ".jpg",
+			"data:image/png;base64" => ".png",
+			_ => return Err(PublishError::IconInvalidFormat.to_string()),
+		};
+		if encoded.len() as u64 > WORKSHOP_ICON_MAX_SIZE.div_ceil(3) * 4 {
+			return Err(PublishError::IconTooLarge.to_string());
+		}
+		let bytes = crate::base64::decode(encoded).map_err(|_| PublishError::IconInvalidFormat.to_string())?;
+		if bytes.len() as u64 > WORKSHOP_ICON_MAX_SIZE {
+			return Err(PublishError::IconTooLarge.to_string());
+		}
+		let path = root.join(format!("workshop-icon{suffix}"));
+		std::fs::write(&path, bytes).map_err(|e| PublishError::io("stage icon", &path, e).to_string())?;
+		Ok(path)
+	}
+}
+
 pub enum WorkshopIcon {
 	Custom {
 		image: DynamicImage,
@@ -227,6 +261,9 @@ impl WorkshopIcon {
 					let output = directory.join(format!("nwmpublisher_upscaled_icon.{}", extension));
 					let image = image.resize_exact(512, 512, image::imageops::FilterType::CatmullRom);
 					write_icon(&image, &output, format)?;
+					if output.metadata().map_err(|e| PublishError::io("check icon", &output, e))?.len() > WORKSHOP_ICON_MAX_SIZE {
+						return Err(PublishError::IconTooLarge);
+					}
 					Ok(output)
 				} else {
 					Ok(path)
@@ -612,7 +649,7 @@ pub fn read_addon_document(content_path: PathBuf, document: AddonDocument) -> Re
 }
 
 #[tauri::command]
-pub fn publish_icon(icon_path: PathBuf, upscale: bool, addon_id: PublishedFileId) -> u32 {
+pub fn publish_icon(icon_path: IconInput, upscale: bool, addon_id: PublishedFileId) -> u32 {
 	let transaction = crate::transactions::new_publish();
 	let id = transaction.id;
 
@@ -624,7 +661,7 @@ pub fn publish_icon(icon_path: PathBuf, upscale: bool, addon_id: PublishedFileId
 			if transaction.aborted() {
 				return Ok(None);
 			}
-			let icon = WorkshopIcon::new(icon_path, upscale).map_err(|error| error.to_string())?;
+			let icon = WorkshopIcon::new(icon_path.stage(root)?, upscale).map_err(|error| error.to_string())?;
 			if transaction.aborted() {
 				return Ok(None);
 			}
@@ -706,7 +743,7 @@ pub fn publish_description(addon_id: PublishedFileId, description: Option<String
 #[serde(rename_all = "camelCase")]
 pub struct PublishRequest {
 	pub(crate) content_path_src: PathBuf,
-	pub(crate) icon_path: Option<PathBuf>,
+	pub(crate) icon_path: Option<IconInput>,
 	pub(crate) title: String,
 	pub(crate) description: Option<String>,
 	pub(crate) tags: Vec<String>,
@@ -807,7 +844,7 @@ pub(crate) fn run_publish(request: PublishRequest, transaction: &Transaction) ->
 		let preview = match icon_path {
 			Some(icon_path) => {
 				transaction.status("PUBLISH_PROCESSING_ICON");
-				Some(WorkshopIcon::new(icon_path, upscale).map_err(|error| error.to_string())?)
+				Some(WorkshopIcon::new(icon_path.stage(root)?, upscale).map_err(|error| error.to_string())?)
 			}
 			None if !is_updating => Some(WorkshopIcon::Default),
 			None => None,
@@ -912,39 +949,24 @@ pub(crate) fn run_publish(request: PublishRequest, transaction: &Transaction) ->
 	}
 }
 
-#[tauri::command]
-pub fn verify_icon(path: PathBuf) -> Result<(String, bool), Transaction> {
-	WorkshopIcon::new(&path, false)
-		.and_then(|icon| {
-			let (prefix, can_upscale) = match icon {
-				WorkshopIcon::Custom { format, width, height, .. } => (
-					format!(
-						"data:image/{};base64,",
-						match format {
-							ImageFormat::Png => "png",
-							ImageFormat::Jpeg => "jpeg",
-							ImageFormat::Gif => "gif",
-							_ => unreachable!(),
-						}
-					),
-					WorkshopIcon::can_upscale(width, height, format),
-				),
-				_ => unreachable!(),
-			};
-			let base64 = crate::base64::encode(std::fs::read(&path).map_err(|error| PublishError::io("read icon", &path, error))?);
-			Ok((prefix + &base64, can_upscale))
-		})
-		.map_err(|error| {
-			let transaction = transaction!();
-			transaction.error(error.to_string(), turbonone!());
-			transaction
-		})
-}
-
 #[cfg(test)]
 mod tests {
 	use super::*;
 	use std::fs;
+
+	#[test]
+	fn preview_upload_is_bounded_and_temporary() {
+		let gif = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+		let input: IconInput = serde_json::from_value(serde_json::json!({"data": gif})).unwrap();
+		let staged = tempfile::tempdir().unwrap();
+		let path = input.stage(staged.path()).unwrap();
+		assert!(WorkshopIcon::new(&path, false).is_ok());
+		assert_eq!(crate::base64::encode(fs::read(&path).unwrap()), gif.split_once(',').unwrap().1);
+		let data = format!("data:image/png;base64,{}", crate::base64::encode(vec![0; 1048577]));
+		assert_eq!(IconInput::Preview { data }.stage(staged.path()).unwrap_err(), "ERR_ICON_TOO_LARGE");
+		drop(staged);
+		assert!(!path.exists());
+	}
 
 	#[test]
 	fn overlapping_jobs_isolate_archives_and_generated_icons() {
@@ -1160,7 +1182,7 @@ mod tests {
 		let request: PublishRequest = serde_json::from_value(payload.clone()).unwrap();
 		assert_eq!(request.description.as_deref(), Some(""));
 		assert_eq!(request.update_id, Some(PublishedFileId(42)));
-		assert_eq!(request.icon_path.as_deref(), Some(std::path::Path::new("preview.png")));
+		assert!(matches!(request.icon_path, Some(IconInput::Path(path)) if path == Path::new("preview.png")));
 		assert_eq!(request.changes.as_deref(), Some("[b]Updated[/b]"));
 		assert_eq!(request.gma_name.as_deref(), Some("example.gma"));
 		assert_eq!(request.translations["german"].title, "Beispiel");

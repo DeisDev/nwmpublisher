@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Automatically fit animated GIF, JPG and PNG icons to the Workshop size limit. Preview and adjust the result in Icon options.
 - Choose decimal (GB) or binary (GiB) units for file sizes and download speeds.
 - Download an installable Arch Linux package from GitHub Releases.
 

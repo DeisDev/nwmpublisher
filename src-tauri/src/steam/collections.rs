@@ -14,7 +14,7 @@ use steamworks::{AppIDs, FileType, ItemState, PublishedFileId, SteamError, UGCTy
 use tauri::ipc::Channel;
 
 use super::{
-	publishing::{PublishError, WorkshopIcon, WORKSHOP_DESCRIPTION_MAX_BYTES},
+	publishing::{IconInput, PublishError, WorkshopIcon, WORKSHOP_DESCRIPTION_MAX_BYTES},
 	translations::TITLE_MAX_BYTES,
 	workshop::WorkshopVisibility,
 	workshop_management::{
@@ -201,7 +201,7 @@ pub struct CollectionDraft {
 	title: String,
 	description: String,
 	visibility: WorkshopVisibility,
-	preview: Option<PathBuf>,
+	preview: Option<IconInput>,
 }
 
 #[derive(Serialize)]
@@ -216,7 +216,7 @@ pub struct CollectionSaveRequest {
 	collection_id: String,
 	original: CollectionFields,
 	desired: CollectionFields,
-	preview: Option<PathBuf>,
+	preview: Option<IconInput>,
 }
 
 #[derive(Serialize)]
@@ -432,6 +432,13 @@ fn validate_details(title: &str, description: &str) -> Result<(), String> {
 	Ok(())
 }
 
+fn stage_preview(input: IconInput) -> Result<(tempfile::TempDir, PathBuf), String> {
+	let directory = tempfile::tempdir().map_err(|e| e.to_string())?;
+	let path = input.stage(directory.path())?;
+	validate_preview(&path)?;
+	Ok((directory, path))
+}
+
 fn validate_preview(path: &Path) -> Result<(), String> {
 	if !path.is_absolute() {
 		return Err("Choose the image again.".into());
@@ -604,9 +611,8 @@ fn save(request: CollectionSaveRequest, on_progress: &Channel<CollectionProgress
 	let CollectionSaveRequest { original, desired, preview, .. } = request;
 	let (added, removed) = item_changes(id, &original.items, &desired.items)?;
 	validate_details(&desired.title, &desired.description)?;
-	if let Some(preview) = &preview {
-		validate_preview(preview)?;
-	}
+	let staged = preview.map(stage_preview).transpose()?;
+	let preview = staged.as_ref().map(|(_, path)| path.clone());
 	let current = owned_collection(id)?;
 	let current = CollectionFields::read(&current)?;
 	check_conflict(&original, &desired, &current)?;
@@ -640,9 +646,7 @@ fn save(request: CollectionSaveRequest, on_progress: &Channel<CollectionProgress
 fn create(draft: CollectionDraft) -> Result<CreatedCollection, String> {
 	let _changing = CHANGE_LOCK.try_lock().ok_or("Another collection change is still running.")?;
 	validate_details(&draft.title, &draft.description)?;
-	if let Some(preview) = &draft.preview {
-		validate_preview(preview)?;
-	}
+	let staged = draft.preview.map(stage_preview).transpose()?;
 	connected()?;
 	let (sender, receiver) = mpsc::sync_channel(1);
 	steam!().client().ugc().create_item(GMOD_APP_ID, FileType::Collection, move |result| {
@@ -659,7 +663,7 @@ fn create(draft: CollectionDraft) -> Result<CreatedCollection, String> {
 		title: Some(draft.title),
 		description: Some(draft.description),
 		visibility: Some(draft.visibility),
-		preview: draft.preview,
+		preview: staged.as_ref().map(|(_, path)| path.clone()),
 	};
 	let error = update_details(id, &change)
 		.err()

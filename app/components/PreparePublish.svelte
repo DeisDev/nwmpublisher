@@ -5,6 +5,7 @@
 
 <script>
 	import { _ } from 'svelte-i18n';
+	import IconOptimizer from './IconOptimizer.svelte';
 	import Modal from '../components/Modal.svelte';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -90,9 +91,12 @@
 		$remountAddonScroller = true;
 	}
 
-	let gmaIcon;
-	let gmaIconPath = null;
-	let gmaIconBase64;
+	let picker;
+	let selectedIcon = null;
+	let originalIcon = null;
+	let iconBusy = false;
+	$: gmaIconBase64 = originalIcon ?? selectedIcon?.dataUrl ?? $updatingAddon?.previewUrl;
+	$: if (!$preparePublish) picker?.cancel();
 	let gmaEntries = writable([]);
 	let selectedEntry = null;
 	let gmaSize;
@@ -129,7 +133,7 @@
 	$: descriptionOnly = !packageOnly && !!$updatingAddon && publishMode === 'description';
 	$: canSubmit = !savingPublishMode && !changelogSettingsBusy && (descriptionOnly
 		? descriptionError === null && !translationsBusy && (canUpdateDescription || hasTranslations)
-		: readyForPublish && (packageOnly || (!changelogBusy && descriptionError === null && !translationsBusy)));
+		: readyForPublish && (packageOnly || (!iconBusy && !changelogBusy && descriptionError === null && !translationsBusy)));
 	$: publishLabel = packageOnly ? $_('package_only') : descriptionOnly ? $_('update_description') : $_($updatingAddon ? 'package_update' : 'package_publish');
 	$: publishHelp = packageOnly ? $_('package_only_help') : descriptionOnly ? $_('update_description_help') : $_($updatingAddon ? 'package_update_help' : 'package_publish_help');
 	$: if (!$preparePublish || $isPublishing) publishModeOpen = false;
@@ -214,15 +218,11 @@
 		event.currentTarget.parentElement.children[next].focus();
 	}
 
-	let upscale;
-	let canUpscale = false;
-
 	let pathInput;
 	let pathInputContainer;
 	let pathValue = '';
 	let pathFailMessage = null;
 	let addonSession = 0;
-	let iconRequest = 0;
 	let pathRequest = 0;
 	let pathPending = false;
 	let validatedPath = null;
@@ -252,31 +252,11 @@
 	}
 
 	function browseIcon() {
-		const session = addonSession;
-		const request = ++iconRequest;
-		dialog.open({
-
-			filters: [{
-				extensions: ['jpg', 'jpeg', 'png', 'gif'],
-				name: $_('icon_file_pick')
-			}]
-
-		}).then(path => {
-			if (path && session === addonSession && request === iconRequest) {
-				invoke('verify_icon', { path }).then(([base64, can_upscale]) => {
-					if (session !== addonSession || request !== iconRequest) return;
-					canUpscale = can_upscale;
-					gmaIconPath = path;
-					gmaIconBase64 = base64;
-				}, transactionId => new Transaction(transactionId, () => ''));
-			}
-		});
+		picker.browse();
 	}
 	function removeIcon() {
-		iconRequest++;
-		gmaIconPath = null;
-		gmaIconBase64 = null;
-		canUpscale = false;
+		picker?.cancel();
+		selectedIcon = null;
 	}
 
 	function checkPath(path, successSound) {
@@ -425,7 +405,7 @@
 		if (savingPublishMode || settingsBusy || changelogSettingsBusy) return;
 		if (packageOnly) return packageAddon();
 		if (descriptionOnly) return publishDescription();
-		if (!readyForPublish || descriptionError || $isPublishing || changelogBusy) return;
+		if (iconBusy || !readyForPublish || descriptionError || $isPublishing || changelogBusy) return;
 		const publishingAddon = $updatingAddon;
 		const descriptionUpdate = descriptionTouched ? description : null;
 		const translations = translationDrafts;
@@ -438,8 +418,8 @@
 			tags: chosenAddonTags.filter(tag => !!tag),
 			addonType: addonTypeInput.value,
 			gmaName: gmaNameInput.value.trim(),
-			iconPath: gmaIconPath,
-			upscale: canUpscale && upscale.checked,
+			iconPath: selectedIcon ? { data: selectedIcon.dataUrl } : null,
+			upscale: false,
 			updateId: publishingAddon?.id,
 			changes: changes || null,
 			translations,
@@ -614,17 +594,13 @@
 		descriptionTouched = false;
 		descriptionError = null;
 
+		removeIcon();
 		if (!updatingAddon) {
-			gmaIconPath = null;
-			gmaIconBase64 = null;
 			$gmaEntries = [];
 			gmaSize = null;
 			readyForPublish = false;
 			titleInput.value = '';
 			addonTypeInput.value = 'default';
-			upscale.checked = AppSettings.upscale_addon_icon;
-			upscale = upscale;
-			canUpscale = false;
 			pathInput.value = '';
 			pathValue = '';
 			pathFailMessage = null;
@@ -632,12 +608,6 @@
 			trackAddonTitle('');
 			return;
 		}
-
-		canUpscale = false;
-
-		gmaIconPath = null;
-		gmaIconBase64 = updatingAddon.previewUrl;
-
 
 		addonTypeInput.value = 'default';
 		addonTypeInput = addonTypeInput;
@@ -682,15 +652,15 @@
 	}));
 
 	async function publishIcon() {
-		if ($isPublishing || settingsBusy || changelogSettingsBusy || !gmaIconPath || !$updatingAddon) return;
+		if ($isPublishing || settingsBusy || changelogSettingsBusy || iconBusy || !selectedIcon || !$updatingAddon) return;
 		const publishingAddon = $updatingAddon;
 		$isPublishing = true;
 		playSound('success');
 
 		invoke('publish_icon', {
 
-			iconPath: gmaIconPath,
-			upscale: canUpscale && upscale.checked,
+			iconPath: { data: selectedIcon.dataUrl },
+			upscale: false,
 			addonId: publishingAddon.id,
 
 		}).then(transactionId => {
@@ -731,43 +701,26 @@
 		{#if gmaIconBase64}
 			<button type="button" id="icon-container" aria-label={$_('choose_icon')} on:click={browseIcon}>
 				<span id="addon-icon-background" style="background-image: url('{gmaIconBase64}')"></span>
-				{#if canUpscale && upscale.checked}
-					<span id="addon-icon" class="upscale">
-						<img src={gmaIconBase64} bind:this={gmaIcon}/>
-						<img src={defaultIconUrl}/>
-					</span>
-				{:else}
-					<span id="addon-icon">
-						<img src={gmaIconBase64} bind:this={gmaIcon}/>
-					</span>
-				{/if}
+				<span id="addon-icon"><img src={gmaIconBase64} alt=""/></span>
 			</button>
 		{:else}
 			<button type="button" id="icon-container" aria-label={$_('choose_icon')} on:click={browseIcon} use:tippy={$_('default_icon_tip')}>
 				<span id="addon-icon-background" style="background-image: url('{defaultIconUrl}')"></span>
-				<span id="addon-icon"><img src={defaultIconUrl} bind:this={gmaIcon}/></span>
+				<span id="addon-icon"><img src={defaultIconUrl} alt=""/></span>
 			</button>
 		{/if}
 		<div id="icon-browse-container">
-			{#if gmaIconBase64 && !$updatingAddon}
-				<button type="button" id="icon-browse" on:click={removeIcon}><Cross class="icon" size="1rem"/>{$_('remove_icon')}</button>
+			{#if selectedIcon}
+				<button type="button" id="icon-browse" on:click={removeIcon}><Cross class="icon" size="1rem"/>{$_($updatingAddon ? 'workshop_undo' : 'remove_icon')}</button>
 			{:else}
 				<button type="button" id="icon-browse" on:click={browseIcon}><Folder class="icon" size="1rem"/>{$_('browse')}</button>
 			{/if}
 			{#if $updatingAddon && !$isPublishing}
-				<button type="button" id="icon-publish" aria-label={$_('publish_icon')} aria-disabled={gmaIconPath == null} on:click={publishIcon} use:tippy={$_('publish_icon')} class:disabled={gmaIconPath == null}><CloudUpload class="icon" size="1rem"/></button>
+				<button type="button" id="icon-publish" aria-label={$_('publish_icon')} aria-disabled={iconBusy || !selectedIcon} on:click={publishIcon} use:tippy={$_('publish_icon')} class:disabled={iconBusy || !selectedIcon}><CloudUpload class="icon" size="1rem"/></button>
 			{/if}
 		</div>
-		<details class="icon-options">
-			<summary>{$_('icon_options')}</summary>
-			<p>{$_('icon_instructions')}</p>
-			<div id="upscale-container">
-				<label class:disabled={!canUpscale}>
-					<input type="checkbox" id="upscale" bind:this={upscale} checked={AppSettings.upscale_addon_icon} disabled={!canUpscale} on:change={() => upscale = upscale}/>
-					{$_('upscale_addon_icon')}
-				</label>
-			</div>
-		</details>
+		<IconOptimizer bind:this={picker} bind:result={selectedIcon} bind:busy={iconBusy} bind:original={originalIcon}
+			upscale={AppSettings.upscale_addon_icon} disabled={$isPublishing}/>
 
 		<span use:tippy={$updatingAddon ? $_('update_addon_title_via_steam') : null}>
 			<input type="text" id="title" placeholder={$_('addon_title')} disabled={$updatingAddon} bind:this={titleInput} on:input={onTitleChanged} on:change={onTitleChanged}/>
@@ -939,7 +892,7 @@
 	}
 	#details-container > #icon-container {
 		flex: 0 1 18rem;
-		min-height: 4rem;
+		min-height: 9rem;
 	}
 	#publish-workspace {
 		flex: 1;
@@ -1155,6 +1108,7 @@
 		max-height: 100%;
 	}
 	#addon-icon img {
+		position: absolute;
 		background-image: url('/img/transparency.svg');
 		margin: auto;
 		top: 0;
@@ -1164,25 +1118,6 @@
 		max-width: 100%;
 		max-height: 100%;
 		display: block;
-	}
-	#addon-icon:not(.upscale) img {
-		position: absolute;
-	}
-	#addon-icon.upscale {
-		width: max-content;
-		position: relative;
-		display: block;
-		margin: auto;
-	}
-	#addon-icon.upscale img {
-		height: 100%;
-	}
-	#addon-icon.upscale > img:first-child {
-		position: absolute;
-		width: 100%;
-	}
-	#addon-icon.upscale > img:last-child {
-		opacity: 0;
 	}
 	#addon-icon-background {
 		position: absolute;
@@ -1319,9 +1254,6 @@
 		display: flex;
 		position: relative;
 	}
-	.icon-options { font-size: .8em; color: var(--text-muted); }
-	.icon-options summary { padding: .4rem 0; cursor: pointer; }
-	.icon-options p { margin-block: .5rem; }
 	.package-result {
 		display: flex;
 		flex-direction: column;
@@ -1418,20 +1350,6 @@
 		font-size: .8em;
 		color: var(--text-muted);
 		text-align: left;
-	}
-
-	#upscale-container > label.disabled {
-		opacity: .5;
-	}
-	#upscale-container > label:not(.disabled) {
-		cursor: pointer;
-	}
-	#upscale-container > label {
-		display: flex;
-		justify-content: center;
-	}
-	#upscale-container input {
-		margin-right: .5rem;
 	}
 
 	@media (prefers-reduced-motion: reduce) {
