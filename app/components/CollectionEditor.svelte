@@ -57,7 +57,6 @@
 	let previewUrl = collection?.previewUrl ?? null;
 	let preview = null;
 	let picker;
-	let originalImage = null;
 	let imageBusy = false;
 	let historyKey = 0;
 	let titleTouched = false;
@@ -646,7 +645,7 @@
 <section class="editor-view">
 	<header class="page-toolbar">
 		<button type="button" class="toolbar-button" on:click={back} aria-label={$_('collections_back')} title={$_('collections_back')}><ArrowLeft size="1rem"/></button>
-		{#if preview || previewUrl}<img src={originalImage ?? preview?.dataUrl ?? previewUrl} alt=""/>{:else}<div class="image-placeholder" aria-hidden="true">?</div>{/if}
+		{#if preview || previewUrl}<img src={preview?.dataUrl ?? previewUrl} alt=""/>{:else}<div class="image-placeholder" aria-hidden="true">?</div>{/if}
 		<div class="heading">
 			<h2 use:tippy={creating ? $_('collections_new') : original.title}>{creating ? $_('collections_new') : original.title}</h2>
 			{#if !creating}
@@ -775,11 +774,11 @@
 					<div class="field image-field">
 						<span class="label">{$_('collections_image')}</span>
 						<div class="image-row">
-							{#if preview || previewUrl}<img src={originalImage ?? preview?.dataUrl ?? previewUrl} alt=""/>{:else}<div class="image-placeholder large" aria-hidden="true">?</div>{/if}
+							{#if preview || previewUrl}<img src={preview?.dataUrl ?? previewUrl} alt=""/>{:else}<div class="image-placeholder large" aria-hidden="true">?</div>{/if}
 							<div class="image-actions">
-								<button type="button" disabled={locked} on:click={() => picker.browse()}><ImagePlus size="1rem"/>{$_('collections_image_choose')}</button>
+								<button type="button" disabled={locked} on:click={() => picker.browse()}><ImagePlus size="1rem"/>{$_(preview ? 'icon_options' : 'collections_image_choose')}</button>
 								{#if preview}<button type="button" class="plain" disabled={locked} on:click={() => { picker.cancel(); preview = null; }}>{$_('workshop_undo')}</button>{/if}
-								<IconOptimizer bind:this={picker} bind:result={preview} bind:busy={imageBusy} bind:original={originalImage}
+								<IconOptimizer bind:this={picker} bind:result={preview} bind:busy={imageBusy}
 									disabled={locked}/>
 							</div>
 						</div>

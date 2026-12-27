@@ -93,9 +93,8 @@
 
 	let picker;
 	let selectedIcon = null;
-	let originalIcon = null;
 	let iconBusy = false;
-	$: gmaIconBase64 = originalIcon ?? selectedIcon?.dataUrl ?? $updatingAddon?.previewUrl;
+	$: gmaIconBase64 = selectedIcon?.dataUrl ?? $updatingAddon?.previewUrl;
 	$: if (!$preparePublish) picker?.cancel();
 	let gmaEntries = writable([]);
 	let selectedEntry = null;
@@ -699,7 +698,7 @@
 		{/if}
 
 		{#if gmaIconBase64}
-			<button type="button" id="icon-container" aria-label={$_('choose_icon')} on:click={browseIcon}>
+			<button type="button" id="icon-container" aria-label={$_(selectedIcon ? 'icon_options' : 'choose_icon')} on:click={browseIcon}>
 				<span id="addon-icon-background" style="background-image: url('{gmaIconBase64}')"></span>
 				<span id="addon-icon"><img src={gmaIconBase64} alt=""/></span>
 			</button>
@@ -719,7 +718,7 @@
 				<button type="button" id="icon-publish" aria-label={$_('publish_icon')} aria-disabled={iconBusy || !selectedIcon} on:click={publishIcon} use:tippy={$_('publish_icon')} class:disabled={iconBusy || !selectedIcon}><CloudUpload class="icon" size="1rem"/></button>
 			{/if}
 		</div>
-		<IconOptimizer bind:this={picker} bind:result={selectedIcon} bind:busy={iconBusy} bind:original={originalIcon}
+		<IconOptimizer bind:this={picker} bind:result={selectedIcon} bind:busy={iconBusy}
 			upscale={AppSettings.upscale_addon_icon} disabled={$isPublishing}/>
 
 		<span use:tippy={$updatingAddon ? $_('update_addon_title_via_steam') : null}>
