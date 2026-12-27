@@ -18,6 +18,7 @@
 	let settings = result?.options ?? defaults;
 	const targets = [1024, 768, 512, 256];
 	const sizes = [0, 2048, 1024, 768, 512, 384, 256, 128];
+	$: availableSizes = result ? sizes.filter(n => n <= Math.max(result.sourceWidth, result.sourceHeight)) : [];
 
 	export function browse() {
 		if (!disabled) input.click();
@@ -82,11 +83,17 @@
 			<p class="error">{$_(error)} {result ? $_('icon_kept') : ''}</p>
 		{:else if result}
 			<div class="row">
-				<span class="sizes">
-					{#if result.changed}<span>{$formatSize(result.file.size)}</span><span aria-hidden="true">→</span>{/if}
-					<strong>{$formatSize(result.size)}</strong>
-				</span>
-				<span>{result.width} × {result.height}</span>
+				{#if original}
+					<strong>{$_('icon_original')}</strong>
+					<span>{result.sourceWidth} × {result.sourceHeight}</span>
+					<span>{$formatSize(result.file.size)}</span>
+				{:else}
+					<span class="sizes">
+						{#if result.changed}<span>{$formatSize(result.file.size)}</span><span aria-hidden="true">→</span>{/if}
+						<strong>{$formatSize(result.size)}</strong>
+					</span>
+					<span>{result.width} × {result.height}</span>
+				{/if}
 			</div>
 		{/if}
 	</div>
@@ -96,16 +103,16 @@
 			<fieldset disabled={disabled || busy}>
 				<label>{$_('icon_target')}
 					<select value={settings.target} on:change={e => change('target', +e.currentTarget.value)}>
-						{#each targets as n}<option value={n}>{n === 1024 ? '1 MB' : n + ' KiB'}</option>{/each}
+						{#each targets as n}<option value={n}>{$formatSize(n * 1024)}</option>{/each}
 					</select>
 				</label>
 				{#if result.canSquare}
 					<label><input type="checkbox" checked={settings.square} on:change={e => change('square', e.currentTarget.checked)}/>{$_('upscale_addon_icon')}</label>
 				{/if}
-				{#if !result.canSquare || !settings.square}
+				{#if availableSizes.length > 1 && (!result.canSquare || !settings.square)}
 					<label>{$_('icon_edge')}
 						<select value={settings.maxEdge} on:change={e => change('maxEdge', +e.currentTarget.value)}>
-							{#each sizes as n}<option value={n}>{n ? n + ' px' : $_('icon_auto')}</option>{/each}
+							{#each availableSizes as n}<option value={n}>{n ? n + ' px' : $_('icon_auto')}</option>{/each}
 						</select>
 					</label>
 				{/if}
@@ -146,8 +153,9 @@
 <style>
 	.optimization { font-size: .8rem; color: var(--text-muted); min-width: 0; }
 	summary { cursor: pointer; padding: .4rem 0; color: var(--text); }
-	fieldset { margin: 0; padding: .55rem; border: 1px solid var(--border); border-radius: 5px; min-width: 0; background: var(--bg-raised); }
+	fieldset { margin: 0 0 .5rem; padding: .55rem; border: 1px solid var(--border); border-radius: 5px; min-width: 0; background: var(--bg-raised); }
 	label, .row { display: flex; align-items: center; justify-content: space-between; gap: .4rem; flex-wrap: wrap; }
+	select { min-width: 6.5rem; }
 	label { margin-bottom: .45rem; }
 	label:has(input) { justify-content: flex-start; }
 	button, select { color: var(--text); background: var(--control); padding: .32rem .45rem; border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font: inherit; max-width: 100%; }

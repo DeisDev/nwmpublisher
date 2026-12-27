@@ -103,6 +103,9 @@ export async function optimizeIcon(file, options, signal, progress = () => {}) {
 		}
 		if (edge < longest || square || custom || output.size > limit) {
 			if (!square && !options.maxEdge) edge = Math.min(edge, gif ? 1024 : 2048);
+			let upper = edge;
+			let best;
+			let refinements = 0;
 			for (let attempt = 0; attempt < 9; attempt++) {
 				signal.throwIfAborted();
 				progress(edge);
@@ -116,11 +119,20 @@ export async function optimizeIcon(file, options, signal, progress = () => {}) {
 				} else {
 					output = await photo(image, w, h, type, options.quality);
 				}
-				if (output.size <= limit || edge <= 64) break;
-				// Encoded size roughly follows pixel area. Estimate the next edge
-				// from the actual output, with at least a 10% reduction per retry.
-				edge = Math.max(64, Math.floor(edge * Math.min(.9, .97 * Math.sqrt(limit / output.size))));
+				if (output.size <= limit) best = { edge, output };
+				else upper = edge;
+
+				if (!best) {
+					if (edge <= 64) break;
+					const scale = Math.min(attempt === 0 ? .99 : .9, .99 * Math.sqrt(limit / output.size));
+					edge = Math.max(64, Math.floor(edge * scale));
+					continue;
+				}
+				if (upper - best.edge <= 2 || best.output.size >= limit * .97 || refinements >= 2) break;
+				edge = Math.floor((best.edge + upper) / 2);
+				refinements++;
 			}
+			if (best) output = best.output;
 		}
 	}
 	signal.throwIfAborted();
@@ -128,6 +140,6 @@ export async function optimizeIcon(file, options, signal, progress = () => {}) {
 	const result = output === source ? image : await loadImage(output);
 	return {
 		dataUrl: await readUrl(output), size: output.size, width: result.naturalWidth, height: result.naturalHeight,
-		file, gif, jpeg, canSquare, changed: output !== source, options
+		file, sourceWidth: width, sourceHeight: height, gif, jpeg, canSquare, changed: output !== source, options
 	};
 }
