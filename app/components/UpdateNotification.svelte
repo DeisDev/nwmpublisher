@@ -147,6 +147,7 @@
 				<div class="versions">{$_('update_versions', { values: { name: AppData.name, current, version: update.version } })}</div>
 				<div class="notes scrollbar select">
 					{#each releases ?? [] as release}
+						{#if release.unchanged}<div class="unchanged">{$_('update_notes_unchanged')}</div>{/if}
 						{#if releases.length > 1 || release.version !== update.version}
 							<h3 class="version">{release.version}</h3>
 						{/if}
@@ -221,6 +222,7 @@
 	h3 { margin: 1rem 0 .35rem; font-size: 1rem; }
 	.version { font-size: 1.15rem; color: var(--link); }
 	.version:not(:first-child) { padding-top: 1rem; border-top: 1px solid var(--border); }
+	.unchanged { color: var(--text-muted); }
 	h3:first-child { margin-top: 0; }
 	ul { margin: 0; padding-inline-start: 1.25rem; }
 	li + li { margin-top: .35rem; }

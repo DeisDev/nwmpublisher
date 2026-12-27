@@ -1231,6 +1231,7 @@
 	"update_versions": "{name} {current} → {version}",
 	"update_ignore": "이 버전 건너뛰기",
 	"update_no_notes": "릴리스 노트가 없습니다.",
+	"update_notes_unchanged": "현재 버전 이후 변경 기록에 새로운 내용이 없습니다. 아직 정식 출시되지 않은 모든 변경 사항:",
 	"update_check_failed": "업데이트를 확인하지 못했습니다. 클릭하여 다시 시도하세요.",
 	"workshop_page": "창작마당 페이지",
 	"steam_workshop": "스팀 창작마당",

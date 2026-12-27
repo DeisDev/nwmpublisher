@@ -1231,6 +1231,7 @@
 	"update_versions": "{name} {current} → {version}",
 	"update_ignore": "Diese Version überspringen",
 	"update_no_notes": "Keine Versionshinweise verfügbar.",
+	"update_notes_unchanged": "Seit deiner Version gibt es nichts Neues im Änderungsprotokoll. Alle unveröffentlichten Änderungen:",
 	"update_check_failed": "Die Suche nach Updates ist fehlgeschlagen. Klicke, um es erneut zu versuchen.",
 	"workshop_page": "Workshop-Seite",
 	"steam_workshop": "Steam Workshop",

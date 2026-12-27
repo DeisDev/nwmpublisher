@@ -1231,6 +1231,7 @@
 	"update_versions": "{name} {current} → {version}",
 	"update_ignore": "Пропустить эту версию",
 	"update_no_notes": "Описание изменений отсутствует.",
+	"update_notes_unchanged": "В журнале изменений нет ничего нового с вашей версии. Все невыпущенные изменения:",
 	"update_check_failed": "Не удалось проверить обновления. Нажмите, чтобы повторить.",
 	"workshop_page": "Страница в мастерской",
 	"steam_workshop": "Мастерская Steam",

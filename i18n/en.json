@@ -1231,6 +1231,7 @@
 	"update_versions": "{name} {current} → {version}",
 	"update_ignore": "Ignore this version",
 	"update_no_notes": "No release notes are available.",
+	"update_notes_unchanged": "Nothing new in the changelog since your version. All unreleased changes:",
 	"update_check_failed": "Couldn't check for updates. Click to try again.",
 	"workshop_page": "Workshop Page",
 	"steam_workshop": "Steam Workshop",

@@ -1231,6 +1231,7 @@
 	"update_versions": "{name} {current} → {version}",
 	"update_ignore": "Deze versie overslaan",
 	"update_no_notes": "Geen release-opmerkingen beschikbaar.",
+	"update_notes_unchanged": "Niets nieuws in het wijzigingslogboek sinds jouw versie. Alle nog niet uitgebrachte wijzigingen:",
 	"update_check_failed": "Kon niet controleren op updates. Klik om het opnieuw te proberen.",
 	"workshop_page": "Workshop Pagina",
 	"steam_workshop": "Steam Workshop",

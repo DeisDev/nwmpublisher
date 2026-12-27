@@ -1231,6 +1231,7 @@
 	"update_versions": "{name} {current} → {version}",
 	"update_ignore": "Ignorar esta versão",
 	"update_no_notes": "Nenhuma nota de versão disponível.",
+	"update_notes_unchanged": "Nada de novo no registro de alterações desde a sua versão. Todas as alterações não lançadas:",
 	"update_check_failed": "Não foi possível verificar atualizações. Clique para tentar novamente.",
 	"workshop_page": "Página da Oficina",
 	"steam_workshop": "Oficina Steam",

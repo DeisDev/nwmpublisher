@@ -1231,6 +1231,7 @@
 	"update_versions": "{name} {current} → {version}",
 	"update_ignore": "Omitir esta versión",
 	"update_no_notes": "No hay notas de la versión disponibles.",
+	"update_notes_unchanged": "No hay novedades en el registro de cambios desde tu versión. Todos los cambios sin publicar:",
 	"update_check_failed": "No se pudo buscar actualizaciones. Haz clic para reintentar.",
 	"workshop_page": "Página de Workshop",
 	"steam_workshop": "Steam Workshop",

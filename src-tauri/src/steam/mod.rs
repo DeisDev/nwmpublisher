@@ -118,7 +118,7 @@ impl Steam {
 
 			workshop: RelaxedRwLock::new((HashSet::new(), Vec::new())),
 			workshop_titles: parking_lot::RwLock::new(HashMap::new()),
-			workshop_channel: transaction!(),
+			workshop_channel: crate::transactions::new_channel(),
 		}
 	}
 

@@ -1231,6 +1231,7 @@
 	"update_versions": "{name} {current} → {version}",
 	"update_ignore": "Пропустити цю версію",
 	"update_no_notes": "Опис змін відсутній.",
+	"update_notes_unchanged": "У журналі змін немає нічого нового з вашої версії. Усі невипущені зміни:",
 	"update_check_failed": "Не вдалося перевірити оновлення. Натисніть, щоб спробувати знову.",
 	"workshop_page": "Сторінка Майстерні",
 	"steam_workshop": "Майстерня Steam",

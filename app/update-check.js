@@ -92,9 +92,11 @@ export async function updateHistory(current, update, nightly) {
 		const previous = installed.find(entry => entry.version === 'Unreleased');
 		const known = new Set(previous?.notes.flatMap(section => section.items));
 		const first = releases.at(-1);
-		first.notes = first.notes.map(({ title, items }) => ({
+		const notes = first.notes.map(({ title, items }) => ({
 			title, items: items.filter(item => !known.has(item))
 		})).filter(section => section.items.length);
+		if (notes.length || releases.length > 1) first.notes = notes;
+		else latest.unchanged = true;
 	}
 	return releases.filter(release => release.notes.length);
 }

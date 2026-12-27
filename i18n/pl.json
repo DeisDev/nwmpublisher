@@ -1231,6 +1231,7 @@
 	"update_versions": "{name} {current} → {version}",
 	"update_ignore": "Pomiń tę wersję",
 	"update_no_notes": "Brak informacji o wydaniu.",
+	"update_notes_unchanged": "Brak nowości w dzienniku zmian od Twojej wersji. Wszystkie niewydane zmiany:",
 	"update_check_failed": "Nie udało się sprawdzić aktualizacji. Kliknij, aby spróbować ponownie.",
 	"workshop_page": "Strona Warsztatu Steam",
 	"steam_workshop": "Warsztat Steam",

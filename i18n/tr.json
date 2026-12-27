@@ -1231,6 +1231,7 @@
 	"update_versions": "{name} {current} → {version}",
 	"update_ignore": "Bu sürümü atla",
 	"update_no_notes": "Sürüm notu yok.",
+	"update_notes_unchanged": "Sürümünüzden bu yana değişiklik günlüğünde yeni bir şey yok. Yayınlanmamış tüm değişiklikler:",
 	"update_check_failed": "Güncellemeler denetlenemedi. Yeniden denemek için tıklayın.",
 	"workshop_page": "Atölye Sayfası",
 	"steam_workshop": "Steam Atölyesi",

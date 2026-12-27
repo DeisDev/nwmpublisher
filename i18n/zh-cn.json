@@ -1231,6 +1231,7 @@
 	"update_versions": "{name} {current} → {version}",
 	"update_ignore": "跳过此版本",
 	"update_no_notes": "暂无更新说明。",
+	"update_notes_unchanged": "自您的版本以来，更新日志没有新内容。所有未发布的更改：",
 	"update_check_failed": "无法检查更新。点击重试。",
 	"workshop_page": "创意工坊页面",
 	"steam_workshop": "Steam 创意工坊",

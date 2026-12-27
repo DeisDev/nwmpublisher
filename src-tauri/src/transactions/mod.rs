@@ -309,6 +309,13 @@ pub fn new() -> Transaction {
 	new_with_state(JobState::Running, false)
 }
 
+/// Carries events for as long as the app runs, so it never finishes and isn't an active job.
+pub fn new_channel() -> Transaction {
+	let transaction = new();
+	snapshots::mark_channel(transaction.id);
+	transaction
+}
+
 pub fn new_publish() -> Transaction {
 	let transaction = new_with_state(JobState::Preparing, true);
 	transaction.emit(TransactionMessage::State(transaction.id, JobState::Preparing));
@@ -373,6 +380,17 @@ mod tests {
 		assert!(job.begin_commit());
 		assert_eq!(job.cancel(), JobState::Committing);
 		job.finished(());
+	}
+
+	#[test]
+	fn permanent_channels_are_not_active_jobs() {
+		let channel = new_channel();
+		channel.data("item");
+		assert!(!transaction_snapshot(channel.id).unwrap().unwrap().active());
+		let job = new();
+		assert!(transaction_snapshot(job.id).unwrap().unwrap().active());
+		job.finished(());
+		channel.finished(());
 	}
 
 	#[test]

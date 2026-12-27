@@ -25,6 +25,14 @@ pub struct JobSnapshot {
 	pub warnings: Vec<String>,
 	#[serde(skip)]
 	dirty: bool,
+	#[serde(skip)]
+	channel: bool,
+}
+#[cfg(any(windows, test))]
+impl JobSnapshot {
+	pub(super) fn active(&self) -> bool {
+		!self.channel && !self.state.terminal() && self.state != JobState::Unknown
+	}
 }
 
 struct DataSpool { file: File, read: u64, pending: usize }
@@ -38,8 +46,12 @@ static OUTCOMES: std::sync::LazyLock<Result<tempfile::TempDir, std::io::Error>> 
 pub fn insert(id: u32, state: JobState) {
 	SNAPSHOTS.lock().insert(id, JobSnapshot {
 		id, revision: 0, state, progress: 0, status: None, result: None, error: None,
-		data: VecDeque::new(), data_more: false, context: None, warnings: Vec::new(), dirty: true,
+		data: VecDeque::new(), data_more: false, context: None, warnings: Vec::new(), dirty: true, channel: false,
 	});
+}
+
+pub fn mark_channel(id: u32) {
+	if let Some(snapshot) = SNAPSHOTS.lock().get_mut(&id) { snapshot.channel = true; }
 }
 
 pub fn context(id: u32, context: Value) {
@@ -179,7 +191,7 @@ pub fn transaction_snapshot(id: u32) -> Result<Option<JobSnapshot>, String> {
 
 #[cfg(windows)]
 pub fn has_active_jobs() -> bool {
-	SNAPSHOTS.lock().values().any(|snapshot| !snapshot.state.terminal() && snapshot.state != JobState::Unknown)
+	SNAPSHOTS.lock().values().any(JobSnapshot::active)
 }
 
 pub fn active_job_kinds() -> Vec<(String, JobState)> {
