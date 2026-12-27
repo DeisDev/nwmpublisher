@@ -15,6 +15,9 @@ jobs:
 
   build_windows:
     uses: ./.github/workflows/build-windows.yml
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
   build_macos:
     uses: ./.github/workflows/build-macos.yml
@@ -42,13 +45,15 @@ jobs:
       run: |
         set -euo pipefail
         mkdir release
-        find artifacts -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' -o -name '*.dmg' -o -name '*.msi' -o -name '*_x64_portable.zip' \) -exec cp -t release -- {} +
+        find artifacts -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' -o -name '*.dmg' -o -name '*.msi' -o -name '*_x64_portable.zip' -o -name 'windows-update.json' -o -name 'windows-update.json.sig' \) -exec cp -t release -- {} +
         cd release
         for extension in AppImage deb rpm pkg.tar.zst dmg msi zip; do
           packages=(*."$extension")
           test "${#packages[@]}" -eq 1
           test -f "${packages[0]}"
         done
+        test -s windows-update.json
+        test -s windows-update.json.sig
         sha256sum * > SHA256SUMS
 
     - name: Prepare release notes

@@ -1,4 +1,10 @@
-const RELEASES = 'https://api.github.com/repos/DeisDev/nwmpublisher/releases';
+import { writable } from 'svelte/store';
+
+export const collectionUpdateBlocked = writable(false);
+export const cleanerBusy = writable(false);
+
+const REPOSITORY = 'https://api.github.com/repos/DeisDev/nwmpublisher';
+const RELEASES = REPOSITORY + '/releases';
 const RELEASE_PAGES = 'https://github.com/DeisDev/nwmpublisher/releases/tag/';
 const RETRY_DELAY_MS = 30000;
 const STABLE_VERSION = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
@@ -36,6 +42,10 @@ class UpdateCheckError extends Error {
 function changelog(body) {
 	if (typeof body !== 'string') return [];
 	const notes = body.match(/^## Changelog\r?\n([\s\S]*?)^## Installation\s*$/m)?.[1].trim();
+	return sections(notes);
+}
+
+function sections(notes) {
 	if (!notes) return [];
 	return notes.split(/(?=^### )/m).map(section => {
 		const lines = section.trim().split(/\r?\n/);
@@ -43,6 +53,50 @@ function changelog(body) {
 		const items = lines.join('\n').split(/^- /m).map(item => item.trim()).filter(Boolean);
 		return { title, items };
 	});
+}
+
+function entries(markdown) {
+	return markdown.split(/^## /m).slice(1).map(text => {
+		const [heading, ...lines] = text.split(/\r?\n/);
+		return { version: heading.match(/^\[([^\]]+)\]/)?.[1], notes: sections(lines.join('\n').trim()) };
+	});
+}
+
+export async function updateHistory(current, update, nightly) {
+	const from = versionParts(current, nightly ? NIGHTLY_VERSION : STABLE_VERSION).slice(0, 3);
+	const to = versionParts(update.version, nightly ? NIGHTLY_VERSION : STABLE_VERSION).slice(0, 3);
+	const installedVersion = from.join('.');
+	const targetVersion = to.join('.');
+	const latest = { version: update.version, notes: update.notes };
+	const releases = [latest];
+	const nextPatch = from[0] === to[0] && from[1] === to[1] && from[2] + 1 === to[2];
+	if (installedVersion !== targetVersion && (nightly || !nextPatch || !update.notes.length)) {
+		const ref = nightly ? 'nightly' : encodeURIComponent(update.version);
+		const response = await fetch(REPOSITORY + '/contents/CHANGELOG.md?ref=' + ref, {
+			headers: { Accept: 'application/vnd.github.raw+json' },
+			signal: AbortSignal.timeout(10000)
+		});
+		if (!response.ok) throw new UpdateCheckError(response.status);
+		const changes = entries(await response.text()).filter(({ version }) =>
+			isNewerVersion(installedVersion, version) && !isNewerVersion(targetVersion, version)
+		);
+		if (changes[0]?.version !== targetVersion) throw new Error('Missing changelog section');
+		if (!nightly) {
+			const tagged = changes.shift();
+			if (!latest.notes.length) latest.notes = tagged.notes;
+		}
+		releases.push(...changes);
+	}
+	if (nightly) {
+		const installed = entries((await import('../CHANGELOG.md?raw')).default);
+		const previous = installed.find(entry => entry.version === 'Unreleased');
+		const known = new Set(previous?.notes.flatMap(section => section.items));
+		const first = releases.at(-1);
+		first.notes = first.notes.map(({ title, items }) => ({
+			title, items: items.filter(item => !known.has(item))
+		})).filter(section => section.items.length);
+	}
+	return releases.filter(release => release.notes.length);
 }
 
 async function fetchUpdate(current, nightly, fetchRelease) {

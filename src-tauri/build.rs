@@ -4,6 +4,9 @@ fn main() {
 		println!("cargo:rustc-link-arg=-Wl,-rpath,$ORIGIN:$ORIGIN/../lib/nwmpublisher");
 	}
 
+	if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+		build_update_helper();
+	}
 	set_release_channel();
 	tauri_build::build()
 }
@@ -31,4 +34,18 @@ fn set_release_channel() {
 	println!("cargo:rustc-env=NWMPUBLISHER_NAME=nwmpublisher-nightly");
 	println!("cargo:rustc-env=NWMPUBLISHER_VERSION={nightly} ({})", &commit[..7]);
 	println!("cargo:rustc-env=NWMPUBLISHER_NIGHTLY_VERSION={nightly}");
+}
+
+fn build_update_helper() {
+	println!("cargo:rerun-if-changed=update-helper.rs");
+	println!("cargo:rerun-if-changed=portable-update.rs");
+	let output = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("update-helper.exe");
+	let status = std::process::Command::new(std::env::var_os("RUSTC").unwrap())
+		.args(["update-helper.rs", "--edition=2021", "-Copt-level=s", "-Ctarget-feature=+crt-static", "--target"])
+		.arg(std::env::var_os("TARGET").unwrap())
+		.arg("-o")
+		.arg(output)
+		.status()
+		.expect("Could not build the Windows update helper");
+	assert!(status.success(), "Windows update helper build failed");
 }

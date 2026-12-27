@@ -2,6 +2,7 @@
 	import { _ } from 'svelte-i18n';
 	import { invoke, Channel } from '@tauri-apps/api/core';
 	import { onDestroy } from 'svelte';
+	import { cleanerBusy } from '../update-check.js';
 	import ScanSearch from '@lucide/svelte/icons/scan-search';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Package from '@lucide/svelte/icons/package';
@@ -35,7 +36,8 @@
 	let lastUpdate = 0;
 	let now = Date.now();
 	const clock = setInterval(() => { if (busy || detailsLoading) now = Date.now(); }, 1000);
-	onDestroy(() => { clearInterval(clock); operation++; detailsRequest++; });
+	$: cleanerBusy.set(busy || saving);
+	onDestroy(() => { cleanerBusy.set(false); clearInterval(clock); operation++; detailsRequest++; });
 	$: visibleFiles = scan?.files.slice(page * pageSize, (page + 1) * pageSize) ?? [];
 	$: selectedSet = new Set(selected);
 	$: selectedSize = selected.reduce((size, index) => size + (scan?.files[index]?.size ?? 0), 0);

@@ -50,6 +50,8 @@ pub mod webview;
 mod cli;
 mod commands;
 mod discord;
+#[cfg(windows)]
+mod updater;
 
 #[cfg(debug_assertions)]
 fn deadlock_watchdog() {

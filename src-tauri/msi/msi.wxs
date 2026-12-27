@@ -60,6 +60,7 @@
 
 				<!-- XML character references keep backslashes from escaping Handlebars expressions. -->
 				<RegistryValue Root="HKLM" Key="Software&#92;{{{manufacturer}}}&#92;{{{product_name}}}" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+				<RegistryValue Root="HKLM" Key="Software&#92;{{{manufacturer}}}&#92;{{{product_name}}}" Name="InstallPath" Type="string" Value="[INSTALLDIR]" />
 			</Component>
 
 			<!--

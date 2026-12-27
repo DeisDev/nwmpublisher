@@ -4,6 +4,7 @@
 	import IconOptimizer from './IconOptimizer.svelte';
 	import { createEventDispatcher, onDestroy } from 'svelte';
 	import { on } from 'svelte/events';
+	import { collectionUpdateBlocked } from '../update-check.js';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Eye from '@lucide/svelte/icons/eye';
@@ -68,7 +69,7 @@
 	let error = null;
 	let needsReload = false;
 	let destroyed = false;
-	onDestroy(() => { destroyed = true; searchId++; });
+	onDestroy(() => { collectionUpdateBlocked.set(false); destroyed = true; searchId++; });
 
 	let entries = new Map();
 	let entriesLoading = 0;
@@ -123,6 +124,7 @@
 	$: descriptionError = descriptionBytes > descriptionMaxBytes ? $_('collections_description_too_long', { values: { max: descriptionMaxBytes } }) : null;
 	$: invalid = !!titleError || !!descriptionError;
 	$: locked = saving || reloading || needsReload;
+	$: collectionUpdateBlocked.set(dirty || saving || imageBusy || !!subscribing || !!reverseRun);
 	$: numberLocale = $locale === 'kr' ? 'ko' : ($locale ?? 'en');
 	$: totalSize = items.reduce((size, item) => size + (entries.get(item)?.fileSize ?? 0), 0);
 	$: missingRequirements = findMissing(items, entries);

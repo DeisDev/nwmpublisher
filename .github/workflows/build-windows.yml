@@ -2,6 +2,11 @@ name: build windows
 
 on:
   workflow_call:
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY:
+        required: false
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+        required: false
     inputs:
       nightly:
         description: Nightly version, such as 3.6.0.42. Leave empty for a stable build.
@@ -16,6 +21,7 @@ env:
   CARGO_TERM_COLOR: always
   NWMPUBLISHER_NIGHTLY: ${{ inputs.nightly }}
   NWMPUBLISHER_COMMIT: ${{ github.sha }}
+  NWMPUBLISHER_UPDATE_PUBLIC_KEY: ${{ vars.NWMPUBLISHER_UPDATE_PUBLIC_KEY }}
   APP_NAME: ${{ inputs.nightly && 'nwmpublisher-nightly' || 'nwmpublisher' }}
 
 jobs:
@@ -84,6 +90,38 @@ jobs:
           }
         }
 
+    - name: Sign Windows update metadata
+      if: inputs.nightly || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))
+      shell: pwsh
+      env:
+        TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        if (!$env:NWMPUBLISHER_UPDATE_PUBLIC_KEY -or !$env:TAURI_SIGNING_PRIVATE_KEY -or !$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD) {
+          throw 'Missing Windows updater public key or signing secrets.'
+        }
+        function Get-UpdatePackage([string]$pattern) {
+          $files = @(Get-ChildItem -Path $pattern -File)
+          if ($files.Count -ne 1) { throw "Expected one package matching $pattern" }
+          $file = $files[0]
+          return @{ name = $file.Name; size = $file.Length; sha256 = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+        }
+        $bundle = 'src-tauri/target/release/bundle'
+        $version = $env:NWMPUBLISHER_NIGHTLY
+        if (!$version) {
+          $version = (Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -cnotin @($version, "v$version")) { throw 'Release tag does not match package.json' }
+        }
+        $manifest = "$bundle/windows-update.json"
+        @{
+          version = $version
+          app = $env:APP_NAME
+          msi = Get-UpdatePackage "$bundle/msi/$($env:APP_NAME)_*.msi"
+          portable = Get-UpdatePackage "$bundle/portable/$($env:APP_NAME)_*_x64_portable.zip"
+        } | ConvertTo-Json -Compress | Set-Content -LiteralPath $manifest -Encoding utf8NoBOM
+        & .\node_modules\.bin\tauri.cmd signer sign $manifest
+
     - name: Upload Windows packages
       uses: actions/upload-artifact@v4
       with:
@@ -93,3 +131,5 @@ jobs:
         path: |
           src-tauri/target/release/bundle/msi/${{ env.APP_NAME }}_*.msi
           src-tauri/target/release/bundle/portable/${{ env.APP_NAME }}_*_x64_portable.zip
+          src-tauri/target/release/bundle/windows-update.json
+          src-tauri/target/release/bundle/windows-update.json.sig

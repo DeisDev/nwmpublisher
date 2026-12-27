@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Read release notes on GitHub or in the app and skip individual updates.
+- See changes since your version, skip updates and install Windows updates from the app.
 - Crop, preview and automatically fit GIF, JPG and PNG icons to the Workshop size limit.
 - Choose decimal (GB) or binary (GiB) units for file sizes and download speeds.
 - Download an installable Arch Linux package from GitHub Releases.

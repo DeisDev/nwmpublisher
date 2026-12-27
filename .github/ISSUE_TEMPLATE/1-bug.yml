@@ -53,6 +53,7 @@ body:
         - Addon size analyzer
         - Addon cleaner
         - Settings or gmpublisher import
+        - App updates
         - Command line
         - Somewhere else
     validations:

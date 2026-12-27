@@ -177,6 +177,11 @@ pub fn transaction_snapshot(id: u32) -> Result<Option<JobSnapshot>, String> {
 	}
 }
 
+#[cfg(windows)]
+pub fn has_active_jobs() -> bool {
+	SNAPSHOTS.lock().values().any(|snapshot| !snapshot.state.terminal() && snapshot.state != JobState::Unknown)
+}
+
 pub fn active_job_kinds() -> Vec<(String, JobState)> {
 	SNAPSHOTS.lock().values().filter(|snapshot| !snapshot.state.terminal()).filter_map(|snapshot| {
 		snapshot.context.as_ref()?.get("kind")?.as_str().map(|kind| (kind.to_owned(), snapshot.state))
