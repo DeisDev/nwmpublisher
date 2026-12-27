@@ -28,6 +28,9 @@ jobs:
     permissions:
       contents: write
     steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
     - uses: actions/download-artifact@v5
       with:
         pattern: packages-*
@@ -48,20 +51,26 @@ jobs:
         done
         sha256sum * > SHA256SUMS
 
+    - name: Prepare release notes
+      shell: bash
+      run: |
+        set -euo pipefail
+        node .github/scripts/release-notes.mjs "$GITHUB_REF_NAME" > notes.md
+        cat >> notes.md <<'EOF'
+        - **Windows:** download and run the `.msi` installer.
+        - **Windows portable:** extract the whole `x64_portable.zip` and run `nwmpublisher.exe`. It shares the installed app's settings and requires [Microsoft WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section).
+        - **macOS 13.3+ (Intel and Apple Silicon):** open the universal `.dmg`, drag nwmpublisher into Applications, then open it from Applications. Builds without Developer ID signing require approval in System Settings → Privacy & Security → Open Anyway after the first launch attempt.
+        - **Ubuntu / Debian:** download the `.deb` and install it with `sudo apt install ./nwmpublisher_*.deb`.
+        - **Fedora:** download the `.rpm` and install it with `sudo dnf install ./nwmpublisher-*.rpm`.
+        - **Arch Linux:** download the `.pkg.tar.zst` and install it with `sudo pacman -U ./nwmpublisher-bin-*.pkg.tar.zst`.
+        - **Other Linux distributions / Steam Deck:** download the `.AppImage`, mark it executable in its file properties, and open it. Linux binaries are x86_64 and built on Ubuntu 22.04.
+
+        Keep Steam running and signed in when using Workshop features. See the [installation instructions](${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/README.md#installation) for details. `SHA256SUMS` contains checksums for every download.
+        EOF
+
     - name: Release all platforms
       uses: softprops/action-gh-release@v3
       with:
-        body: |
-          See the [changelog for ${{ github.ref_name }}](${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md) for release notes.
-
-          - **Windows:** download and run the `.msi` installer.
-          - **Windows portable:** extract the whole `x64_portable.zip` and run `nwmpublisher.exe`. It shares the installed app's settings and requires [Microsoft WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section).
-          - **macOS 13.3+ (Intel and Apple Silicon):** open the universal `.dmg`, drag nwmpublisher into Applications, then open it from Applications. Builds without Developer ID signing require approval in System Settings → Privacy & Security → Open Anyway after the first launch attempt.
-          - **Ubuntu / Debian:** download the `.deb` and install it with `sudo apt install ./nwmpublisher_*.deb`.
-          - **Fedora:** download the `.rpm` and install it with `sudo dnf install ./nwmpublisher-*.rpm`.
-          - **Arch Linux:** download the `.pkg.tar.zst` and install it with `sudo pacman -U ./nwmpublisher-bin-*.pkg.tar.zst`.
-          - **Other Linux distributions / Steam Deck:** download the `.AppImage`, mark it executable in its file properties, and open it. Linux binaries are x86_64 and built on Ubuntu 22.04.
-
-          Keep Steam running and signed in when using Workshop features. See the [installation instructions](${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/README.md#installation) for details. `SHA256SUMS` contains checksums for every download.
+        body_path: notes.md
         files: release/*
         fail_on_unmatched_files: true

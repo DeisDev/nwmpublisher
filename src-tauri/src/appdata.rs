@@ -411,6 +411,7 @@ pub struct Settings {
 	pub open_workshop_after_publish: bool,
 	pub open_workshop_pages_in_app: bool,
 	pub github_star_prompt_seen: bool,
+	pub ignored_update_version: Option<String>,
 	pub changelogs: ChangelogSettings,
 	pub translations: HashMap<String, Translations>,
 
@@ -503,6 +504,7 @@ impl Default for Settings {
 			open_workshop_after_publish: true,
 			open_workshop_pages_in_app: true,
 			github_star_prompt_seen: false,
+			ignored_update_version: None,
 			changelogs: ChangelogSettings::default(),
 			translations: HashMap::new(),
 
@@ -1402,6 +1404,16 @@ mod tests {
 			assert_eq!(loaded.bbcode_steam_colors, enabled);
 			assert!(!loaded.sounds);
 		}
+	}
+
+	#[test]
+	fn ignored_update_version_survives_reloading_settings() {
+		let defaults: Settings = serde_json::from_str("{}").unwrap();
+		assert!(defaults.ignored_update_version.is_none());
+		let patch = serde_json::json!({"ignored_update_version": "3.9.2.123"});
+		let settings = super::patched_settings(&defaults, serde_json::from_value(patch).unwrap()).unwrap();
+		let loaded: Settings = serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
+		assert_eq!(loaded.ignored_update_version.as_deref(), Some("3.9.2.123"));
 	}
 
 	#[test]

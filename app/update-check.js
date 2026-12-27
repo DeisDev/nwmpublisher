@@ -33,6 +33,18 @@ class UpdateCheckError extends Error {
 	}
 }
 
+function changelog(body) {
+	if (typeof body !== 'string') return [];
+	const notes = body.match(/^## Changelog\r?\n([\s\S]*?)^## Installation\s*$/m)?.[1].trim();
+	if (!notes) return [];
+	return notes.split(/(?=^### )/m).map(section => {
+		const lines = section.trim().split(/\r?\n/);
+		const title = lines[0].startsWith('### ') ? lines.shift().slice(4) : '';
+		const items = lines.join('\n').split(/^- /m).map(item => item.trim()).filter(Boolean);
+		return { title, items };
+	});
+}
+
 async function fetchUpdate(current, nightly, fetchRelease) {
 	const response = await fetchRelease(`${RELEASES}/${nightly ? 'tags/nightly' : 'latest'}`);
 	if (!response.ok) throw new UpdateCheckError(response.status);
@@ -42,10 +54,10 @@ async function fetchUpdate(current, nightly, fetchRelease) {
 	if (nightly) {
 		if (release.tag_name !== 'nightly' || !release.prerelease || typeof release.name !== 'string') return null;
 		const version = release.name.match(NIGHTLY_TITLE)?.[1];
-		return isNewerVersion(current, version, NIGHTLY_VERSION) ? { version, url: RELEASE_PAGES + 'nightly' } : null;
+		return isNewerVersion(current, version, NIGHTLY_VERSION) ? { version, notes: changelog(release.body), url: RELEASE_PAGES + 'nightly' } : null;
 	}
 	if (release.prerelease) return null;
-	return isNewerVersion(current, release.tag_name) ? { version: release.tag_name, url: RELEASE_PAGES + encodeURIComponent(release.tag_name) } : null;
+	return isNewerVersion(current, release.tag_name) ? { version: release.tag_name, notes: changelog(release.body), url: RELEASE_PAGES + encodeURIComponent(release.tag_name) } : null;
 }
 
 // GitHub asks clients not to retry rate-limited requests (403/429) before the limit resets.
