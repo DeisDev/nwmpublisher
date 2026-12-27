@@ -25,11 +25,18 @@ async function loadImage(blob) {
 	}
 }
 
+let workerUrl;
+
 // Use the pinned wrapper's worker directly so cancelling actually stops the encoder.
 async function gifsicle(bytes, options, signal) {
 	const { default: engine } = await import('gifsicle-wasm-browser');
 	signal.throwIfAborted();
-	const worker = new Worker(engine.tool.worker());
+	// The wrapper's worker never replies if its engine fails to load, so report that as a failure.
+	workerUrl ??= URL.createObjectURL(new Blob(
+		['self.addEventListener("unhandledrejection", () => postMessage(null));', engine.tool.workerLocalUrl],
+		{ type: 'text/javascript' }
+	));
+	const worker = new Worker(workerUrl);
 	let abort, timer;
 	try {
 		return await new Promise((resolve, reject) => {
@@ -52,6 +59,92 @@ async function gifsicle(bytes, options, signal) {
 		signal.removeEventListener('abort', abort);
 		worker.terminate();
 	}
+}
+
+// Encode every candidate at once, largest first. Stop those that can no longer be the largest that fits.
+async function largestFit(candidates, encode, limit, signal) {
+	const controllers = candidates.map(() => new AbortController());
+	const stop = () => controllers.forEach(controller => controller.abort(signal.reason));
+	signal.addEventListener('abort', stop);
+	let best = -1, failed = -1, output;
+	try {
+		await Promise.all(candidates.map(async (candidate, i) => {
+			let encoded;
+			try {
+				encoded = await encode(candidate, controllers[i].signal);
+			} catch (error) {
+				if (controllers[i].signal.aborted && !signal.aborted) return;
+				throw error;
+			}
+			if (controllers[i].signal.aborted) return;
+			if (encoded.size <= limit) {
+				best = i;
+				output = encoded;
+				controllers.slice(i + 1).forEach(controller => controller.abort());
+			} else {
+				failed = Math.max(failed, i);
+				controllers.slice(0, i).forEach(controller => controller.abort());
+			}
+		}));
+	} finally {
+		stop();
+		signal.removeEventListener('abort', stop);
+	}
+	signal.throwIfAborted();
+	return { best: candidates[best], output, failed: candidates[failed] };
+}
+
+// Edge lengths from high to low, evenly spaced by ratio.
+function ladder(high, low, count) {
+	const edges = Array.from({ length: count }, (_, i) => Math.round(high * (low / high) ** (i / Math.max(1, count - 1))));
+	return [...new Set(edges)];
+}
+
+async function fitGif(bytes, width, height, options, limit, density, lossless, signal, progress) {
+	const { crop } = options;
+	const longest = Math.max(width, height);
+	const cap = Math.min(longest, options.maxEdge || 1024);
+	const floor = Math.min(64, cap);
+	// Each worker holds several copies of the source.
+	const workers = Math.max(2, Math.min(8, Math.floor((navigator.hardwareConcurrency || 4) / 2), Math.floor(128 * ICON_LIMIT / bytes.byteLength)));
+	const encode = ({ edge, lossless }, signal) => {
+		if (lossless) return gifsicle(bytes, '', signal);
+		const w = Math.max(1, Math.round(width * edge / longest));
+		const h = Math.max(1, Math.round(height * edge / longest));
+		const region = crop ? `--crop ${crop.x},${crop.y}+${crop.size}x${crop.size}` : '';
+		const resize = edge < longest ? `--resize ${w}x${h}` : '';
+		const palette = options.colors < 256 ? `--colors ${options.colors}` : '';
+		const loss = options.loss ? `--lossy=${options.loss}` : '';
+		return gifsicle(bytes, `${region} ${resize} ${palette} ${loss}`, signal);
+	};
+	// Assume at best half the source's bytes per pixel, and search down from there.
+	const estimate = Math.floor(longest * Math.sqrt(2 * limit / (density * width * height)));
+	const high = Math.max(floor, Math.min(cap, estimate));
+	const likely = density * width * height * (cap / longest) ** 2 <= limit;
+	let edges = likely ? [cap] : ladder(high, Math.max(floor, Math.floor(high / 2)), workers);
+	let best, output, upper;
+	let refined = false;
+	while (edges.length) {
+		progress(edges[0]);
+		const candidates = edges.map(edge => ({ edge }));
+		if (lossless && edges[0] === cap && bytes.byteLength <= 2 * limit) candidates.unshift({ edge: longest, lossless });
+		const round = await largestFit(candidates, encode, limit, signal);
+		if (round.best) ({ best, output } = round);
+		if (round.failed) upper = round.failed.edge;
+		if (!best) {
+			const next = Math.floor(upper * .9);
+			edges = upper > floor ? ladder(Math.max(floor, next), Math.max(floor, Math.floor(next / 2)), workers) : [];
+		} else if (output.size >= limit * .75) {
+			break;
+		} else if (!upper && best.edge < cap) {
+			const top = Math.min(cap, Math.ceil(best.edge * 1.1 * Math.sqrt(limit / output.size)));
+			edges = ladder(top, best.edge, workers + 1).slice(0, -1);
+		} else if (upper - best.edge > 2 && !refined) {
+			refined = true;
+			edges = ladder(upper, best.edge, workers + 2).filter(edge => edge < upper && edge > best.edge);
+		} else break;
+	}
+	return output;
 }
 
 function photo(image, width, height, type, quality, crop) {
@@ -104,55 +197,37 @@ export async function optimizeIcon(icon, options, signal, progress) {
 	let edge = square ? 512 : Math.min(longest, options.maxEdge || longest);
 	let output = source;
 	const transform = crop || edge < longest || square || custom;
-	if (source.size > limit || transform) {
-		const bytes = gif && await source.arrayBuffer();
-		// Skip full-size passes for large animations. Estimate the starting area from the cropped source.
-		if (gif && source.size > 2 * limit && !options.maxEdge) {
-			const pixels = sourceWidth * sourceHeight * (2 * limit / source.size);
-			const estimate = Math.floor(longest * Math.sqrt(pixels / (width * height)));
-			edge = Math.min(edge, Math.max(64, estimate));
-		}
-		if (gif && !transform && edge === longest) {
+	if (gif && (source.size > limit || transform)) {
+		const density = source.size / (sourceWidth * sourceHeight);
+		output = await fitGif(await source.arrayBuffer(), width, height, options, limit, density, !transform, signal, progress);
+	} else if (source.size > limit || transform) {
+		if (!square && !options.maxEdge) edge = Math.min(edge, 2048);
+		let upper = edge;
+		let best;
+		let refinements = 0;
+		for (let attempt = 0; attempt < 9; attempt++) {
+			signal.throwIfAborted();
 			progress(edge);
-			output = await gifsicle(bytes, '', signal);
-		}
-		if (transform || output.size > limit) {
-			if (!square && !options.maxEdge) edge = Math.min(edge, gif ? 1024 : 2048);
-			let upper = edge;
-			let best;
-			let refinements = 0;
-			for (let attempt = 0; attempt < 9; attempt++) {
-				signal.throwIfAborted();
-				progress(edge);
-				const w = square ? edge : Math.max(1, Math.round(width * edge / longest));
-				const h = square ? edge : Math.max(1, Math.round(height * edge / longest));
-				if (gif) {
-					const region = crop ? `--crop ${crop.x},${crop.y}+${crop.size}x${crop.size}` : '';
-					const resize = edge < longest ? `--resize ${w}x${h}` : '';
-					const palette = options.colors < 256 ? `--colors ${options.colors}` : '';
-					const loss = options.loss ? `--lossy=${options.loss}` : '';
-					output = await gifsicle(bytes, `${region} ${resize} ${palette} ${loss}`, signal);
-				} else {
-					output = await photo(image, w, h, source.type, options.quality, crop);
-				}
-				if (output.size <= limit) best = { edge, output };
-				else upper = edge;
+			const w = square ? edge : Math.max(1, Math.round(width * edge / longest));
+			const h = square ? edge : Math.max(1, Math.round(height * edge / longest));
+			output = await photo(image, w, h, source.type, options.quality, crop);
+			if (output.size <= limit) best = { edge, output };
+			else upper = edge;
 
-				if (!best) {
-					if (edge <= 64) break;
-					const scale = Math.min(attempt === 0 ? .99 : .9, .99 * Math.sqrt(limit / output.size));
-					edge = Math.max(64, Math.floor(edge * scale));
-					continue;
-				}
-				if (upper - best.edge <= 2 || best.output.size >= limit * (gif ? .85 : .97) || refinements >= (gif ? 1 : 2)) break;
-				edge = Math.floor((best.edge + upper) / 2);
-				refinements++;
+			if (!best) {
+				if (edge <= 64) break;
+				const scale = Math.min(attempt === 0 ? .99 : .9, .99 * Math.sqrt(limit / output.size));
+				edge = Math.max(64, Math.floor(edge * scale));
+				continue;
 			}
-			if (best) output = best.output;
+			if (upper - best.edge <= 2 || best.output.size >= limit * .97 || refinements >= 2) break;
+			edge = Math.floor((best.edge + upper) / 2);
+			refinements++;
 		}
+		if (best) output = best.output;
 	}
 	signal.throwIfAborted();
-	if (output.size > limit) throw new Error('icon_no_fit');
+	if (!output || output.size > limit) throw new Error('icon_no_fit');
 	const result = output === source ? image : await loadImage(output);
 	return {
 		dataUrl: await readUrl(output), size: output.size, width: result.naturalWidth, height: result.naturalHeight,

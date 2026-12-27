@@ -1149,7 +1149,7 @@
 	"icon_quality": "JPEG quality",
 	"icon_original": "Original",
 	"icon_reset": "Reset",
-	"icon_compressing": "Compressing at {edge, number} px · Pass {attempt, number} · {seconds, number}s",
+	"icon_compressing": "Compressing at up to {edge, number} px · Pass {attempt, number} · {seconds, number}s",
 	"icon_processing": "Preparing icon…",
 	"icon_source_large": "Choose an image up to 32 MB and 40 megapixels.",
 	"icon_failed": "Couldn’t read or optimize this image. Try another JPG, PNG or GIF.",
