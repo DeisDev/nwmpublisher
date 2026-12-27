@@ -2,29 +2,67 @@ name: Retry failed builds
 
 on:
   workflow_run:
-    workflows: [build, nightly]
+    workflows: [build, nightly, nightly macOS]
     types: [completed]
 
 permissions:
   actions: write
+  contents: read
+  checks: read
 
 jobs:
   rerun:
-    if: github.event.workflow_run.conclusion == 'failure'
+    if: contains(fromJSON('["failure","cancelled"]'), github.event.workflow_run.conclusion)
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       RUN_ID: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      WORKFLOW: ${{ github.event.workflow_run.name }}
+      RESULT: ${{ github.event.workflow_run.conclusion }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
-    # macOS jobs sometimes never get a runner or fail while creating the disk image.
     - name: Rerun failed jobs
       shell: bash
       run: |
         set -euo pipefail
-        attempt=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .run_attempt)
-        if (( attempt >= 3 )); then
-          echo "::notice::Run $RUN_ID failed $attempt times. Not retrying again."
+        run="repos/$GH_REPO/actions/runs/$RUN_ID"
+        jobs=$(gh api "$run/attempts/$ATTEMPT/jobs")
+        # A hosted Mac that never acquired a runner has no steps or runner name.
+        mac=$(jq -r '.jobs[] | select( (.name | endswith("build_macos")) and
+            .conclusion == "cancelled" and (.runner_name | length) == 0 and
+            (.steps | length) == 0) | .id' <<< "$jobs")
+        # Respect manual cancellations. Only retry a cancelled run when GitHub
+        # explicitly reports that it could not allocate the hosted runner.
+        if [[ "$RESULT" == cancelled ]]; then
+          [[ -n "$mac" ]] || exit 0
+          annotations=$(gh api "repos/$GH_REPO/check-runs/$mac/annotations")
+          jq -e 'any(.[]; .message | contains("not acquired by Runner"))' <<< "$annotations" > /dev/null || exit 0
+        fi
+        if [[ -n "$mac" ]]; then
+          case "$ATTEMPT" in
+            1) delay=30 ;;
+            2) delay=60 ;;
+            3) delay=120 ;;
+            *) echo "::warning::No Mac runner after $ATTEMPT attempts."; exit 0 ;;
+          esac
+          echo "Waiting $delay minutes for Mac capacity."
+          sleep "${delay}m"
+        elif (( ATTEMPT >= 3 )); then
+          echo "::notice::Run $RUN_ID failed $ATTEMPT times. Not retrying again."
           exit 0
         fi
-        gh run rerun "$RUN_ID" --failed
+
+        # A manual rerun or newer nightly may have overtaken the timer.
+        current=$(gh api "$run" --jq '[.run_attempt, .conclusion] | @tsv')
+        [[ "$current" == "$ATTEMPT"$'\t'"$RESULT" ]] || exit 0
+        if [[ "$WORKFLOW" == 'nightly macOS' ]]; then
+          sha=$(gh api "repos/$GH_REPO/git/ref/tags/nightly" --jq .object.sha)
+          [[ "$sha" == "$HEAD_SHA" ]] || exit 0
+        fi
+        if [[ "$RESULT" == cancelled ]]; then
+          gh run rerun --job "$mac"
+        else
+          gh run rerun "$RUN_ID" --failed
+        fi

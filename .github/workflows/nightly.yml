@@ -16,6 +16,9 @@ jobs:
   check:
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -23,12 +26,19 @@ jobs:
 
     - name: Skip if master has not changed
       id: version
+      env:
+        GH_TOKEN: ${{ github.token }}
       shell: bash
       run: |
         set -euo pipefail
         published=$(git ls-remote origin refs/tags/nightly | cut -f1)
         if [[ "$GITHUB_EVENT_NAME" == schedule && "$published" == "$GITHUB_SHA" ]]; then
-          echo "The nightly build is already up to date with master."
+          release=$(gh release view nightly --json name,assets)
+          if ! jq -e 'any(.assets[]; .name | endswith(".dmg"))' <<< "$release" > /dev/null; then
+            version=$(jq -r .name <<< "$release")
+            [[ "$version" =~ ^nwmpublisher-nightly[[:space:]]([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)$ ]]
+            gh workflow run nightly-macos.yml --ref nightly -f version="${BASH_REMATCH[1]}"
+          fi
           exit 0
         fi
         echo "version=$(jq -r .version src-tauri/tauri.conf.json).$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
@@ -47,19 +57,13 @@ jobs:
     with:
       nightly: ${{ needs.check.outputs.version }}
 
-  build_macos:
-    needs: check
-    if: needs.check.outputs.version
-    uses: ./.github/workflows/build-macos.yml
-    with:
-      nightly: ${{ needs.check.outputs.version }}
-    secrets: inherit
-
   publish:
-    needs: [check, build_linux, build_windows, build_macos]
+    concurrency: nightly-assets
+    needs: [check, build_linux, build_windows]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
+      actions: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -76,9 +80,9 @@ jobs:
       run: |
         set -euo pipefail
         mkdir release
-        find artifacts -type f \( -name '*.AppImage' -o -name '*.dmg' -o -name '*.msi' -o -name '*_x64_portable.zip' \) -exec cp -t release -- {} +
+        find artifacts -type f \( -name '*.AppImage' -o -name '*.msi' -o -name '*_x64_portable.zip' \) -exec cp -t release -- {} +
         cd release
-        for extension in AppImage dmg msi zip; do
+        for extension in AppImage msi zip; do
           packages=(*."$extension")
           test "${#packages[@]}" -eq 1
           test -f "${packages[0]}"
@@ -94,7 +98,7 @@ jobs:
             "${GITHUB_SHA::7}" "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_SHA" "$(date -u +%F)"
           cat <<'EOF'
         - **Windows:** download and run the `.msi` installer, or extract the whole `x64_portable.zip` and run `nwmpublisher-nightly.exe`. The portable app requires [Microsoft WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section).
-        - **macOS 13.3+ (Intel and Apple Silicon):** open the universal `.dmg`, drag nwmpublisher-nightly into Applications, then open it from Applications. Builds without Developer ID signing require approval in System Settings → Privacy & Security → Open Anyway after the first launch attempt.
+        - **macOS:** The universal DMG will appear here when the Mac build succeeds.
         - **Linux / Steam Deck:** download the `.AppImage`, mark it executable in its file properties, and open it.
 
         Choose **Nightly** when you report a problem. `SHA256SUMS` contains checksums for every download.
@@ -115,3 +119,8 @@ jobs:
         else
           gh release create nightly * --target "$GITHUB_SHA" --prerelease --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
         fi
+
+    # Dispatch against the tag after moving it so checkout and commit metadata
+    # match this release even if master has advanced.
+    - name: Start macOS nightly
+      run: gh workflow run nightly-macos.yml --ref nightly -f version="$VERSION"

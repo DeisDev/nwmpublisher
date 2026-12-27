@@ -1,0 +1,56 @@
+name: nightly macOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build_macos:
+    if: github.ref == 'refs/tags/nightly'
+    uses: ./.github/workflows/build-macos.yml
+    with:
+      nightly: ${{ inputs.version }}
+    secrets: inherit
+
+  attach:
+    needs: build_macos
+    concurrency: nightly-assets
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+    steps:
+    - uses: actions/download-artifact@v5
+      with:
+        name: packages-macos
+    - name: Add DMG and update checksums
+      shell: bash
+      run: |
+        set -euo pipefail
+        release=$(gh release view nightly --json name,body)
+        sha=$(gh api "repos/$GH_REPO/git/ref/tags/nightly" --jq .object.sha)
+        if [[ "$sha" != "$GITHUB_SHA" || $(jq -r .name <<< "$release") != "nwmpublisher-nightly $VERSION" ]]; then
+          echo "A newer nightly has superseded this build."
+          exit 0
+        fi
+
+        dmgs=(*.dmg)
+        test "${#dmgs[@]}" -eq 1
+        test -f "${dmgs[0]}"
+        gh release download nightly --pattern SHA256SUMS
+        # Attachment can be retried after either upload succeeds.
+        sed -i '/\.dmg$/d' SHA256SUMS
+        sha256sum "${dmgs[0]}" >> SHA256SUMS
+        gh release upload nightly "${dmgs[0]}" SHA256SUMS --clobber
+        jq -r .body <<< "$release" | sed '/^- \*\*macOS/c\
+        - **macOS 13.3+ (Intel and Apple Silicon):** open the universal `.dmg`, drag nwmpublisher-nightly into Applications, then open it from Applications. Builds without Developer ID signing require approval in System Settings → Privacy & Security → Open Anyway after the first launch attempt.' > notes.md
+        gh release edit nightly --notes-file notes.md
