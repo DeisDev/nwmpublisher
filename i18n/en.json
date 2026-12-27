@@ -1149,10 +1149,11 @@
 	"icon_quality": "JPEG quality",
 	"icon_original": "Original",
 	"icon_reset": "Reset",
+	"icon_compressing": "Compressing at {edge, number} px · Pass {attempt, number} · {seconds, number}s",
 	"icon_processing": "Preparing icon…",
 	"icon_source_large": "Choose an image up to 32 MB and 40 megapixels.",
 	"icon_failed": "Couldn’t read or optimize this image. Try another JPG, PNG or GIF.",
-	"icon_timeout": "This GIF took too long. Try a shorter or smaller animation.",
+	"icon_timeout": "GIF compression timed out. Try again or reduce the max side length.",
 	"icon_no_fit": "This image still exceeds the limit. Try fewer colours or a shorter GIF.",
 	"discord": {
 		"my_workshop": "Browsing the Workshop",

@@ -1,4 +1,4 @@
-import { default as tippyJS, followCursor } from 'tippy.js';
+import { default as tippyJS, followCursor, sticky } from 'tippy.js';
 import 'tippy.js/dist/tippy.css';
 
 // Tooltips outside an open modal dialog would render under it.
@@ -30,6 +30,14 @@ export function tippy(node, content) {
 		}
 	};
 };
+
+export function tippySticky(node, content) {
+	const instance = tippyJS(node, { content, sticky: 'reference', plugins: [sticky] });
+	return {
+		update: value => instance.setContent(value),
+		destroy: () => instance.destroy(),
+	};
+}
 
 export function tippyFollow(node, content) {
 	updateTippy(node, content, true);

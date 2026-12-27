@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Choose decimal (GB) or binary (GiB) units for file sizes and download speeds.
 - Download an installable Arch Linux package from GitHub Releases.
 
+### Fixed
+
+- Keep the Steam avatar tooltip next to the icon when the publisher opens.
+
 ### Security
 
 - Update dependencies to fix security vulnerabilities. (Not that they would affect this app anyways)

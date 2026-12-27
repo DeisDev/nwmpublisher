@@ -14,7 +14,7 @@
 	import Cross from '@lucide/svelte/icons/x';
 	import Folder from '@lucide/svelte/icons/folder';
 	import LinkOut from '@lucide/svelte/icons/external-link';
-	import { tippyFollow, tippy } from '../tippy';
+	import { tippyFollow, tippy, tippySticky } from '../tippy';
 	import * as dialog from '@tauri-apps/plugin-dialog';
 	import { invoke } from '@tauri-apps/api/core';
 	import { saveSettings, settings } from '../settings.js';
@@ -703,7 +703,7 @@
 				<span id="addon-icon"><img src={gmaIconBase64} alt=""/></span>
 			</button>
 		{:else}
-			<button type="button" id="icon-container" aria-label={$_('choose_icon')} on:click={browseIcon} use:tippy={$_('default_icon_tip')}>
+			<button type="button" id="icon-container" aria-label={$_('choose_icon')} on:click={browseIcon} use:tippySticky={$_('default_icon_tip')}>
 				<span id="addon-icon-background" style="background-image: url('{defaultIconUrl}')"></span>
 				<span id="addon-icon"><img src={defaultIconUrl} alt=""/></span>
 			</button>

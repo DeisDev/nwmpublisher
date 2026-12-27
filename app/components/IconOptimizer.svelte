@@ -3,6 +3,7 @@
 	import { _ } from 'svelte-i18n';
 	import { defaults, readIcon, optimizeIcon, ICON_LIMIT } from '../icon-optimizer.js';
 	import { formatSize } from '../format.js';
+	import Loading from './Loading.svelte';
 	import Modal from './Modal.svelte';
 	import IconCrop from './IconCrop.svelte';
 
@@ -20,6 +21,9 @@
 	let draft;
 	let error;
 	let edge;
+	let attempt;
+	let seconds;
+	let clock;
 	let view;
 	const targets = [1024, 768, 512, 256];
 	const sizes = [0, 2048, 1024, 768, 512, 384, 256, 128];
@@ -33,6 +37,7 @@
 
 	function stop() {
 		clearTimeout(timer);
+		clearInterval(clock);
 		controller?.abort();
 	}
 
@@ -78,14 +83,23 @@
 		stop();
 		settings = options;
 		draft = error = edge = null;
+		attempt = seconds = 0;
 		controller = new AbortController();
 		const { signal } = controller;
 		timer = setTimeout(async () => {
+			const start = performance.now();
+			clock = setInterval(() => seconds = Math.floor((performance.now() - start) / 1000), 1000);
 			try {
-				const next = await optimizeIcon(icon, options, signal, value => { if (!signal.aborted) edge = value; });
+				const next = await optimizeIcon(icon, options, signal, value => {
+					if (signal.aborted) return;
+					edge = value;
+					attempt++;
+				});
 				if (!signal.aborted) draft = next;
 			} catch (e) {
 				if (!signal.aborted) failed(e);
+			} finally {
+				if (!signal.aborted) clearInterval(clock);
 			}
 		}, delay);
 	}
@@ -193,11 +207,22 @@
 				{:else if draft}
 					{$_('icon_upload')} &middot; {draft.width} &times; {draft.height} &middot; <b>{$formatSize(draft.size)}</b>
 				{:else}
-					{$_('icon_processing')}{edge ? ' \u00b7 ' + edge + ' px' : ''}
+					<div class="progress">
+						<Loading inline/>
+						{#if edge}
+							{$_('icon_compressing', { values: { edge, attempt, seconds } })}
+						{:else}
+							{$_('icon_processing')}
+						{/if}
+					</div>
 				{/if}
 			</div>
 			<button type="button" on:click={cancel}>{$_('cancel')}</button>
-			<button type="button" class="apply" disabled={!draft || disabled} on:click={apply}>{$_('icon_apply')}</button>
+			{#if error === 'icon_timeout'}
+				<button type="button" class="apply" disabled={disabled} on:click={() => prepare(settings)}>{$_('workshop_retry')}</button>
+			{:else}
+				<button type="button" class="apply" disabled={!draft || disabled} on:click={apply}>{$_('icon_apply')}</button>
+			{/if}
 		</footer>
 	</div>
 </Modal>
@@ -222,6 +247,7 @@
 	select { min-width: 7rem; }
 	button:hover, select:hover { background: var(--control-hover); }
 	button[aria-pressed=true] { border-color: var(--neutral); background: var(--fill); }
+	.progress { display: flex; align-items: center; gap: .65rem; }
 	button.apply { background: var(--neutral); color: white; }
 	button:disabled { opacity: .5; cursor: default; }
 	p, [role=status] { color: var(--text-muted); line-height: 1.4; }
