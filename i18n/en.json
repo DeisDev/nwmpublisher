@@ -809,13 +809,22 @@
 	"publish_new": "Publish New...",
 
 	"settings": {
+		"interface_scale": "Interface size",
+		"groups": {
+			"links": "Links and Workshop pages",
+			"notifications": "Notifications and sounds",
+			"online": "Updates and activity",
+			"workshop_details": "Workshop details",
+			"typing": "Typing and pasting",
+			"preview": "Preview and colors",
+			"colors": "Colors"
+		},
 		"show_news": "Show Garry’s Mod news in the sidebar",
+		"news_latest_only": "Show only the latest news post",
 		"language": "Language",
 		"appearance": "Appearance",
 		"editors": {
 			"title": "Editors",
-			"shared": "Description and changelog",
-			"description": "Description",
 			"highlighting": "Syntax highlighting",
 			"autocomplete": "BBCode suggestions",
 			"autocomplete_help": "Suggest Steam tags as you type [. Use arrow keys to choose, Enter or Tab to insert, and Escape to dismiss.",
@@ -851,6 +860,14 @@
 
 		"general": {
 			"general": "General",
+			"start_page": "Start page",
+			"start_page_last": "Last page used",
+			"notify_jobs": "Notify when long jobs finish",
+			"notify_jobs_help": "Shows a notification when downloads, extractions or uploads end while you're using another app.",
+			"sound_volume": "Sound volume",
+			"check_updates": "Check for updates at startup",
+			"check_updates_now": "Check now",
+			"checking_updates": "Checking…",
 			"sounds": "Sounds",
 			"discord_rich_presence": "Discord Rich Presence",
 			"open_workshop_pages_in_app": "Open Workshop pages in the app",
@@ -1234,6 +1251,11 @@
 	"unsubscribe_all": "Unsubscribe All",
 	"unsubscribe_all_warning": "WARNING: This will unsubscribe you from ALL Workshop addons you are subscribed to.",
 	"update_available": "New Update Available!\n{version}",
+	"update_none": "You have the latest version.",
+	"update_found": "Version {version} is available. Use the download icon at the top of the window to install it.",
+	"update_check_error": "Could not check for updates: {error}",
+	"notify_jobs_finished": "All jobs are finished.",
+	"notify_jobs_failed": "{count, plural, one {# job failed.} other {# jobs failed.}} Open the app for details.",
 	"update_manual": "Download manually",
 	"update_restart": "The app will restart after the update.",
 	"update_busy": "Finish active tasks and save or discard edits first.",

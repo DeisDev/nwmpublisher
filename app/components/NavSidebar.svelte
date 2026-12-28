@@ -78,6 +78,25 @@
 
 	ensureCollections();
 
+	/** Opens the page chosen in Settings and keeps track of the last page used. */
+	export function openStartPage() {
+		const name = AppSettings.start_page === 'last' ? AppSettings.last_page : AppSettings.start_page;
+		const start = pagesManifest.findIndex(page => page.name === name);
+		if (start > 0) {
+			pages.update(pages => {
+				pages[start].created = true;
+				return pages;
+			});
+			activeItem.set(start);
+		}
+		return activeItem.subscribe(item => {
+			const page = pagesManifest[item].name;
+			if (AppSettings.start_page !== 'last' || AppSettings.last_page === page) return;
+			AppSettings.last_page = page;
+			saveSettings({ last_page: page }).catch(() => {});
+		});
+	}
+
 </script>
 
 <script>
@@ -100,7 +119,7 @@
 	import News from './News.svelte';
 	import { browseOrigin, browseRequest } from '../browse.js';
 	import { collections, ensureCollections } from '../collections.js';
-	import { settings } from '../settings.js';
+	import { saveSettings, settings } from '../settings.js';
 	import { installedAddonsCount, myWorkshopCount } from '../steam';
 
 	function selectPage(page) {

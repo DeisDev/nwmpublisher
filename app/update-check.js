@@ -116,6 +116,18 @@ async function fetchUpdate(current, nightly, fetchRelease) {
 	return isNewerVersion(current, release.tag_name) ? { version: release.tag_name, notes: changelog(release.body), url: RELEASE_PAGES + encodeURIComponent(release.tag_name) } : null;
 }
 
+/** The latest check: a promise for the update or null, or null before the first check. */
+export const updateCheck = writable(null);
+
+export function checkForUpdate(options) {
+	const check = getUpdate(AppData.nightly_version ?? AppData.version, { ...options, nightly: AppData.nightly_version != null }).catch(error => {
+		console.warn('Could not check for updates', error);
+		throw error;
+	});
+	updateCheck.set(check);
+	return check;
+}
+
 // GitHub asks clients not to retry rate-limited requests (403/429) before the limit resets.
 export async function getUpdate(current, { nightly = false, retry = true, fetchRelease = globalThis.fetch } = {}) {
 	try {

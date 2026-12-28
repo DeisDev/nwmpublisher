@@ -1,11 +1,11 @@
 <script>
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Folder from '@lucide/svelte/icons/folder';
 	import Switch from "./Switch.svelte";
 	import * as dialog from '@tauri-apps/plugin-dialog';
 	import { invoke } from '@tauri-apps/api/core';
 	import { playSound } from "../sounds";
 	import { _ } from "svelte-i18n";
-	import { tippy } from '../tippy';
 
 	export let id;
 	export let type;
@@ -14,10 +14,15 @@
 	export let initial = null;
 	export let beforeChange = null;
 	export let afterChange = null;
-	export let tooltip = null;
+	export let help = null;
 	export let disabled = false;
 	export let min = null;
 	export let max = null;
+	export let step = 1;
+	export let format = String;
+
+	let shown = value;
+	$: describedby = help ? id + '-help' : null;
 
 	if (!beforeChange && type === 'directory') {
 		beforeChange = async (before, after) => {
@@ -79,128 +84,183 @@
 	}
 </script>
 
-<setting use:tippy={tooltip}>
+<div class="setting" class:stacked={type === 'directory' || type === 'text'} class:disabled>
+	<div class="name">
+		<label id={id + '-label'} for={type === 'bool' ? id + '-switch' : id}><slot></slot></label>
+		{#if help}<p id={id + '-help'}>{help}</p>{/if}
+	</div>
 	{#if type === 'bool'}
-		<div><Switch {id} {value} {beforeChange} {afterChange}><slot></slot></Switch></div>
+		<Switch {id} {value} {beforeChange} {afterChange} labelledby={id + '-label'} {describedby}/>
 	{:else if type === 'select'}
-		<label class="name" for={id}><slot></slot></label>
-		<select {id} {value} on:change={beforeChange || afterChange ? change : null} on:blur={beforeChange || afterChange ? change : null}>
-			{#each choices as [key, label]}
-				<option value={key}>
-					{#if Array.isArray(label)}
-						{$_(label[0])}
-					{:else}
-						{label}
-					{/if}
-				</option>
-			{/each}
-		</select>
+		<div class="select">
+			<select {id} {value} aria-describedby={describedby} on:change={beforeChange || afterChange ? change : null}>
+				{#each choices as [key, label]}
+					<option value={key}>
+						{#if Array.isArray(label)}
+							{$_(label[0])}
+						{:else}
+							{label}
+						{/if}
+					</option>
+				{/each}
+			</select>
+			<ChevronDown size="1rem"/>
+		</div>
 	{:else if type === 'color'}
-		<label class="name" for={id}><slot></slot></label>
-		<input type="color" {id} name={id} value={'#' + value.toString(16).toLowerCase().padStart(6, '0')} on:change={beforeChange || afterChange ? change : null} required={initial == null ? true : null}/>
-	{:else}
-		<label class="name" for={id}><slot></slot></label>
-		{#if type === 'directory'}
-			<div class="path-container">
-				<input type="text" {id} name={id} placeholder={initial} {value} on:change={beforeChange || afterChange ? change : null} required={initial == null ? true : null}/>
-				<button type="button" class="browse icon-button" aria-label={$_('browse')} on:click={browse}><Folder class="icon" size="1rem"/></button>
-			</div>
-		{:else if type === 'text'}
-			<input type="text" {id} name={id} {value} {disabled} spellcheck="false" on:change={beforeChange || afterChange ? change : null}/>
-		{:else if type === 'number'}
-			<input type="number" {id} name={id} placeholder={initial} {value} {min} {max} step="1" {disabled} on:change={beforeChange || afterChange ? change : null}/>
-		{/if}
+		<input type="color" {id} name={id} aria-describedby={describedby} value={'#' + value.toString(16).toLowerCase().padStart(6, '0')} on:change={beforeChange || afterChange ? change : null} required={initial == null ? true : null}/>
+	{:else if type === 'range'}
+		<div class="range">
+			<input type="range" {id} name={id} {value} {min} {max} {step} {disabled} aria-describedby={describedby} aria-valuetext={format(shown)} on:input={event => shown = event.currentTarget.valueAsNumber} on:change={afterChange}/>
+			<output for={id}>{format(shown)}</output>
+		</div>
+	{:else if type === 'directory'}
+		<div class="path-container">
+			<input type="text" {id} name={id} placeholder={initial} {value} spellcheck="false" aria-describedby={describedby} on:change={beforeChange || afterChange ? change : null} required={initial == null ? true : null}/>
+			<button type="button" class="browse icon-button" aria-label={$_('browse')} on:click={browse}><Folder class="icon" size="1rem"/></button>
+		</div>
+	{:else if type === 'text'}
+		<input type="text" {id} name={id} {value} {disabled} spellcheck="false" aria-describedby={describedby} on:change={beforeChange || afterChange ? change : null}/>
+	{:else if type === 'number'}
+		<input type="number" {id} name={id} placeholder={initial} {value} {min} {max} step="1" {disabled} aria-describedby={describedby} on:change={beforeChange || afterChange ? change : null}/>
 	{/if}
-</setting>
+</div>
 
 <style>
-	setting {
+	.setting {
 		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: .6rem 1.5rem;
+		padding: .8rem 1rem;
+	}
+	.stacked {
 		flex-direction: column;
+		align-items: stretch;
 	}
-	setting > .name {
-		font-size: .9em;
-		padding-bottom: .8rem;
-		text-shadow: var(--text-shadow);
+	.name {
+		min-width: 0;
+		line-height: 1.4;
+		overflow-wrap: anywhere;
 	}
-	setting:not(:last-child) {
-		margin-bottom: 1.5rem;
+	label {
+		font-size: .9rem;
+	}
+	.disabled .name {
+		opacity: .5;
+	}
+	p {
+		max-width: 34rem;
+		margin: .2rem 0 0;
+		color: var(--text-muted);
+		font-size: .8rem;
 	}
 
-	input[type='color'] {
+	select, input[type='text'], input[type='number'] {
 		appearance: none;
-		font: inherit;
-		border-radius: 4px;
+		box-sizing: border-box;
+		padding: .55rem .7rem;
 		border: none;
+		border-radius: 4px;
 		background: var(--fill);
 		box-shadow: 0px 0px 2px 0px rgb(0 0 0 / 40%);
 		color: var(--text);
-		font-size: .85em;
+		font: inherit;
+		font-size: .85rem;
+	}
+	.select {
+		position: relative;
+		flex: 0 0 13rem;
+	}
+	.select > :global(svg) {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-end: .6rem;
+		margin-block: auto;
+		color: var(--text-muted);
+		pointer-events: none;
+	}
+	select {
 		width: 100%;
-		height: 2rem;
+		padding-inline-end: 2rem;
+		text-overflow: ellipsis;
 		cursor: pointer;
 	}
-
-	input[type='text'], input[type='number'] {
-		appearance: none;
-		font: inherit;
-		border-radius: 4px;
-		border: none;
-		background: var(--fill);
-		box-shadow: 0px 0px 2px 0px rgba(0, 0, 0, .4);
-		padding: .7rem;
-		color: var(--text);
-		font-size: .85em;
+	input[type='number'] {
+		flex: 0 0 7rem;
+		width: 7rem;
 	}
-	input[type='text']:focus, input[type='number']:focus {
+	input[type='text'] {
+		width: 100%;
+	}
+	select:focus, input[type='text']:focus, input[type='number']:focus {
 		outline: none;
 		box-shadow: inset 0 0 0px 1.5px #127cff;
 	}
-	input[type='text']:disabled, input[type='number']:disabled {
+	input:disabled {
 		opacity: .5;
 		cursor: not-allowed;
-	}
-	.path-container {
-		display: flex;
-	}
-	.path-container > input {
-		flex: 1;
-	}
-	.browse {
-		margin-left: .75rem;
-		padding: .7rem;
-		width: 2.4rem;
-		height: 2.4rem;
-		display: flex;
-	}
-
-	select {
-		-webkit-appearance: none;
-		-moz-appearance: none;
-		appearance: none;
-		font: inherit;
-		border-radius: 4px;
-		border: none;
-		background: var(--fill);
-		box-shadow: 0px 0px 2px 0px rgb(0 0 0 / 40%);
-		padding: .7rem;
-		color: var(--text);
-		font-size: .85em;
-		width: 100%;
-		cursor: pointer;
-		text-align: center;
-		text-align-last: center;
-	}
-	select:focus {
-		box-shadow: inset 0 0 0px 1.5px #127cff;
-		outline: none;
 	}
 	option {
 		background: var(--control);
 		color: var(--text);
 	}
-	option:hover {
-		background: var(--toggle-on);
-		color: var(--toggle-on-text);
+	input[type='color'] {
+		flex-shrink: 0;
+		width: 4rem;
+		height: 2rem;
+		border: none;
+		border-radius: 4px;
+		background: var(--fill);
+		box-shadow: 0px 0px 2px 0px rgb(0 0 0 / 40%);
+		cursor: pointer;
+	}
+	.range {
+		flex: 0 0 13rem;
+		display: flex;
+		align-items: center;
+		gap: .75rem;
+	}
+	.range input {
+		flex: 1;
+		min-width: 0;
+		margin: 0;
+		accent-color: var(--neutral);
+		cursor: pointer;
+	}
+	output {
+		min-width: 3rem;
+		color: var(--text-muted);
+		font-size: .8rem;
+		text-align: end;
+	}
+	input[type='range']:focus-visible, input[type='color']:focus-visible {
+		outline: 2px solid #127cff;
+		outline-offset: 2px;
+	}
+	.path-container {
+		display: flex;
+		gap: .5rem;
+	}
+	.path-container > input {
+		flex: 1;
+		min-width: 0;
+	}
+	.browse {
+		flex-shrink: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 2.2rem;
+		padding: 0;
+	}
+
+	@container settings (max-width: 26rem) {
+		.setting:has(> .select, > .range) {
+			flex-direction: column;
+			align-items: stretch;
+		}
+		.select, .range {
+			flex: none;
+		}
 	}
 </style>

@@ -174,6 +174,21 @@ pub enum SizeUnit {
 	Si,
 }
 
+/// The pages in the sidebar, by their names in `NavSidebar.svelte`, or the last one used.
+#[derive(Debug, Default, Serialize, Deserialize, Clone, Copy, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum StartPage {
+	Last,
+	#[default]
+	MyWorkshop,
+	BrowseWorkshop,
+	Collections,
+	InstalledAddons,
+	Downloader,
+	SizeAnalyzer,
+	AddonCleaner,
+}
+
 #[derive(Debug, Default, Serialize, Deserialize, Clone, Copy, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum Theme {
@@ -328,6 +343,8 @@ pub enum InstalledAddonsSort {
 const ADDON_CARD_SIZE_DEFAULT: u16 = 200;
 const ADDON_CARD_SIZE_MIN: u16 = 140;
 const ADDON_CARD_SIZE_MAX: u16 = 300;
+const INTERFACE_SCALE_MIN: u16 = 90;
+const INTERFACE_SCALE_MAX: u16 = 150;
 
 #[derive(Debug, Default, Serialize, Deserialize, Clone, Copy, PartialEq)]
 #[serde(rename_all = "snake_case")]
@@ -375,6 +392,11 @@ pub struct Settings {
 	pub logs: Option<PathBuf>,
 
 	pub sounds: bool,
+	pub sound_volume: u8,
+	pub notify_jobs: bool,
+	pub check_updates: bool,
+	pub start_page: StartPage,
+	pub last_page: StartPage,
 	pub discord_rich_presence: bool,
 
 	pub window_size: (f64, f64),
@@ -409,6 +431,7 @@ pub struct Settings {
 	pub addon_card_size: u16,
 	pub animate_previews_on_hover: bool,
 	pub show_news: bool,
+	pub news_latest_only: bool,
 	pub upscale_addon_icon: bool,
 	pub workshop_update_mode: WorkshopUpdateMode,
 	pub open_workshop_after_publish: bool,
@@ -422,6 +445,8 @@ pub struct Settings {
 
 	pub language: Option<String>,
 	pub theme: Theme,
+	/// Percent of the normal size.
+	pub interface_scale: u16,
 	pub size_unit: SizeUnit,
 
 	pub extract_overwrite_mode: ExtractionOverwriteMode,
@@ -465,6 +490,11 @@ impl Default for Settings {
 
 			extract_destination: ExtractDestination::default(),
 			sounds: true,
+			sound_volume: 100,
+			notify_jobs: true,
+			check_updates: true,
+			start_page: StartPage::MyWorkshop,
+			last_page: StartPage::MyWorkshop,
 			discord_rich_presence: true,
 
 			window_size: (800., 600.),
@@ -506,6 +536,7 @@ impl Default for Settings {
 			addon_card_size: ADDON_CARD_SIZE_DEFAULT,
 			animate_previews_on_hover: false,
 			show_news: true,
+			news_latest_only: true,
 			upscale_addon_icon: true,
 			workshop_update_mode: WorkshopUpdateMode::Description,
 			open_workshop_after_publish: true,
@@ -519,6 +550,7 @@ impl Default for Settings {
 
 			language: None,
 			theme: Theme::System,
+			interface_scale: 100,
 			size_unit: SizeUnit::Iec,
 
 			extract_overwrite_mode: ExtractionOverwriteMode::default(),
@@ -643,6 +675,8 @@ impl Settings {
 		let mut columns = HashSet::new();
 		self.browse_columns.retain(|column| columns.insert(*column));
 		self.addon_card_size = self.addon_card_size.clamp(ADDON_CARD_SIZE_MIN, ADDON_CARD_SIZE_MAX);
+		self.interface_scale = self.interface_scale.clamp(INTERFACE_SCALE_MIN, INTERFACE_SCALE_MAX);
+		self.sound_volume = self.sound_volume.min(100);
 
 		match &self.extract_destination {
 			ExtractDestination::Directory(path) => {
@@ -1044,7 +1078,8 @@ pub fn validate_gmod(mut path: PathBuf) -> bool {
 
 #[tauri::command]
 pub fn window_resized(window: tauri::Window, width: f64, height: f64) -> Result<(), String> {
-	let size = window.outer_size().and_then(|size| Ok(size.to_logical(window.scale_factor()?)))
+	// Startup restores this with `set_size`, which leaves out the title bar and borders too.
+	let size = window.inner_size().and_then(|size| Ok(size.to_logical(window.scale_factor()?)))
 		.map(|size| (size.width, size.height)).map_err(|error| error.to_string())?;
 	if !width.is_finite() || !height.is_finite() || width <= 0. || height <= 0. { return Err("ERR_SETTINGS_WINDOW_SIZE".into()); }
 	let maximized = window.is_maximized().map_err(|error| error.to_string())?;
@@ -1160,7 +1195,7 @@ mod tests {
 		assert!(super::patched_settings(&settings, patch).is_err());
 	}
 	use super::{
-		changelog_key, validate_changelog_key, BrowseColumn, BrowseView, ChangelogDefaults, ChangelogMode, ChangelogSettings, CollectionsSort, InstalledAddonsSort, Settings, WorkshopSort,
+		changelog_key, validate_changelog_key, BrowseColumn, BrowseView, ChangelogDefaults, ChangelogMode, ChangelogSettings, CollectionsSort, InstalledAddonsSort, Settings, StartPage, WorkshopSort,
 		WorkshopUpdateMode, WorkshopVisibility,
 	};
 	use crate::gma::AddonType;
@@ -1318,11 +1353,29 @@ mod tests {
 	}
 
 	#[test]
-	fn news_shows_by_default_and_preserves_opt_out() {
+	fn news_shows_only_the_latest_post_by_default_and_preserves_choices() {
 		let defaults: Settings = serde_json::from_str(r#"{"sounds":false}"#).unwrap();
-		assert!(defaults.show_news);
-		let settings = super::patched_settings(&defaults, serde_json::from_value(serde_json::json!({"show_news": false})).unwrap()).unwrap();
-		assert!(!serde_json::from_value::<Settings>(serde_json::to_value(settings).unwrap()).unwrap().show_news);
+		assert!(defaults.show_news && defaults.news_latest_only);
+		let settings = super::patched_settings(&defaults, serde_json::from_value(serde_json::json!({"show_news": false, "news_latest_only": false})).unwrap()).unwrap();
+		let loaded: Settings = serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
+		assert!(!loaded.show_news && !loaded.news_latest_only);
+	}
+
+	#[test]
+	fn startup_sound_and_size_preferences_default_validate_and_round_trip() {
+		let defaults: Settings = serde_json::from_str(r#"{"sounds":false}"#).unwrap();
+		assert_eq!((defaults.start_page, defaults.interface_scale, defaults.sound_volume), (StartPage::MyWorkshop, 100, 100));
+		assert!(defaults.notify_jobs && defaults.check_updates);
+		let patch = serde_json::json!({"start_page": "last", "last_page": "addon_cleaner", "interface_scale": 400, "sound_volume": 150, "notify_jobs": false, "check_updates": false});
+		let mut settings = super::patched_settings(&defaults, serde_json::from_value(patch).unwrap()).unwrap();
+		settings.sanitize();
+		let loaded: Settings = serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
+		assert_eq!((loaded.start_page, loaded.last_page), (StartPage::Last, StartPage::AddonCleaner));
+		assert_eq!((loaded.interface_scale, loaded.sound_volume), (150, 100));
+		assert!(!loaded.notify_jobs && !loaded.check_updates);
+		for patch in [serde_json::json!({"start_page": "home"}), serde_json::json!({"interface_scale": "125"}), serde_json::json!({"sound_volume": -1})] {
+			assert!(super::patched_settings(&defaults, serde_json::from_value(patch).unwrap()).is_err());
+		}
 	}
 
 	#[test]

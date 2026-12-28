@@ -809,13 +809,22 @@
 	"publish_new": "Nieuwe publiceren...",
 
 	"settings": {
+		"interface_scale": "Grootte van de interface",
+		"groups": {
+			"links": "Links en Workshop-pagina's",
+			"notifications": "Meldingen en geluiden",
+			"online": "Updates en activiteit",
+			"workshop_details": "Workshop-gegevens",
+			"typing": "Typen en plakken",
+			"preview": "Voorbeeld en kleuren",
+			"colors": "Kleuren"
+		},
 		"show_news": "Garry’s Mod-nieuws in de zijbalk tonen",
+		"news_latest_only": "Alleen het nieuwste bericht tonen",
 		"language": "Taal",
 		"appearance": "Uiterlijk",
 		"editors": {
 			"title": "Editors",
-			"shared": "Beschrijving en wijzigingslog",
-			"description": "Beschrijving",
 			"highlighting": "Syntaxiskleuring",
 			"autocomplete": "BBCode-suggesties",
 			"autocomplete_help": "Stel Steam-tags voor terwijl je typt [. Gebruik de pijltjestoetsen om te kiezen, Enter of Tab om in te voegen en Escape om te sluiten.",
@@ -851,6 +860,14 @@
 
 		"general": {
 			"general": "Algemeen",
+			"start_page": "Startpagina",
+			"start_page_last": "Laatst gebruikte pagina",
+			"notify_jobs": "Melden wanneer lange taken klaar zijn",
+			"notify_jobs_help": "Toont een melding wanneer downloads, uitpakken of uploads eindigen terwijl je een andere app gebruikt.",
+			"sound_volume": "Geluidsvolume",
+			"check_updates": "Bij het opstarten op updates controleren",
+			"check_updates_now": "Nu controleren",
+			"checking_updates": "Controleren…",
 			"sounds": "Geluiden",
 			"discord_rich_presence": "Discord Rich Presence",
 			"open_workshop_pages_in_app": "Workshop-pagina's in de app openen",
@@ -1234,6 +1251,11 @@
 	"unsubscribe_all": "Alles Afmelden",
 	"unsubscribe_all_warning": "WAARSCHUWING: Dit zal je afmelden van ALLE Workshop addons waarvoor je geabonneerd bent.",
 	"update_available": "Nieuwe Update Beschikbaar!\n{version}",
+	"update_none": "Je hebt de nieuwste versie.",
+	"update_found": "Versie {version} is beschikbaar. Gebruik het downloadpictogram boven in het venster om deze te installeren.",
+	"update_check_error": "Kon niet op updates controleren: {error}",
+	"notify_jobs_finished": "Alle taken zijn klaar.",
+	"notify_jobs_failed": "{count, plural, one {# taak is mislukt.} other {# taken zijn mislukt.}} Open de app voor details.",
 	"update_manual": "Handmatig downloaden",
 	"update_restart": "De app wordt na de update opnieuw gestart.",
 	"update_busy": "Rond eerst actieve taken af en sla je wijzigingen op of negeer ze.",

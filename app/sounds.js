@@ -14,6 +14,7 @@ for (let sound in audio) {
 
 export function playSound(sound) {
 	if (AppSettings && AppSettings.sounds) {
+		audio[sound].volume = AppSettings.sound_volume / 100;
 		audio[sound].play();
 	}
 }

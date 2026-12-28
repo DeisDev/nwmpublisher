@@ -1,8 +1,9 @@
 import { switchLanguage } from './i18n.js';
 import { applyTheme } from './theme.js';
 import App from './App.svelte';
-import { applyCardSize, settings } from './settings.js';
+import { applyCardSize, applyInterfaceScale, settings } from './settings.js';
 import { openInBrowse } from './browse.js';
+import './job-notifications.js';
 import { mount } from 'svelte';
 import { invoke } from '@tauri-apps/api/core';
 
@@ -71,6 +72,7 @@ __NWMPUBLISHER__(() => {
 	if (AppSettings.language) switchLanguage(AppSettings.language);
 	applyTheme(AppSettings.theme);
 	applyCardSize(AppSettings.addon_card_size);
+	applyInterfaceScale(AppSettings.interface_scale);
 
 	updateCustomColor('neutral', AppSettings.color_neutral);
 	updateCustomColor('success', AppSettings.color_success);

@@ -13,16 +13,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Crop, preview and automatically fit GIF, JPG and PNG icons to the Workshop size limit.
 - Choose decimal (GB) or binary (GiB) units for file sizes and download speeds.
 - Download an installable Arch Linux package from GitHub Releases.
-- See the latest Garry's Mod news in the sidebar, or turn it off in Settings > Appearance.
+- See the latest Garry's Mod news in the sidebar, and choose in Settings > Appearance whether to show older posts or no news at all.
 - Click a Workshop screenshot or description image to enlarge it, zoom in and browse the rest; right-click to copy or save it.
+- Choose the page the app opens on, or reopen the last one you used, in Settings > General.
+- Get a notification when long downloads, extractions or uploads finish while you use another app; click it to return to the app.
+- Make the whole interface smaller or larger in Settings > Appearance.
+- Set the sound volume, and check for updates yourself or turn off the check at startup.
 - Ask before opening links to unknown sites in descriptions, with an option to trust a site or turn this off in Settings.
 
 ### Changed
 
+- Settings are grouped into panels with explanations always shown instead of in tooltips.
 - Search, sort and filter files in the Addon Cleaner, and keep cleaning without scanning again.
 
 ### Fixed
 
+- Stop the window from growing a little each time the app opens.
 - Keep the Steam avatar tooltip next to the icon when the publisher opens.
 
 ### Security

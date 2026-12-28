@@ -51,6 +51,7 @@ mod cli;
 mod commands;
 mod discord;
 mod news;
+mod notifications;
 mod remote_images;
 #[cfg(windows)]
 mod updater;
@@ -97,15 +98,13 @@ fn main() -> std::process::ExitCode {
 	println!("Starting GUI...");
 
 	tauri::Builder::default()
-		.plugin(tauri_plugin_single_instance::init(|app, _, _| {
-			let Some(window) = app.get_webview_window("nwmpublisher") else { return };
-			window.unminimize().ok();
-			window.set_focus().ok();
-		}))
+		.plugin(tauri_plugin_single_instance::init(|app, _, _| notifications::focus_window(app)))
 		.plugin(tauri_plugin_dialog::init())
+		.plugin(tauri_plugin_notification::init())
 		.plugin(tauri_plugin_clipboard_manager::init())
 		.setup(|app| {
 			discord::start();
+			notifications::init(app.handle())?;
 			let settings = APP_DATA.settings.read();
 
 			let window = app.get_webview_window("nwmpublisher").unwrap();

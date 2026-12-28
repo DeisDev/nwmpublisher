@@ -12,6 +12,7 @@ pub fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Sen
 		open_file_location,
 		open_url,
 		crate::news::gmod_news,
+		crate::notifications::notify_jobs_ended,
 		crate::remote_images::copy_image,
 		crate::remote_images::save_image,
 		file_size,

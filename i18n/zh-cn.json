@@ -809,13 +809,22 @@
 	"publish_new": "发布新模组...",
 
 	"settings": {
+		"interface_scale": "界面大小",
+		"groups": {
+			"links": "链接和创意工坊页面",
+			"notifications": "通知和声音",
+			"online": "更新和活动",
+			"workshop_details": "创意工坊信息",
+			"typing": "输入和粘贴",
+			"preview": "预览和颜色",
+			"colors": "颜色"
+		},
 		"show_news": "在侧边栏显示 Garry’s Mod 新闻",
+		"news_latest_only": "仅显示最新新闻",
 		"language": "语言",
 		"appearance": "外观",
 		"editors": {
 			"title": "编辑器",
-			"shared": "描述和更新日志",
-			"description": "描述",
 			"highlighting": "语法高亮",
 			"autocomplete": "BBCode 建议",
 			"autocomplete_help": "输入 [ 时建议 Steam 标签。使用方向键选择，按 Enter 或 Tab 插入，按 Esc 关闭。",
@@ -851,6 +860,14 @@
 
 		"general": {
 			"general": "常规设置",
+			"start_page": "起始页面",
+			"start_page_last": "上次使用的页面",
+			"notify_jobs": "长时间任务完成时通知",
+			"notify_jobs_help": "当你使用其他应用时，若下载、解压或上传结束，则显示通知。",
+			"sound_volume": "音量",
+			"check_updates": "启动时检查更新",
+			"check_updates_now": "立即检查",
+			"checking_updates": "正在检查…",
 			"sounds": "音效",
 			"discord_rich_presence": "Discord Rich Presence",
 			"open_workshop_pages_in_app": "在应用内打开创意工坊页面",
@@ -1234,6 +1251,11 @@
 	"unsubscribe_all": "取消所有订阅",
 	"unsubscribe_all_warning": "警告：该操作将会取消您在创意工坊上的所有订阅。",
 	"update_available": "有新版本可用！\n{version}",
+	"update_none": "你使用的是最新版本。",
+	"update_found": "版本 {version} 可用。请使用窗口顶部的下载图标安装。",
+	"update_check_error": "无法检查更新：{error}",
+	"notify_jobs_finished": "所有任务已完成。",
+	"notify_jobs_failed": "{count, plural, other {# 个任务失败。}}请打开应用查看详情。",
 	"update_manual": "手动下载",
 	"update_restart": "更新后应用将重新启动。",
 	"update_busy": "请先完成正在进行的任务，并保存或放弃更改。",

@@ -3,6 +3,7 @@
 	import { fetchNews, NEWS_PAGE } from '../news.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { formatDate, formatShortDate } from '../format.js';
+	import { settings } from '../settings.js';
 	import { tippy } from '../tippy.js';
 
 	const SHOWN = 3;
@@ -44,7 +45,7 @@
 				{#if latest.published}<small>{formatDate(latest.published, $locale)}</small>{/if}
 			</span>
 		</a>
-		{#if older.length}
+		{#if older.length && !$settings.news_latest_only}
 			<ul>
 				{#each older as item (item.url)}
 					<li>

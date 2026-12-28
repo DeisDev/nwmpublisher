@@ -5,7 +5,7 @@
 	import tippy from 'tippy.js';
 
 	import { Channel, invoke } from '@tauri-apps/api/core';
-	import { cleanerBusy, collectionUpdateBlocked, getUpdate, updateHistory } from '../update-check.js';
+	import { checkForUpdate, cleanerBusy, collectionUpdateBlocked, updateCheck, updateHistory } from '../update-check.js';
 	import { publisherPresence } from '../discord.js';
 	import { removalJob } from '../addon-removal.js';
 	import Modal from './Modal.svelte';
@@ -17,7 +17,8 @@
 	let releases;
 	let loadingHistory = false;
 	let saving = false;
-	let updateAvailable = checkForUpdate();
+	if (AppSettings.check_updates) checkForUpdate();
+	$: if ($updateCheck) releases = null;
 	let progress = null;
 	let cancelling = false;
 	let error = '';
@@ -71,14 +72,6 @@
 		}
 	}
 
-	function checkForUpdate(options) {
-		const nightly = AppData.nightly_version != null;
-		return getUpdate(current, { ...options, nightly }).catch(error => {
-			console.warn('Could not check for updates', error);
-			throw error;
-		});
-	}
-
 	async function ignore(version) {
 		saving = true;
 		try {
@@ -89,10 +82,6 @@
 		} finally {
 			saving = false;
 		}
-	}
-
-	function retry() {
-		updateAvailable = checkForUpdate({ retry: false });
 	}
 
 	function failedTooltip(node) {
@@ -135,7 +124,7 @@
 	}
 </script>
 
-{#await updateAvailable then update}
+{#await $updateCheck then update}
 	{#if update && update.version !== $settings.ignored_update_version}
 		<button type="button" use:tooltip={update.version} class="nav-icon" on:click={() => open(update)}
 			aria-label={$_('update_available', { values: { version: update.version } })} aria-haspopup="dialog">
@@ -194,7 +183,7 @@
 		</Modal>
 	{/if}
 {:catch}
-	<button type="button" class="nav-icon" on:click={retry} use:failedTooltip aria-label={$_('update_check_failed')}>
+	<button type="button" class="nav-icon" on:click={() => checkForUpdate({ retry: false })} use:failedTooltip aria-label={$_('update_check_failed')}>
 		<CloudAlert class="icon" size="1.5rem" stroke-width="1.5"/>
 	</button>
 {/await}

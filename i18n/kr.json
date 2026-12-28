@@ -809,13 +809,22 @@
 	"publish_new": "새 애드온...",
 
 	"settings": {
+		"interface_scale": "인터페이스 크기",
+		"groups": {
+			"links": "링크 및 창작마당 페이지",
+			"notifications": "알림 및 소리",
+			"online": "업데이트 및 활동",
+			"workshop_details": "창작마당 정보",
+			"typing": "입력 및 붙여넣기",
+			"preview": "미리보기 및 색상",
+			"colors": "색상"
+		},
 		"show_news": "사이드바에 게리모드 소식 표시",
+		"news_latest_only": "최신 소식만 표시",
 		"language": "언어",
 		"appearance": "모양",
 		"editors": {
 			"title": "편집기",
-			"shared": "설명 및 변경내역",
-			"description": "설명",
 			"highlighting": "구문 강조",
 			"autocomplete": "BBCode 제안",
 			"autocomplete_help": "[를 입력하면 스팀 태그를 제안합니다. 방향키로 선택하고, Enter 또는 Tab으로 삽입하며, Escape로 닫습니다.",
@@ -851,6 +860,14 @@
 
 		"general": {
 			"general": "일반",
+			"start_page": "시작 페이지",
+			"start_page_last": "마지막으로 사용한 페이지",
+			"notify_jobs": "오래 걸리는 작업이 끝나면 알림",
+			"notify_jobs_help": "다른 앱을 사용하는 동안 다운로드, 추출 또는 업로드가 끝나면 알림을 표시합니다.",
+			"sound_volume": "소리 크기",
+			"check_updates": "시작할 때 업데이트 확인",
+			"check_updates_now": "지금 확인",
+			"checking_updates": "확인 중…",
 			"sounds": "효과음",
 			"discord_rich_presence": "Discord Rich Presence",
 			"open_workshop_pages_in_app": "창작마당 페이지를 앱에서 열기",
@@ -1234,6 +1251,11 @@
 	"unsubscribe_all": "전체 구독 취소",
 	"unsubscribe_all_warning": "주의: 이것은 게리모드의 모든 구독을 취소합니다.",
 	"update_available": "새 업데이트 발견!\n{version}",
+	"update_none": "최신 버전을 사용하고 있습니다.",
+	"update_found": "{version} 버전을 사용할 수 있습니다. 창 위쪽의 다운로드 아이콘으로 설치하세요.",
+	"update_check_error": "업데이트를 확인하지 못했습니다: {error}",
+	"notify_jobs_finished": "모든 작업이 끝났습니다.",
+	"notify_jobs_failed": "{count, plural, other {작업 #개가 실패했습니다.}} 자세한 내용은 앱에서 확인하세요.",
 	"update_manual": "직접 다운로드",
 	"update_restart": "업데이트 후 앱이 다시 시작됩니다.",
 	"update_busy": "먼저 진행 중인 작업을 마치고 변경 사항을 저장하거나 취소하세요.",

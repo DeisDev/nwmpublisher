@@ -13,6 +13,7 @@
 	import Dead from './Dead.svelte';
 	import * as dialog from '@tauri-apps/plugin-dialog';
 	import { taskError } from '../transactions.js';
+	import { elementAtDrop } from '../settings.js';
 	import { TauriEvent } from '@tauri-apps/api/event';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 
@@ -146,8 +147,7 @@
 			let unlisten;
 			getCurrentWebview().listen(TauriEvent.DRAG_DROP, ({ payload: { paths, position } }) => {
 				if (closed || !dropActive || !fileSelect) return;
-				// Native drop positions are physical pixels; DOM hit testing uses CSS pixels.
-				const target = document.elementFromPoint(position.x / window.devicePixelRatio, position.y / window.devicePixelRatio);
+				const target = elementAtDrop(position);
 				if (!node.contains(target)) return;
 				if (paths.length !== 1) {
 					taskError($_('file_browser_drop_one_folder'));

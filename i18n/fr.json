@@ -809,13 +809,22 @@
 	"publish_new": "Publier un nouveau...",
 
 	"settings": {
+		"interface_scale": "Taille de l’interface",
+		"groups": {
+			"links": "Liens et pages Workshop",
+			"notifications": "Notifications et sons",
+			"online": "Mises à jour et activité",
+			"workshop_details": "Détails du Workshop",
+			"typing": "Saisie et collage",
+			"preview": "Aperçu et couleurs",
+			"colors": "Couleurs"
+		},
 		"show_news": "Afficher les actus Garry’s Mod dans la barre latérale",
+		"news_latest_only": "Afficher uniquement l’actu la plus récente",
 		"language": "Langue",
 		"appearance": "Apparence",
 		"editors": {
 			"title": "Éditeurs",
-			"shared": "Description et journal des modifications",
-			"description": "Description",
 			"highlighting": "Coloration syntaxique",
 			"autocomplete": "Suggestions BBCode",
 			"autocomplete_help": "Suggérer des balises Steam lorsque vous tapez [. Utilisez les flèches pour choisir, Entrée ou Tab pour insérer, et Échap pour fermer.",
@@ -851,6 +860,14 @@
 
 		"general": {
 			"general": "Général",
+			"start_page": "Page de démarrage",
+			"start_page_last": "Dernière page utilisée",
+			"notify_jobs": "Prévenir à la fin des tâches longues",
+			"notify_jobs_help": "Affiche une notification lorsque des téléchargements, extractions ou envois se terminent pendant que vous utilisez une autre application.",
+			"sound_volume": "Volume des sons",
+			"check_updates": "Rechercher les mises à jour au démarrage",
+			"check_updates_now": "Rechercher maintenant",
+			"checking_updates": "Recherche…",
 			"sounds": "Sons",
 			"discord_rich_presence": "Discord Rich Presence",
 			"open_workshop_pages_in_app": "Ouvrir les pages Workshop dans l’application",
@@ -1234,6 +1251,11 @@
 	"unsubscribe_all": "Se désabonner de tout",
 	"unsubscribe_all_warning": "AVERTISSEMENT : Cette opération vous désabonnera de TOUS les addons du Workshop.",
 	"update_available": "Nouvelle mise à jour disponible !\n{version}",
+	"update_none": "Vous avez la dernière version.",
+	"update_found": "La version {version} est disponible. Utilisez l’icône de téléchargement en haut de la fenêtre pour l’installer.",
+	"update_check_error": "Impossible de rechercher les mises à jour : {error}",
+	"notify_jobs_finished": "Toutes les tâches sont terminées.",
+	"notify_jobs_failed": "{count, plural, one {# tâche a échoué.} other {# tâches ont échoué.}} Ouvrez l’application pour plus de détails.",
 	"update_manual": "Télécharger manuellement",
 	"update_restart": "L’application redémarrera après la mise à jour.",
 	"update_busy": "Terminez d’abord les tâches en cours, puis enregistrez ou abandonnez vos modifications.",

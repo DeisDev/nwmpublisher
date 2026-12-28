@@ -44,6 +44,7 @@ class Transaction {
 		if (transactions[id]) return transactions[id];
 
 		this.id = id;
+		this.startedAt = Date.now();
 		this.callbacks = [];
 		this.progress = 0;
 		this.finished = false;
@@ -179,6 +180,7 @@ class Transaction {
 		this.emit({ cancelled: true });
 		delete transactions[this.id];
 		acknowledge(this.id);
+		window.dispatchEvent(new CustomEvent('job-ended', { detail: this }));
 		return this;
 	}
 
@@ -195,6 +197,7 @@ class Transaction {
 		this.emit({ finished: true, data });
 		delete transactions[this.id];
 		acknowledge(this.id);
+		window.dispatchEvent(new CustomEvent('job-ended', { detail: this }));
 
 		return this;
 	}
@@ -207,6 +210,7 @@ class Transaction {
 		this.emit({ error: msg, data });
 		delete transactions[this.id];
 		acknowledge(this.id);
+		window.dispatchEvent(new CustomEvent('job-ended', { detail: this }));
 
 		return this;
 	}
@@ -232,6 +236,11 @@ class Transaction {
 
 		return this;
 	}
+}
+
+/** Jobs the user started that still run. One whose Steam result is unknown waits for a review instead. */
+export function activeJobs() {
+	return Object.values(transactions).filter(transaction => transaction.context && transaction.state !== 'unknown');
 }
 
 function receiveSnapshot(snapshot) {

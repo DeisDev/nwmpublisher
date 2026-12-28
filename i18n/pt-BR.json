@@ -809,13 +809,22 @@
 	"publish_new": "Publicar novo...",
 
 	"settings": {
+		"interface_scale": "Tamanho da interface",
+		"groups": {
+			"links": "Links e páginas da Oficina",
+			"notifications": "Notificações e sons",
+			"online": "Atualizações e atividade",
+			"workshop_details": "Detalhes da Oficina",
+			"typing": "Digitar e colar",
+			"preview": "Prévia e cores",
+			"colors": "Cores"
+		},
 		"show_news": "Mostrar notícias do Garry’s Mod na barra lateral",
+		"news_latest_only": "Mostrar apenas a notícia mais recente",
 		"language": "Idioma",
 		"appearance": "Aparência",
 		"editors": {
 			"title": "Editores",
-			"shared": "Descrição e changelog",
-			"description": "Descrição",
 			"highlighting": "Realce de sintaxe",
 			"autocomplete": "Sugestões de BBCode",
 			"autocomplete_help": "Sugere tags do Steam ao digitar [. Use as setas para escolher, Enter ou Tab para inserir e Escape para dispensar.",
@@ -851,6 +860,14 @@
 
 		"general": {
 			"general": "Geral",
+			"start_page": "Página inicial",
+			"start_page_last": "Última página usada",
+			"notify_jobs": "Avisar quando tarefas longas terminarem",
+			"notify_jobs_help": "Mostra uma notificação quando downloads, extrações ou envios terminam enquanto você usa outro aplicativo.",
+			"sound_volume": "Volume dos sons",
+			"check_updates": "Verificar atualizações ao iniciar",
+			"check_updates_now": "Verificar agora",
+			"checking_updates": "Verificando…",
 			"sounds": "Sons",
 			"discord_rich_presence": "Discord Rich Presence",
 			"open_workshop_pages_in_app": "Abrir páginas da Oficina no aplicativo",
@@ -1234,6 +1251,11 @@
 	"unsubscribe_all": "Cancelar todas as inscrições",
 	"unsubscribe_all_warning": "ATENÇÃO: Isso cancelará sua inscrição em TODOS os addons da Oficina nos quais você está inscrito.",
 	"update_available": "Nova atualização disponível!\n{version}",
+	"update_none": "Você tem a versão mais recente.",
+	"update_found": "A versão {version} está disponível. Use o ícone de download na parte superior da janela para instalá-la.",
+	"update_check_error": "Não foi possível verificar atualizações: {error}",
+	"notify_jobs_finished": "Todas as tarefas terminaram.",
+	"notify_jobs_failed": "{count, plural, one {# tarefa falhou.} other {# tarefas falharam.}} Abra o aplicativo para ver os detalhes.",
 	"update_manual": "Baixar manualmente",
 	"update_restart": "O aplicativo será reiniciado após a atualização.",
 	"update_busy": "Primeiro, conclua as tarefas em andamento e salve ou descarte as alterações.",

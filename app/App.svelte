@@ -2,7 +2,7 @@
 	import { _ } from 'svelte-i18n';
 	import TasksOverlay from './components/TasksOverlay.svelte';
 	import Navbar from './components/Navbar.svelte';
-	import NavSidebar, { pages, activeItem } from './components/NavSidebar.svelte';
+	import NavSidebar, { pages, activeItem, openStartPage } from './components/NavSidebar.svelte';
 	import ContextMenuContainer from './components/ContextMenuContainer.svelte';
 	import MigrateSettings from './components/MigrateSettings.svelte';
 	import RecoverSettings from './components/RecoverSettings.svelte';
@@ -14,10 +14,12 @@
 	import LinkPrompt from './components/LinkPrompt.svelte';
 	import ImageViewer from './components/ImageViewer.svelte';
 	import { invoke } from '@tauri-apps/api/core';
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { Transaction } from './transactions.js';
 	import { imageViewer } from './image-viewer.js';
 	import { publisherPresence, settingsPresence, updateDiscordPresence } from './discord.js';
+
+	onDestroy(openStartPage());
 
 	$: updateDiscordPresence($settingsPresence ? 'settings' : $publisherPresence ?? $pages[$activeItem].name, $_);
 

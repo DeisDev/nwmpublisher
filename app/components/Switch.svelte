@@ -3,16 +3,15 @@
 
 	export let id;
 	export let value = false;
+	export let labelledby;
+	export let describedby = null;
 	export let beforeChange = null;
 	export let afterChange = null;
 
 	let checked = value;
 
 	let checkbox;
-	async function toggle(e) {
-		e.preventDefault();
-		e.stopPropagation();
-
+	async function toggle() {
 		const newValue = !checked;
 
 		if (beforeChange) {
@@ -31,31 +30,18 @@
 	}
 </script>
 
-<span class="switch-container">
-	<label id={id + '-label'} for={id + '-switch'}><slot></slot></label>
-	<button type="button" id={id + '-switch'} class="switch" role="switch" aria-checked={checked} aria-labelledby={id + '-label'} on:click={toggle} class:checked={checked}>
-		<span class="circle"></span>
-	</button>
-	<input type="checkbox" id={id} name={id} checked={value ? true : null} bind:this={checkbox}/>
-</span>
+<button type="button" id={id + '-switch'} class="switch" role="switch" aria-checked={checked} aria-labelledby={labelledby} aria-describedby={describedby} on:click={toggle} class:checked={checked}>
+	<span class="circle"></span>
+</button>
+<input type="checkbox" {id} name={id} checked={value ? true : null} bind:this={checkbox} tabindex="-1" aria-hidden="true"/>
 
 <style>
-	.switch-container {
-		display: inline-flex;
-		cursor: pointer;
-	}
-	.switch-container > label {
-		margin-right: .4rem;
-		cursor: pointer;
-	}
-
-	.switch-container > input {
+	input {
 		visibility: hidden;
 		position: absolute;
 		width: 0;
 		height: 0;
 		pointer-events: none;
-		-webkit-pointer-events: none;
 	}
 	.switch {
 		position: relative;

@@ -13,7 +13,7 @@
 	import LinkChain from '@lucide/svelte/icons/link';
 	import { _ } from 'svelte-i18n';
 	import { invoke } from '@tauri-apps/api/core';
-	import { saveSettings } from '../settings.js';
+	import { elementAtDrop, saveSettings } from '../settings.js';
 	import { listen, TauriEvent } from '@tauri-apps/api/event';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 	import DestinationSelect from '../components/DestinationSelect.svelte';
@@ -261,8 +261,7 @@
 		let unlisten;
 		getCurrentWebview().listen(TauriEvent.DRAG_DROP, ({ payload: { paths, position } }) => {
 			if (closed || destinationModal) return;
-			// Native drop positions are physical pixels; DOM hit testing uses CSS pixels.
-			const target = document.elementFromPoint(position.x / window.devicePixelRatio, position.y / window.devicePixelRatio);
+			const target = elementAtDrop(position);
 			if (node.contains(target)) extractDroppedFiles(paths);
 		}).then(stop => {
 			// Closing can precede completion of the native listener registration.

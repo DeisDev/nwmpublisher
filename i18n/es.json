@@ -809,13 +809,22 @@
 	"publish_new": "Publicar Nuevo...",
 
 	"settings": {
+		"interface_scale": "Tamaño de la interfaz",
+		"groups": {
+			"links": "Enlaces y páginas del Workshop",
+			"notifications": "Notificaciones y sonidos",
+			"online": "Actualizaciones y actividad",
+			"workshop_details": "Detalles del Workshop",
+			"typing": "Escribir y pegar",
+			"preview": "Vista previa y colores",
+			"colors": "Colores"
+		},
 		"show_news": "Mostrar noticias de Garry’s Mod en la barra lateral",
+		"news_latest_only": "Mostrar solo la noticia más reciente",
 		"language": "Idioma",
 		"appearance": "Apariencia",
 		"editors": {
 			"title": "Editores",
-			"shared": "Descripción y registro de cambios",
-			"description": "Descripción",
 			"highlighting": "Resaltado de sintaxis",
 			"autocomplete": "Sugerencias de BBCode",
 			"autocomplete_help": "Sugiere etiquetas de Steam mientras escribes [. Usa las flechas para elegir, Enter o Tab para insertar y Escape para descartar.",
@@ -851,6 +860,14 @@
 
 		"general": {
 			"general": "General",
+			"start_page": "Página de inicio",
+			"start_page_last": "Última página usada",
+			"notify_jobs": "Avisar cuando terminen tareas largas",
+			"notify_jobs_help": "Muestra una notificación cuando terminan descargas, extracciones o subidas mientras usas otra aplicación.",
+			"sound_volume": "Volumen de los sonidos",
+			"check_updates": "Buscar actualizaciones al iniciar",
+			"check_updates_now": "Buscar ahora",
+			"checking_updates": "Buscando…",
 			"sounds": "Sonidos",
 			"discord_rich_presence": "Discord Rich Presence",
 			"open_workshop_pages_in_app": "Abrir las páginas del Workshop en la aplicación",
@@ -1234,6 +1251,11 @@
 	"unsubscribe_all": "Anular todas las suscripciones",
 	"unsubscribe_all_warning": "ADVERTENCIA: Esto anulará TODAS las suscripciones de Workshop.",
 	"update_available": "¡Nueva actualización disponible!\n{version}",
+	"update_none": "Tienes la última versión.",
+	"update_found": "La versión {version} está disponible. Usa el icono de descarga de la parte superior de la ventana para instalarla.",
+	"update_check_error": "No se pudieron buscar actualizaciones: {error}",
+	"notify_jobs_finished": "Todas las tareas han terminado.",
+	"notify_jobs_failed": "{count, plural, one {Ha fallado # tarea.} other {Han fallado # tareas.}} Abre la aplicación para ver los detalles.",
 	"update_manual": "Descargar manualmente",
 	"update_restart": "La aplicación se reiniciará después de actualizarse.",
 	"update_busy": "Primero termina las tareas activas y guarda o descarta los cambios.",
