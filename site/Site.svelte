@@ -8,6 +8,7 @@
 	import linux from '../public/img/linux.svg';
 	import workshop from '../public/screenshots/My workshop.webp';
 	import publishing from '../public/screenshots/Publish New.webp';
+	import icon from '../public/screenshots/Icon Options.webp';
 	import size from '../public/screenshots/Addon Size Analyzer.webp';
 	import editing from '../public/screenshots/Edit.webp';
 	import addonSettings from '../public/screenshots/Addon Settings.webp';
@@ -22,6 +23,7 @@
 	const screenshots = [
 		{ id: 'workshop', image: workshop },
 		{ id: 'publishing', image: publishing },
+		{ id: 'icon', image: icon },
 		{ id: 'collections', image: collections },
 		{ id: 'installed', image: installed },
 		{ id: 'size', image: size }
@@ -50,7 +52,7 @@
 	const platforms = [
 		{ id: 'windows', icon: windows, packages: ['windows', 'windows_portable'] },
 		{ id: 'macos', icon: apple, packages: ['macos'] },
-		{ id: 'linux', icon: linux, packages: ['linux', 'deb', 'rpm'] }
+		{ id: 'linux', icon: linux, packages: ['linux', 'deb', 'rpm', 'arch'] }
 	];
 	const nightlyPackages = ['windows', 'windows_portable', 'macos', 'linux'];
 	let screenshot = screenshots[0];

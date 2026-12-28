@@ -212,7 +212,8 @@ impl GMAFile {
 
 			let end = self.pointers.entries.checked_add(entry_cursor).ok_or(GMAError::FormatError)?;
 			let actual_size = crate::stream_len(&mut *handle).map_err(|error| GMAError::io("measure archive", &self.path, error))?;
-			if end > actual_size || (actual_size != end && actual_size.checked_sub(end) != Some(4)) {
+			// Some Workshop archives have stray bytes after the footer. The entry table never points at them, so only missing data is an error.
+			if end > actual_size {
 				return Err(GMAError::MetadataError("entry ranges do not match archive length".into()));
 			}
 			self.size = actual_size;
@@ -229,7 +230,7 @@ impl GMAFile {
 		}
 		// The footer decides whether a second full pass is needed, and progress must count it from the start.
 		let actual_size = crate::stream_len(&mut *reader).map_err(|error| GMAError::io("measure archive", &self.path, error))?;
-		let footer = if actual_size.checked_sub(end) == Some(4) {
+		let footer = if actual_size.saturating_sub(end) >= 4 {
 			reader.seek(SeekFrom::Start(end)).map_err(|error| GMAError::io("seek archive footer", &self.path, error))?;
 			reader.read_u32::<LittleEndian>().map_err(|error| GMAError::io("read archive footer", &self.path, error))?
 		} else { 0 };
@@ -250,9 +251,7 @@ impl GMAFile {
 			}
 			if entry.crc != 0 && entry.crc != hash.finalize() { return Err(GMAError::Checksum(entry.path.clone())); }
 		}
-		if actual_size == end { return Ok(()); } // Legacy archives may omit the footer.
-		if actual_size.checked_sub(end) != Some(4) { return Err(GMAError::FormatError); }
-		if !verify_footer { return Ok(()); } // Facepunch gmad -nocrc explicitly writes zero CRCs.
+		if !verify_footer { return Ok(()); } // Legacy archives may omit the footer, and Facepunch gmad -nocrc explicitly writes zero CRCs.
 		let checksummed = end;
 		reader.seek(SeekFrom::Start(0)).map_err(|error| GMAError::io("seek archive", &self.path, error))?;
 		let mut hash = crc32fast::Hasher::new();
@@ -367,6 +366,29 @@ mod tests {
 		let transaction = crate::transactions::new_extraction();
 		assert!(matches!(gma.validate_payloads(&mut ByteProgress::new(&transaction, 0), &mut [0; 8 * 1024]), Err(GMAError::Checksum(_))));
 		transaction.finished(());
+	}
+
+	#[test]
+	fn stray_trailing_bytes_are_accepted_but_missing_or_damaged_data_is_not() {
+		let crc = crc32fast::hash(b"test");
+		let validate = |crc, size, payload: &[u8]| {
+			let mut gma = archive(&[("lua/a.lua", size, crc)], payload, None);
+			gma.entries()?;
+			let transaction = crate::transactions::new_extraction();
+			let result = gma.validate_payloads(&mut ByteProgress::new(&transaction, 0), &mut [0; 8 * 1024]);
+			transaction.finished(());
+			result
+		};
+		for payload in [&b"test\0"[..], b"test\x01\x02\x03\x04\0", b"test and much more data"] {
+			validate(crc, 4, payload).unwrap();
+		}
+		assert!(matches!(validate(crc, 4, b"tesT\x01\x02\x03\x04\0"), Err(GMAError::Checksum(_))));
+		assert!(matches!(validate(crc, 8, b"test"), Err(GMAError::MetadataError(_))));
+
+		// Without an entry checksum the footer still decides, wherever the stray bytes end.
+		let footer = [&b"test"[..], &crc.to_le_bytes(), b"\0"].concat();
+		validate(0, 4, &footer).unwrap();
+		assert!(matches!(validate(0, 4, b"test\x01\x02\x03\x04\0"), Err(GMAError::Checksum(_))));
 	}
 
 	#[test]

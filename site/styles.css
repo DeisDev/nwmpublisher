@@ -61,8 +61,8 @@ h1 { font-size: clamp(2rem, 4vw, 3rem); font-weight: 650; letter-spacing: -.035e
 .text-link { font-size: .875rem; text-decoration: none; }
 .platform-note { font-size: .875rem; margin-block-start: 1.1rem; }
 .app-preview { min-inline-size: 0; background: var(--content); border: 1px solid var(--frame-border); border-radius: 7px; box-shadow: 0 20px 50px light-dark(#0002, #0005); overflow: hidden; }
-.preview-tabs { display: flex; gap: .35rem; padding: .6rem; background: var(--raised); border-block-end: 1px solid var(--border); }
-.preview-tabs button { color: light-dark(#4a4d52, #c3c3c3); border: 1px solid transparent; border-radius: 3px; background: none; padding: .4rem .65rem; font-size: .875rem; line-height: 1.5; }
+.preview-tabs { display: flex; flex-wrap: wrap; gap: .35rem; padding: .6rem; background: var(--raised); border-block-end: 1px solid var(--border); }
+.preview-tabs button { color: light-dark(#4a4d52, #c3c3c3); border: 1px solid transparent; border-radius: 3px; background: none; padding: .4rem .55rem; font-size: .875rem; line-height: 1.5; white-space: nowrap; }
 .preview-tabs button:hover { background: light-dark(#e3e6ea, #363636); color: light-dark(var(--text), white); }
 .preview-tabs button[aria-pressed="true"] { background: light-dark(#fff, #3c3c3c); color: light-dark(var(--text), white); border-color: light-dark(#c4c9d0, #494949); }
 .screenshot-link { display: block; }
@@ -148,7 +148,6 @@ h3 { font-size: 1.125rem; font-weight: 600; }
 	.download-grid { grid-template-columns: 1fr; }
 	.nightly-links { flex-direction: column; }
 	.hero { padding-block: 2.5rem; }
-	.preview-tabs { flex-wrap: wrap; }
 	.preview-tabs button { padding-inline: .5rem; }
 	.how, .compare, .features, .downloads { padding-block: 2.5rem; }
 	.how-grid { grid-template-columns: 1fr; }

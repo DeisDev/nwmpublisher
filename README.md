@@ -76,7 +76,8 @@ Keep Steam open and signed in while you use it.
 
 * Doesn't need Garry's Mod's gmad.exe or gmpublish.exe, and opens old `.gma` files
 * Command line for packing, extracting and publishing
-* Light and dark themes, Discord status and 12 languages
+* Notifications when long downloads, extractions or uploads finish
+* Light and dark themes, adjustable interface size, Discord status and 12 languages
 
 ## Screenshots
 
@@ -116,7 +117,8 @@ Keep Steam open and signed in while you use it.
     <td><img src="public/screenshots/Addon%20Cleaner.webp" alt="Addon cleaner"></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="public/screenshots/Settings.webp" alt="Settings"></td>
+    <td><img src="public/screenshots/Icon%20Options.webp" alt="Crop and shrink an icon"></td>
+    <td><img src="public/screenshots/Settings.webp" alt="Settings"></td>
   </tr>
 </table>
 
@@ -149,7 +151,7 @@ Download the latest version from the [releases page](https://github.com/DeisDev/
 | macOS 13.3+, Intel or Apple Silicon | Universal `.dmg` | Open the disk image, drag nwmpublisher into Applications, then launch it from there. If macOS blocks it, go to **System Settings → Privacy & Security** and choose **Open Anyway**. |
 | Ubuntu 22.04+ / Debian 12+ | `amd64.deb` | In your download folder, run `sudo apt install ./nwmpublisher_*.deb`. |
 | Fedora | `x86_64.rpm` | In your download folder, run `sudo dnf install ./nwmpublisher-*.rpm`. |
-| Arch Linux (releases after 3.9.2) | `x86_64.pkg.tar.zst` | In your download folder, run `sudo pacman -U ./nwmpublisher-bin-*.pkg.tar.zst`. |
+| Arch Linux | `x86_64.pkg.tar.zst` | In your download folder, run `sudo pacman -U ./nwmpublisher-bin-*.pkg.tar.zst`. |
 | Other Linux / Steam Deck | `amd64.AppImage` | In the file's properties, allow it to run as a program, then open it. On Steam Deck, use Desktop Mode. |
 
 The portable Windows build shares settings with the installed app in `%APPDATA%\nwmpublisher`, but does not add

@@ -32,7 +32,8 @@ function findDownloads(assets) {
 		macos: /_universal\.dmg$/i,
 		linux: /_amd64\.AppImage$/i,
 		deb: /_amd64\.deb$/i,
-		rpm: /\.x86_64\.rpm$/i
+		rpm: /\.x86_64\.rpm$/i,
+		arch: /-x86_64\.pkg\.tar\.zst$/i
 	};
 	for (const [platform, pattern] of Object.entries(packages)) {
 		const asset = assets.find(asset => typeof asset.name === 'string' && pattern.test(asset.name));
