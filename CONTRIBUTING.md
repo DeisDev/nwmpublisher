@@ -16,6 +16,12 @@ Then install dependencies from the repository root:
 npm ci
 ```
 
+Before running Rust tests for the first time, copy the bundled Steam library into the build folder:
+
+```sh
+node src-tauri/copySharedLibs.js
+```
+
 ## Run and test
 
 | Task | Directory | Command |

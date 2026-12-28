@@ -13,7 +13,7 @@
   <a href="https://github.com/DeisDev/nwmpublisher/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/DeisDev/nwmpublisher?label=release"></a>
   <a href="https://github.com/DeisDev/nwmpublisher/releases/tag/nightly"><img alt="Nightly build" src="https://img.shields.io/github/actions/workflow/status/DeisDev/nwmpublisher/nightly.yml?label=nightly"></a>
   <a href="https://github.com/DeisDev/nwmpublisher/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/DeisDev/nwmpublisher/total"></a>
-  <a href="https://github.com/DeisDev/nwmpublisher/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/DeisDev/nwmpublisher?style=flat"></a>
+  <a href="https://github.com/DeisDev/nwmpublisher"><img alt="Stars" src="https://img.shields.io/github/stars/DeisDev/nwmpublisher?style=flat"></a>
   <a href="https://github.com/DeisDev/nwmpublisher/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/DeisDev/nwmpublisher"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/DeisDev/nwmpublisher"></a>
 </p>
@@ -49,7 +49,9 @@ Keep Steam open and signed in while you use it.
 
 ### Publishing
 
-* Pick the addon's file name and icon yourself. The desktop app fits oversized GIFs, JPGs and PNGs to the Workshop limit locally, including collection images. Choose an image, then crop it or adjust size and compression in **Icon options**. Click **Apply** to use the preview. The original file stays untouched.
+* Pick the addon's file name and icon yourself
+* Use a GIF, JPG or PNG that's over Steam's size limit. The app shrinks it on your PC and leaves the original alone. You
+  can also crop it or change its size and compression in **Icon options**. Collection images work the same way.
 * Format descriptions and changelogs with Steam's formatting tags (BBCode), and see how they'll look on Steam as you type
 * Save changelog templates, or import your addon's `README.md` or `CHANGELOG.md`
 * Translate the title and description into other Steam languages
@@ -123,8 +125,7 @@ Keep Steam open and signed in while you use it.
 ## Coming from gmpublisher?
 
 nwmpublisher started as a copy of [gmpublisher](https://github.com/WilliamVenner/gmpublisher) and still does everything
-it does. It installs next to gmpublisher, so you can keep both, and the first time it runs it can import your
-gmpublisher settings.
+it does. You can keep both installed, and [bring your settings over](#upgrading-from-gmpublisher).
 
 | | gmpublisher | nwmpublisher |
 | --- | --- | --- |
@@ -139,17 +140,16 @@ gmpublisher settings.
 
 ## Installation
 
-Download the latest release from the [releases page](https://github.com/DeisDev/nwmpublisher/releases).
-Keep Steam running and signed in when using Workshop features.
+Download the latest version from the [releases page](https://github.com/DeisDev/nwmpublisher/releases/latest).
 
 | Platform | Download | Install |
 | --- | --- | --- |
 | Windows 10/11 | `.msi` | Open the installer. |
 | Windows, portable | `x64_portable.zip` | Extract the whole ZIP, then run `nwmpublisher.exe` from the extracted folder. |
-| macOS 13.3+, Intel or Apple Silicon | Universal `.dmg` | Open the disk image, drag nwmpublisher into Applications, then launch it from there. |
+| macOS 13.3+, Intel or Apple Silicon | Universal `.dmg` | Open the disk image, drag nwmpublisher into Applications, then launch it from there. If macOS blocks it, go to **System Settings → Privacy & Security** and choose **Open Anyway**. |
 | Ubuntu 22.04+ / Debian 12+ | `amd64.deb` | In your download folder, run `sudo apt install ./nwmpublisher_*.deb`. |
 | Fedora | `x86_64.rpm` | In your download folder, run `sudo dnf install ./nwmpublisher-*.rpm`. |
-| Arch Linux | `x86_64.pkg.tar.zst` | In your download folder, run `sudo pacman -U ./nwmpublisher-bin-*.pkg.tar.zst`. |
+| Arch Linux (releases after 3.9.2) | `x86_64.pkg.tar.zst` | In your download folder, run `sudo pacman -U ./nwmpublisher-bin-*.pkg.tar.zst`. |
 | Other Linux / Steam Deck | `amd64.AppImage` | In the file's properties, allow it to run as a program, then open it. On Steam Deck, use Desktop Mode. |
 
 The portable Windows build shares settings with the installed app in `%APPDATA%\nwmpublisher`, but does not add
@@ -170,19 +170,18 @@ which most Windows PCs already have. Windows is the main development and testing
 
 ### Upgrading from gmpublisher
 
-On Windows, nwmpublisher installs separately and leaves gmpublisher installed, so you can use both.
-
-On first launch, nwmpublisher finds your gmpublisher settings and offers to import them (destinations, local addon
-paths and preferences), then restarts with them applied.
+The first time you open nwmpublisher, it looks for your gmpublisher settings and offers to import them (destinations,
+local addon paths and preferences). It restarts once to apply them. Installing nwmpublisher doesn't remove gmpublisher.
 
 To move them yourself instead, copy `settings.json` from the old `gmpublisher` folder into the `nwmpublisher` folder
 in your config directory (`%APPDATA%` on Windows, `~/.config` on Linux, `~/Library/Application Support` on macOS).
 
 ### Nightly builds
 
-[Nightly builds](https://github.com/DeisDev/nwmpublisher/releases/tag/nightly) are built each night from the newest
-changes, when there are any, and may have bugs. A nightly build is a separate app, nwmpublisher-nightly: it installs
-alongside the stable app, keeps its own settings, and tells you when a newer nightly is out.
+[Nightly builds](https://github.com/DeisDev/nwmpublisher/releases/tag/nightly) let you try changes before they're
+released, so they may have bugs. A new one comes out each night if anything changed. It's a separate app called
+nwmpublisher-nightly, which installs alongside the stable app, keeps its own settings, and tells you when a newer
+nightly is out.
 
 Nightly downloads are a Windows `.msi` or portable `.zip`, a universal macOS `.dmg`, and a Linux `.AppImage`.
 Choose **Nightly** when you report a problem.
@@ -248,7 +247,7 @@ pass new ones. It prints the item's link when done. If Steam doesn't confirm the
 the app to review it before trying again.
 
 `--list` prints each file's size in bytes and path. `--info` prints the title, type, tags, file
-count, and size.
+count, and size in bytes, plus the Workshop ID if it's known.
 
 ### Scripts
 
