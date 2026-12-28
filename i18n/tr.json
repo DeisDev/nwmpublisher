@@ -875,6 +875,8 @@
 
 		"extraction": {
 			"title": "Çıkarma",
+			"open_extensions": "Çıkardıktan sonra bu dosya türlerini de aç",
+			"open_extensions_tooltip": "Tek dosyalar içindir, örneğin: lua, vmf. Metinler, resimler, sesler ve yazı tipleri her zaman açılır; diğer türler klasöründe gösterilir. lua veya exe gibi bazı türleri açmak onları çalıştırabilir, bu yüzden yalnızca güvendiğiniz türleri ekleyin.",
 			"workshop_title": "Atölye klasör adlarını kullan",
 			"workshop_title_tooltip": "Yeni eklenti klasörlerini “Başlık [123456789]” gibi adlandır.",
 			"workshop_metadata": "Atölye meta verilerini kaydet",

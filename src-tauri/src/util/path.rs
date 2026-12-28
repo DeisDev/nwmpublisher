@@ -224,7 +224,11 @@ pub fn open_file_location<P: AsRef<Path>>(path: P) {
 
 	if (|| {
 		#[cfg(target_os = "windows")]
-		return std::process::Command::new("explorer").arg(format!("/select,{}", path.display())).spawn();
+		{
+			use std::os::windows::process::CommandExt;
+			// Explorer splits its arguments on commas, so the path needs its own quotes.
+			return std::process::Command::new("explorer").raw_arg(format!("/select,\"{}\"", path.display())).spawn();
+		}
 
 		#[cfg(target_os = "macos")]
 		return std::process::Command::new("open").arg("-R").arg(&path).spawn();

@@ -875,6 +875,8 @@
 
 		"extraction": {
 			"title": "Wypakowywanie",
+			"open_extensions": "Otwieraj też te typy plików po wypakowaniu",
+			"open_extensions_tooltip": "Dotyczy pojedynczych plików, na przykład: lua, vmf. Teksty, obrazy, dźwięki i czcionki zawsze się otwierają, a inne typy są pokazywane w folderze. Otwarcie niektórych typów, takich jak lua lub exe, może je uruchomić, więc dodawaj tylko te, którym ufasz.",
 			"workshop_title": "Używaj nazw folderów z Warsztatu",
 			"workshop_title_tooltip": "Nazywaj nowe foldery dodatków w stylu „Tytuł [123456789]”.",
 			"workshop_metadata": "Zapisuj metadane Warsztatu",

@@ -875,6 +875,8 @@
 
 		"extraction": {
 			"title": "Extração",
+			"open_extensions": "Abrir também estes tipos de arquivo após a extração",
+			"open_extensions_tooltip": "Para arquivos individuais, por exemplo: lua, vmf. Textos, imagens, sons e fontes sempre abrem; outros tipos são mostrados na pasta. Abrir alguns tipos, como lua ou exe, pode executá-los, então adicione apenas os que você confia.",
 			"workshop_title": "Usar nomes de pasta da Oficina",
 			"workshop_title_tooltip": "Nomeia novas pastas de addon como “Título [123456789]”.",
 			"workshop_metadata": "Salvar metadados da Oficina",

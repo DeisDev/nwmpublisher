@@ -384,6 +384,8 @@ pub struct Settings {
 	pub destinations: Vec<PathBuf>,
 	pub create_folder_on_extract: bool,
 	pub open_folder_after_extract: bool,
+	/// Lowercase, without the dot, on top of the types that always open.
+	pub open_extracted_extensions: Vec<String>,
 	pub extract_workshop_title: bool,
 	pub extract_workshop_metadata: bool,
 	pub extract_metadata_filename: String,
@@ -471,6 +473,7 @@ impl Default for Settings {
 			destinations: Vec::new(),
 			create_folder_on_extract: true,
 			open_folder_after_extract: true,
+			open_extracted_extensions: Vec::new(),
 			extract_workshop_title: false,
 			extract_workshop_metadata: false,
 			extract_metadata_filename: DEFAULT_METADATA_FILE_NAME.to_owned(),
@@ -1320,6 +1323,16 @@ mod tests {
 		assert!(defaults.show_news);
 		let settings = super::patched_settings(&defaults, serde_json::from_value(serde_json::json!({"show_news": false})).unwrap()).unwrap();
 		assert!(!serde_json::from_value::<Settings>(serde_json::to_value(settings).unwrap()).unwrap().show_news);
+	}
+
+	#[test]
+	fn extra_file_types_to_open_default_to_none_and_round_trip() {
+		let defaults: Settings = serde_json::from_str(r#"{"sounds":false}"#).unwrap();
+		assert!(defaults.open_extracted_extensions.is_empty());
+		let patch = serde_json::json!({"open_extracted_extensions": ["lua", "vmf"]});
+		let settings = super::patched_settings(&defaults, serde_json::from_value(patch).unwrap()).unwrap();
+		let loaded: Settings = serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
+		assert_eq!(loaded.open_extracted_extensions, ["lua", "vmf"]);
 	}
 
 	#[test]

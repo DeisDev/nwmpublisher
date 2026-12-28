@@ -875,6 +875,8 @@
 
 		"extraction": {
 			"title": "Uitpakken",
+			"open_extensions": "Deze bestandstypen ook openen na uitpakken",
+			"open_extensions_tooltip": "Voor losse bestanden, bijvoorbeeld: lua, vmf. Tekst, afbeeldingen, geluiden en lettertypen worden altijd geopend; andere typen worden in hun map getoond. Sommige typen, zoals lua of exe, kunnen bij het openen worden uitgevoerd. Voeg dus alleen typen toe die je vertrouwt.",
 			"workshop_title": "Workshop-mapnamen gebruiken",
 			"workshop_title_tooltip": "Geef nieuwe addonmappen een naam als “Titel [123456789]”.",
 			"workshop_metadata": "Workshop-metadata opslaan",

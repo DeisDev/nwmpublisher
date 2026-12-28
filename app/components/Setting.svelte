@@ -32,7 +32,7 @@
 		};
 	}
 
-	let prevVal = type === 'number' ? String(value ?? '') : '';
+	let prevVal = String(value ?? '');
 
 	function browse() {
 		const input = this.parentNode.querySelector(':scope > input');

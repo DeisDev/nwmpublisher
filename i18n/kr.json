@@ -875,6 +875,8 @@
 
 		"extraction": {
 			"title": "추출",
+			"open_extensions": "추출 후 이 파일 형식도 열기",
+			"open_extensions_tooltip": "파일을 하나씩 추출할 때 적용됩니다. 예: lua, vmf. 텍스트, 이미지, 소리, 글꼴은 항상 열리고 다른 형식은 폴더에 표시됩니다. lua나 exe 같은 일부 형식은 열면 실행될 수 있으므로 신뢰하는 형식만 추가하세요.",
 			"workshop_title": "창작마당 폴더 이름 사용",
 			"workshop_title_tooltip": "새 애드온 폴더 이름을 “제목 [123456789]”처럼 지정합니다.",
 			"workshop_metadata": "창작마당 메타데이터 저장",

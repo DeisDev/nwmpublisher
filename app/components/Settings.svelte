@@ -128,6 +128,13 @@
 		saveSettings({ extract_metadata_filename: name }).then(() => AppSettings.extract_metadata_filename = name, () => {});
 	}
 
+	function changeOpenedExtensions() {
+		const extensions = this.value.toLowerCase().split(/[\s,;]+/).map(extension => extension.replace(/^\*?\./, '')).filter(Boolean);
+		AppSettings.open_extracted_extensions = [...new Set(extensions)];
+		this.value = AppSettings.open_extracted_extensions.join(', ');
+		saveSettings({ open_extracted_extensions: AppSettings.open_extracted_extensions }).catch(() => {});
+	}
+
 	const addonDeleteModes = [
 		['ask', ['settings.installed.delete_ask']],
 		['trash', ['cleaner_trash']],
@@ -184,6 +191,7 @@
 		{:else if activeItem === 'extraction'}
 			<Setting {afterChange} id="extract_overwrite_mode" type="select" value={AppSettings.extract_overwrite_mode} choices={extractOverwriteModes} tooltip={$_('settings.extract_overwrite_mode.tooltip')}>{$_('settings.extract_overwrite_mode.extract_overwrite_mode')}</Setting>
 			<Setting {afterChange} id="open_folder_after_extract" type="bool" value={AppSettings.open_folder_after_extract} tooltip={$_('settings.general.open_folder_after_extract_tooltip')}>{$_('settings.general.open_folder_after_extract')}</Setting>
+			<Setting afterChange={changeOpenedExtensions} id="open_extracted_extensions" type="text" value={AppSettings.open_extracted_extensions.join(', ')} tooltip={$_('settings.extraction.open_extensions_tooltip')}>{$_('settings.extraction.open_extensions')}</Setting>
 			<Setting {afterChange} id="extract_workshop_title" type="bool" value={AppSettings.extract_workshop_title} tooltip={$_('settings.extraction.workshop_title_tooltip')}>{$_('settings.extraction.workshop_title')}</Setting>
 			<Setting afterChange={changeSaveMetadata} id="extract_workshop_metadata" type="bool" value={saveMetadata} tooltip={$_('settings.extraction.workshop_metadata_tooltip')}>{$_('settings.extraction.workshop_metadata')}</Setting>
 			<Setting afterChange={changeMetadataName} id="extract_metadata_filename" type="text" value={AppSettings.extract_metadata_filename} disabled={!saveMetadata}>{$_('settings.extraction.metadata_filename')}</Setting>

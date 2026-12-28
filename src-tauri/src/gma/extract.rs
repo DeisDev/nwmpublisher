@@ -15,6 +15,17 @@ use serde::{Deserialize, Serialize};
 
 pub const ENTRY_PREVIEW_DIR: &str = "nwmpublisher";
 
+/// File types that open in a viewer. Archives come from strangers, so anything a default app could run stays out, including .lua, which Lua installers register to run.
+const VIEWABLE_EXTENSIONS: &[&str] = &[
+	"txt", "json", "csv", "xml", "properties", "vmt", "vtf", "png", "jpg", "jpeg", "gif", "webp", "bmp", "wav", "mp3", "ogg", "ttf", "otf",
+];
+
+fn opens_after_extraction(path: &Path, extra: &[String]) -> bool {
+	path.extension()
+		.and_then(|extension| extension.to_str())
+		.is_some_and(|extension| VIEWABLE_EXTENSIONS.iter().copied().chain(extra.iter().map(String::as_str)).any(|allowed| extension.eq_ignore_ascii_case(allowed)))
+}
+
 pub static THREAD_POOL: std::sync::LazyLock<ThreadPool> =
 	std::sync::LazyLock::new(|| rayon::ThreadPoolBuilder::new().num_threads(app_data!().settings.read().performance().extraction_jobs).build().unwrap());
 
@@ -303,7 +314,11 @@ impl GMAFile {
 		match &result {
 			Ok(extracted) => {
 				transaction.finished(extracted.path.clone());
-				if open && (single.is_some() || app_data!().settings.read().open_folder_after_extract) { crate::path::open(&extracted.path); }
+				if open && single.is_some() && !opens_after_extraction(&extracted.path, &app_data!().settings.read().open_extracted_extensions) {
+					crate::path::open_file_location(&extracted.path);
+				} else if open && (single.is_some() || app_data!().settings.read().open_folder_after_extract) {
+					crate::path::open(&extracted.path);
+				}
 			}
 			Err(GMAError::Cancelled) => transaction.cancelled(),
 			Err(error) => transaction.error(error.to_string(), turbonone!()),
@@ -455,6 +470,20 @@ mod tests {
 			spool: None,
 		};
 		(gma, root)
+	}
+
+	#[test]
+	fn only_viewable_and_chosen_files_open_after_extraction() {
+		for path in ["data_static/notes.txt", "materials/a.PNG", "sound/a.b.ogg"] {
+			assert!(opens_after_extraction(Path::new(path), &[]), "{path}");
+		}
+		for path in ["a.exe", "a.png.exe", "a.BAT", "a.lnk", "a.html", "a.desktop", "lua/a.lua", "txt", ".txt", "a.txt/run"] {
+			assert!(!opens_after_extraction(Path::new(path), &[]), "{path}");
+		}
+		let extra = ["lua".to_owned()];
+		assert!(opens_after_extraction(Path::new("lua/a.LUA"), &extra));
+		assert!(opens_after_extraction(Path::new("a.txt"), &extra));
+		assert!(!opens_after_extraction(Path::new("a.lua.exe"), &extra));
 	}
 
 	#[test]

@@ -875,6 +875,8 @@
 
 		"extraction": {
 			"title": "Extraktion",
+			"open_extensions": "Diese Dateitypen nach dem Extrahieren auch öffnen",
+			"open_extensions_tooltip": "Für einzelne Dateien, zum Beispiel: lua, vmf. Texte, Bilder, Töne und Schriften werden immer geöffnet, andere Typen in ihrem Ordner angezeigt. Manche Typen wie lua oder exe können beim Öffnen ausgeführt werden. Füge daher nur Typen hinzu, denen du vertraust.",
 			"workshop_title": "Workshop-Ordnernamen verwenden",
 			"workshop_title_tooltip": "Neue Addon-Ordner wie „Titel [123456789]“ benennen.",
 			"workshop_metadata": "Workshop-Metadaten speichern",

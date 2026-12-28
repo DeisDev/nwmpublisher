@@ -875,6 +875,8 @@
 
 		"extraction": {
 			"title": "Extraction",
+			"open_extensions": "Ouvrir aussi ces types de fichiers après l’extraction",
+			"open_extensions_tooltip": "Pour les fichiers seuls, par exemple : lua, vmf. Les textes, images, sons et polices s’ouvrent toujours ; les autres types sont affichés dans leur dossier. Ouvrir certains types, comme lua ou exe, peut les exécuter : n’ajoutez que ceux auxquels vous faites confiance.",
 			"workshop_title": "Utiliser les noms de dossier Workshop",
 			"workshop_title_tooltip": "Nommer les nouveaux dossiers d’addons comme « Titre [123456789] ».",
 			"workshop_metadata": "Enregistrer les métadonnées Workshop",

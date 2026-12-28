@@ -875,6 +875,8 @@
 
 		"extraction": {
 			"title": "解压",
+			"open_extensions": "解压后也打开这些文件类型",
+			"open_extensions_tooltip": "适用于单个文件，例如：lua, vmf。文本、图片、声音和字体始终会打开，其他类型会在文件夹中显示。打开 lua 或 exe 等类型可能会运行它们，因此请只添加你信任的类型。",
 			"workshop_title": "使用创意工坊文件夹名称",
 			"workshop_title_tooltip": "将新模组文件夹命名为“标题 [123456789]”。",
 			"workshop_metadata": "保存创意工坊元数据",

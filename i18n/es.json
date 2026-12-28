@@ -875,6 +875,8 @@
 
 		"extraction": {
 			"title": "Extracción",
+			"open_extensions": "Abrir también estos tipos de archivo tras extraerlos",
+			"open_extensions_tooltip": "Para archivos sueltos, por ejemplo: lua, vmf. Los textos, imágenes, sonidos y fuentes siempre se abren; los demás tipos se muestran en su carpeta. Abrir algunos tipos, como lua o exe, puede ejecutarlos, así que añade solo los que consideres de confianza.",
 			"workshop_title": "Usar nombres de carpeta del Workshop",
 			"workshop_title_tooltip": "Nombra las carpetas de los addons nuevos como “Título [123456789]”.",
 			"workshop_metadata": "Guardar metadatos del Workshop",

@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Extracting a single file no longer runs programs or scripts; it shows them in their folder instead. Choose more file types to open in Settings > Extraction.
 - Update dependencies to fix security vulnerabilities. (Not that they would affect this app anyways)
 
 ## [3.9.2] - 2026-12-16
