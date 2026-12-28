@@ -1,7 +1,7 @@
 <script>
 	import { _ } from 'svelte-i18n';
 	import { invoke } from '@tauri-apps/api/core';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount, tick } from 'svelte';
 	import Eye from '@lucide/svelte/icons/eye';
 	import Modal from './Modal.svelte';
 	import Loading from './Loading.svelte';
@@ -16,6 +16,13 @@
 	let error = null;
 	let destroyed = false;
 	onDestroy(() => destroyed = true);
+
+	// Pressing Space again closes the quick look, so focus starts on Close instead of the image.
+	let closeButton;
+	onMount(async () => {
+		await tick();
+		closeButton?.focus();
+	});
 
 	invoke('browse_item', { reference: String(workshop.id) }).then(result => {
 		if (!destroyed) details = result;
@@ -52,7 +59,7 @@
 			{/if}
 		</div>
 		<div class="actions">
-			<button type="button" on:click={onClose}>{$_('close')}</button>
+			<button type="button" bind:this={closeButton} on:click={onClose}>{$_('close')}</button>
 			<button type="button" class="primary" on:click={onOpen}><Eye size="1rem"/>{$_('open')}</button>
 		</div>
 	</div>

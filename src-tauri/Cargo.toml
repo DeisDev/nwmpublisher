@@ -30,7 +30,7 @@ xz2 = "0.1.7"
 dunce = "1.0.1"
 dirs = "7.0.0"
 anyhow = "1.0.40"
-image = { version = "0.25.10", default-features = false, features = ["gif", "jpeg", "png", "rayon"] }
+image = { version = "0.25.10", default-features = false, features = ["gif", "jpeg", "png", "rayon", "webp"] }
 base64 = "0.23.1"
 atomic_refcell = "0.1.7"
 thiserror = "2.0.21"

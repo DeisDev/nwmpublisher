@@ -25,3 +25,9 @@ export function formatDate(unix, selectedLocale = get(locale)) {
 	const dateLocale = selectedLocale === 'kr' ? 'ko' : (selectedLocale ?? 'en');
 	return new Intl.DateTimeFormat(dateLocale, { dateStyle: 'medium' }).format(new Date(unix * 1000));
 }
+
+/** Month and day, for tight spaces next to text that already gives the year. */
+export function formatShortDate(unix, selectedLocale = get(locale)) {
+	const dateLocale = selectedLocale === 'kr' ? 'ko' : (selectedLocale ?? 'en');
+	return new Intl.DateTimeFormat(dateLocale, { month: 'short', day: 'numeric' }).format(new Date(unix * 1000));
+}

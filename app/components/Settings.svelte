@@ -210,6 +210,7 @@
 		{:else if activeItem === 'appearance'}
 			<Setting id="theme" type="select" value={AppSettings.theme} choices={themes} afterChange={chooseTheme}>{$_('settings.theme.theme')}</Setting>
 			<Setting id="size_unit" type="select" value={AppSettings.size_unit} choices={sizeUnits} {afterChange}>{$_('settings.size_unit.label')}</Setting>
+			<Setting {afterChange} id="show_news" type="bool" value={AppSettings.show_news}>{$_('settings.show_news')}</Setting>
 			<Setting afterChange={changeCustomColor} id="color_neutral" type="color" value={AppSettings.color_neutral}>{$_('settings.accessibility.color_neutral')}</Setting>
 			<Setting afterChange={changeCustomColor} id="color_success" type="color" value={AppSettings.color_success}>{$_('settings.accessibility.color_success')}</Setting>
 			<Setting afterChange={changeCustomColor} id="color_error" type="color" value={AppSettings.color_error}>{$_('settings.accessibility.color_error')}</Setting>

@@ -2,11 +2,17 @@
 	import { _ } from 'svelte-i18n';
 	import Play from '@lucide/svelte/icons/play';
 	import BBCodeWidget from './BBCodeWidget.svelte';
+	import { imageMenu, viewImages } from '../image-viewer.js';
 
 	export let media = [];
 
 	let shown = 0;
 	$: current = media[Math.min(shown, media.length - 1)];
+
+	function enlarge() {
+		const images = media.filter(item => item.type === 'image');
+		viewImages(images.map(item => item.value), images.indexOf(current));
+	}
 </script>
 
 <div class="gallery">
@@ -16,7 +22,7 @@
 		{:else if current.type === 'youtube'}
 			<BBCodeWidget widget={{ type: 'youtube', src: 'https://www.youtube.com/embed/' + current.value }} href={'https://www.youtube.com/watch?v=' + current.value}/>
 		{:else}
-			<img src={current.value} alt=""/>
+			<button type="button" class="enlarge" aria-label={$_('image_enlarge')} use:imageMenu={current.value} on:click={enlarge}><img src={current.value} alt=""/></button>
 		{/if}
 	</div>
 	{#if media.length > 1}
@@ -49,6 +55,21 @@
 		max-width: 100%;
 		max-height: 100%;
 		object-fit: contain;
+	}
+	.enlarge {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		height: 100%;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: zoom-in;
+	}
+	.enlarge:focus-visible {
+		outline: 2px solid var(--text);
+		outline-offset: -2px;
 	}
 	.stage :global(.widget), .stage :global(iframe) {
 		width: 100%;

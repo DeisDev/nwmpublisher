@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Crop, preview and automatically fit GIF, JPG and PNG icons to the Workshop size limit.
 - Choose decimal (GB) or binary (GiB) units for file sizes and download speeds.
 - Download an installable Arch Linux package from GitHub Releases.
+- See the latest Garry's Mod news in the sidebar, or turn it off in Settings > Appearance.
+- Click a Workshop screenshot or description image to enlarge it, zoom in and browse the rest; right-click to copy or save it.
+
+### Changed
+
+- Search, sort and filter files in the Addon Cleaner, and keep cleaning without scanning again.
 
 ### Fixed
 

@@ -406,6 +406,7 @@ pub struct Settings {
 	pub browse_filters_open: bool,
 	pub addon_card_size: u16,
 	pub animate_previews_on_hover: bool,
+	pub show_news: bool,
 	pub upscale_addon_icon: bool,
 	pub workshop_update_mode: WorkshopUpdateMode,
 	pub open_workshop_after_publish: bool,
@@ -499,6 +500,7 @@ impl Default for Settings {
 			browse_filters_open: true,
 			addon_card_size: ADDON_CARD_SIZE_DEFAULT,
 			animate_previews_on_hover: false,
+			show_news: true,
 			upscale_addon_icon: true,
 			workshop_update_mode: WorkshopUpdateMode::Description,
 			open_workshop_after_publish: true,
@@ -1304,6 +1306,14 @@ mod tests {
 		assert!(!settings.sounds);
 		assert!(!settings.create_folder_on_extract);
 		assert_eq!(settings.ignore_globs, vec!["*.bak"]);
+	}
+
+	#[test]
+	fn news_shows_by_default_and_preserves_opt_out() {
+		let defaults: Settings = serde_json::from_str(r#"{"sounds":false}"#).unwrap();
+		assert!(defaults.show_news);
+		let settings = super::patched_settings(&defaults, serde_json::from_value(serde_json::json!({"show_news": false})).unwrap()).unwrap();
+		assert!(!serde_json::from_value::<Settings>(serde_json::to_value(settings).unwrap()).unwrap().show_news);
 	}
 
 	#[test]

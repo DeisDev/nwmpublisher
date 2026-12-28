@@ -1,10 +1,12 @@
 <script>
 	import { _ } from 'svelte-i18n';
+	import { setContext } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import { taskError } from '../transactions.js';
 	import { openInBrowse } from '../browse.js';
 
 	export let href;
+	setContext('bbcode-link', true);
 
 	async function follow(event) {
 		if (event.type === 'auxclick' && event.button !== 1) return;

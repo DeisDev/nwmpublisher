@@ -97,8 +97,10 @@
 	import Logo from './Logo.svelte';
 	import GitHubStar from './GitHubStar.svelte';
 	import ReportProblem from './ReportProblem.svelte';
+	import News from './News.svelte';
 	import { browseOrigin, browseRequest } from '../browse.js';
 	import { collections, ensureCollections } from '../collections.js';
+	import { settings } from '../settings.js';
 	import { installedAddonsCount, myWorkshopCount } from '../steam';
 
 	function selectPage(page) {
@@ -111,17 +113,20 @@
 		<SidebarItem {activeItem} id={i} click={selectPage} jobs={choice.jobs} count={choice.count}>{$_(choice.name)}</SidebarItem>
 	{/each}
 
-	<div id="credits" slot="footer">
-		<div class="identity">
-			<Logo/>
-			<div>
-				<strong>{AppData.name}</strong> <span>v{AppData.version}</span>
-				<div>{$_('nav_credit', { values: { author: 'DeisDev "CatSniffer"' } })}</div>
+	<svelte:fragment slot="footer">
+		{#if $settings.show_news}<News/>{/if}
+		<div id="credits">
+			<div class="identity">
+				<Logo/>
+				<div>
+					<strong>{AppData.name}</strong> <span>v{AppData.version}</span>
+					<div>{$_('nav_credit', { values: { author: 'DeisDev "CatSniffer"' } })}</div>
+				</div>
 			</div>
+			<ReportProblem/>
+			<GitHubStar/>
 		</div>
-		<ReportProblem/>
-		<GitHubStar/>
-	</div>
+	</svelte:fragment>
 </Sidebar>
 
 <style>

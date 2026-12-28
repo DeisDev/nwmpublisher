@@ -11,9 +11,11 @@
 	import AddToCollection from './components/AddToCollection.svelte';
 	import SubscriptionPrompt from './components/SubscriptionPrompt.svelte';
 	import AppPrompt from './components/AppPrompt.svelte';
+	import ImageViewer from './components/ImageViewer.svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import { onMount } from 'svelte';
 	import { Transaction } from './transactions.js';
+	import { imageViewer } from './image-viewer.js';
 	import { publisherPresence, settingsPresence, updateDiscordPresence } from './discord.js';
 
 	$: updateDiscordPresence($settingsPresence ? 'settings' : $publisherPresence ?? $pages[$activeItem].name, $_);
@@ -67,6 +69,7 @@
 
 	<SubscriptionPrompt/>
 	<AppPrompt/>
+	{#if $imageViewer}<ImageViewer/>{/if}
 
 </main>
 

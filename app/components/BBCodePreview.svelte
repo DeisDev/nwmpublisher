@@ -28,11 +28,9 @@
 	{:else if node.tag === 'url'}
 		{@const widget = widgets && node.automatic && node.href ? bbcodeWidget(node.href) : null}
 		{#if node.image}
-			<BBCodeLink href={node.href}>
-				<BBCodeImage source={node.href} sourceStart={sourceMap ? node.start : undefined}>
-					<svelte:self nodes={node.children} {sourceMap} {steam}/>
-				</BBCodeImage>
-			</BBCodeLink>
+			<BBCodeImage source={node.href} sourceStart={sourceMap ? node.start : undefined}>
+				<BBCodeLink href={node.href}><svelte:self nodes={node.children} {sourceMap} {steam}/></BBCodeLink>
+			</BBCodeImage>
 		{:else if widget}
 			<BBCodeWidget {widget} href={node.href} sourceStart={sourceMap ? node.start : undefined}/>
 		{:else if node.href}

@@ -50,6 +50,8 @@ pub mod webview;
 mod cli;
 mod commands;
 mod discord;
+mod news;
+mod remote_images;
 #[cfg(windows)]
 mod updater;
 

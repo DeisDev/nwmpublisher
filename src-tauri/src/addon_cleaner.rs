@@ -807,7 +807,7 @@ pub async fn clean_addons(
 ) -> Result<CleanResult, CleanerError> {
 	let result = tauri::async_runtime::spawn_blocking(move || {
 		let mut progress = Progress::new(on_progress);
-		let mut scan = SCAN.try_lock().ok_or_else(|| CleanerError::new("cleaner_error_busy"))?;
+		let scan = SCAN.try_lock().ok_or_else(|| CleanerError::new("cleaner_error_busy"))?;
 		let snapshot = scan.as_ref().ok_or_else(|| CleanerError::new("cleaner_error_scan"))?;
 		let files = selected_files(snapshot, &scan_id, &selected)?;
 		let owner = account()?;
@@ -843,7 +843,6 @@ pub async fn clean_addons(
 			}
 			Ok(Removal::Delete)
 		});
-		*scan = None;
 		if !result.removed.is_empty() {
 			crate::commands::free_caches();
 			webview_emit!("InstalledAddonsRefreshed");
