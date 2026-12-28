@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.10.0] - 2026-12-28
+
 ### Added
 
 - See changes since your version, skip updates and install Windows updates from the app.
@@ -29,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Stop the window from growing a little each time the app opens.
+- Open addons that have harmless extra data at the end of the file instead of calling them corrupted.
 - Keep the Steam avatar tooltip next to the icon when the publisher opens.
 
 ### Security
