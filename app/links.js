@@ -19,6 +19,8 @@ const KNOWN_SITES = [
 	'imgur.com', 'gyazo.com', 'ibb.co', 'imgbb.com', 'postimg.cc', 'postimages.org', 'giphy.com', 'tenor.com', 'pastebin.com',
 	// Support pages
 	'patreon.com', 'ko-fi.com', 'buymeacoffee.com', 'boosty.to', 'paypal.com', 'paypal.me',
+	// My personal sites
+	'catsniffer.com',
 	// Reference
 	'wikipedia.org', 'fandom.com', 'creativecommons.org',
 ];
