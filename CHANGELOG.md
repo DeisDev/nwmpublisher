@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Download an installable Arch Linux package from GitHub Releases.
 - See the latest Garry's Mod news in the sidebar, or turn it off in Settings > Appearance.
 - Click a Workshop screenshot or description image to enlarge it, zoom in and browse the rest; right-click to copy or save it.
+- Ask before opening links to unknown sites in descriptions, with an option to trust a site or turn this off in Settings.
 
 ### Changed
 

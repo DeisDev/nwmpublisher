@@ -4,6 +4,7 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import { taskError } from '../transactions.js';
 	import { openInBrowse } from '../browse.js';
+	import { confirmLink } from '../links.js';
 
 	export let href;
 	setContext('bbcode-link', true);
@@ -12,6 +13,7 @@
 		if (event.type === 'auxclick' && event.button !== 1) return;
 		event.preventDefault();
 		if (openInBrowse(href, event.currentTarget)) return;
+		if (!await confirmLink(href)) return;
 		try {
 			await invoke('open_url', { url: href });
 		} catch (reason) {

@@ -411,6 +411,8 @@ pub struct Settings {
 	pub workshop_update_mode: WorkshopUpdateMode,
 	pub open_workshop_after_publish: bool,
 	pub open_workshop_pages_in_app: bool,
+	pub confirm_external_links: bool,
+	pub trusted_link_hosts: Vec<String>,
 	pub github_star_prompt_seen: bool,
 	pub ignored_update_version: Option<String>,
 	pub changelogs: ChangelogSettings,
@@ -505,6 +507,8 @@ impl Default for Settings {
 			workshop_update_mode: WorkshopUpdateMode::Description,
 			open_workshop_after_publish: true,
 			open_workshop_pages_in_app: true,
+			confirm_external_links: true,
+			trusted_link_hosts: Vec::new(),
 			github_star_prompt_seen: false,
 			ignored_update_version: None,
 			changelogs: ChangelogSettings::default(),
@@ -631,6 +635,8 @@ impl Settings {
 		self.my_workshop_local_paths.retain(|_, dir| dir.is_absolute() && dir.is_dir());
 		let mut mirrors = HashSet::new();
 		self.collections_mirrors.retain(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()) && mirrors.insert(id.clone()));
+		let mut hosts = HashSet::new();
+		self.trusted_link_hosts.retain(|host| !host.is_empty() && hosts.insert(host.clone()));
 		let mut columns = HashSet::new();
 		self.browse_columns.retain(|column| columns.insert(*column));
 		self.addon_card_size = self.addon_card_size.clamp(ADDON_CARD_SIZE_MIN, ADDON_CARD_SIZE_MAX);
@@ -1314,6 +1320,19 @@ mod tests {
 		assert!(defaults.show_news);
 		let settings = super::patched_settings(&defaults, serde_json::from_value(serde_json::json!({"show_news": false})).unwrap()).unwrap();
 		assert!(!serde_json::from_value::<Settings>(serde_json::to_value(settings).unwrap()).unwrap().show_news);
+	}
+
+	#[test]
+	fn unknown_links_ask_by_default_and_trusted_sites_round_trip() {
+		let defaults: Settings = serde_json::from_str(r#"{"sounds":false}"#).unwrap();
+		assert!(defaults.confirm_external_links);
+		assert!(defaults.trusted_link_hosts.is_empty());
+		let patch = serde_json::json!({"confirm_external_links": false, "trusted_link_hosts": ["example.com", "", "example.com"]});
+		let mut settings = super::patched_settings(&defaults, serde_json::from_value(patch).unwrap()).unwrap();
+		settings.sanitize();
+		let loaded: Settings = serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
+		assert!(!loaded.confirm_external_links);
+		assert_eq!(loaded.trusted_link_hosts, ["example.com"]);
 	}
 
 	#[test]

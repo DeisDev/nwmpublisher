@@ -11,6 +11,7 @@
 	import AddToCollection from './components/AddToCollection.svelte';
 	import SubscriptionPrompt from './components/SubscriptionPrompt.svelte';
 	import AppPrompt from './components/AppPrompt.svelte';
+	import LinkPrompt from './components/LinkPrompt.svelte';
 	import ImageViewer from './components/ImageViewer.svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import { onMount } from 'svelte';
@@ -69,6 +70,7 @@
 
 	<SubscriptionPrompt/>
 	<AppPrompt/>
+	<LinkPrompt/>
 	{#if $imageViewer}<ImageViewer/>{/if}
 
 </main>

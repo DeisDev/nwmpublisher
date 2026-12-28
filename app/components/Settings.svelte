@@ -3,6 +3,7 @@
 	import { getLocaleFromNavigator, _ } from 'svelte-i18n';
 	import Gear from '@lucide/svelte/icons/settings';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
+	import X from '@lucide/svelte/icons/x';
 	import { taskError } from '../transactions.js';
 	import Modal from './Modal.svelte';
 	import Sidebar from './Sidebar.svelte';
@@ -14,6 +15,7 @@
 	import { applyTheme } from '../theme';
 	import { saveSettings, settingsSave, settings } from '../settings.js';
 	import { settingsPresence } from '../discord.js';
+	import { forgetLinkHost } from '../links.js';
 	import { onDestroy } from 'svelte';
 
 	let discordConfigured = null;
@@ -164,6 +166,17 @@
 					{#if discordConfigured === false}<p class="discord-unavailable">{$_('discord.not_configured')}</p>{/if}
 					<Setting {afterChange} id="open_workshop_pages_in_app" type="bool" value={AppSettings.open_workshop_pages_in_app} tooltip={$_('settings.general.open_workshop_pages_in_app_tooltip')}>{$_('settings.general.open_workshop_pages_in_app')}</Setting>
 					<Setting {afterChange} id="open_workshop_after_publish" type="bool" value={AppSettings.open_workshop_after_publish}>{$_('settings.general.open_workshop_after_publish')}</Setting>
+					<Setting {afterChange} id="confirm_external_links" type="bool" value={AppSettings.confirm_external_links} tooltip={$_('settings.general.confirm_external_links_tooltip')}>{$_('settings.general.confirm_external_links')}</Setting>
+					{#if $settings.trusted_link_hosts.length}
+						<div class="trusted-links">
+							<h3 id="trusted-links">{$_('settings.general.trusted_link_hosts')}</h3>
+							<ul class="scrollbar" aria-labelledby="trusted-links">
+								{#each $settings.trusted_link_hosts as host (host)}
+									<li><span>{host}</span><button type="button" aria-label={$_('external_link_forget', { values: { host } })} use:tippy={$_('external_link_forget', { values: { host } })} on:click={() => forgetLinkHost(host)}><X size="1rem"/></button></li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
 					<Setting {afterChange} id="animate_previews_on_hover" type="bool" value={AppSettings.animate_previews_on_hover} tooltip={$_('settings.general.animate_previews_on_hover_tooltip')}>{$_('settings.general.animate_previews_on_hover')}</Setting>
 				</div>
 				<div>{$_('open_count', { values: { count: AppData.open_count } })}</div>
@@ -244,6 +257,15 @@
 	h3 { margin: 0 0 1.25rem; font-size: .95rem; }
 	.discord-unavailable { color: var(--text-muted); font-size: .8rem; margin: -.5rem 0 1rem; }
 	.note { color: var(--text-muted); font-size: .8rem; margin: -.75rem 0 1.25rem; }
+	.trusted-links { margin-bottom: 1.5rem; }
+	.trusted-links h3 { margin-bottom: .6rem; font-size: .85rem; font-weight: 400; color: var(--text-muted); }
+	.trusted-links ul { max-height: 10rem; margin: 0; padding: 0; overflow-y: auto; border: 1px solid var(--border); border-radius: 4px; list-style: none; font-size: .85rem; }
+	.trusted-links li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem .4rem; padding-inline-start: .75rem; }
+	.trusted-links li + li { border-top: 1px solid var(--border); }
+	.trusted-links li span { min-width: 0; overflow-wrap: anywhere; }
+	.trusted-links button { flex-shrink: 0; padding: .3rem; border: 0; border-radius: 4px; background: none; color: var(--text-muted); line-height: 0; cursor: pointer; }
+	.trusted-links button:hover { background: var(--control); color: var(--text); }
+	.trusted-links button:focus-visible { outline: 2px solid #127cff; }
 	.open-logs {
 		align-self: flex-start;
 		display: flex;
