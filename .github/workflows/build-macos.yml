@@ -20,7 +20,8 @@ env:
 
 jobs:
   build_macos:
-    runs-on: macos-15
+    # GitHub often has no free arm64 runners. Intel Macs build the same universal app but cannot run its arm64 half.
+    runs-on: macos-15-intel
     steps:
     - uses: actions/checkout@v7
 
@@ -109,9 +110,11 @@ jobs:
             esac
           done <<< "$dependencies"
         done < <(find "$app/Contents" -type f -print0)
-        codesign --verify --deep --strict --verbose=2 "$app"
+        codesign --verify --deep --strict --all-architectures --verbose=2 "$app"
         cd "$RUNNER_TEMP"
-        for architecture in arm64 x86_64; do
+        architectures=(x86_64)
+        if [[ $(uname -m) == arm64 ]]; then architectures+=(arm64); fi
+        for architecture in "${architectures[@]}"; do
           env -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH arch -"$architecture" "$app/Contents/MacOS/$APP_NAME" --help
         done
         if [[ -n "${APPLE_ID:-}" ]]; then
