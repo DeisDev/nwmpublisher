@@ -716,8 +716,8 @@ pub struct AppData {
 	pub name: &'static str,
 	pub version: &'static str,
 	pub nightly_version: Option<&'static str>,
-	#[cfg(windows)]
-	pub windows_updates: bool,
+	#[cfg(any(windows, target_os = "linux"))]
+	pub automatic_updates: bool,
 	pub open_count: OpenCount,
 	performance_defaults: Performance,
 
@@ -740,8 +740,8 @@ impl AppData {
 			name: APP_NAME,
 			version: APP_VERSION,
 			nightly_version: NIGHTLY_VERSION,
-			#[cfg(windows)]
-			windows_updates: crate::updater::enabled(),
+			#[cfg(any(windows, target_os = "linux"))]
+			automatic_updates: crate::updater::enabled(),
 			open_count: OpenCount::init(),
 			performance_defaults: Performance::default(),
 

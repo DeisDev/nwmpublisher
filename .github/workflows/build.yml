@@ -15,9 +15,6 @@ jobs:
 
   build_windows:
     uses: ./.github/workflows/build-windows.yml
-    secrets:
-      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
   build_macos:
     uses: ./.github/workflows/build-macos.yml
@@ -40,20 +37,40 @@ jobs:
         path: artifacts
         merge-multiple: true
 
-    - name: Collect packages and checksums
+    - name: Collect packages
       shell: bash
       run: |
         set -euo pipefail
         mkdir release
-        find artifacts -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' -o -name '*.dmg' -o -name '*.msi' -o -name '*_x64_portable.zip' -o -name 'windows-update.json' -o -name 'windows-update.json.sig' \) -exec cp -t release -- {} +
+        find artifacts -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' -o -name '*.dmg' -o -name '*.msi' -o -name '*_x64_portable.zip' \) -exec cp -t release -- {} +
         cd release
         for extension in AppImage deb rpm pkg.tar.zst dmg msi zip; do
           packages=(*."$extension")
           test "${#packages[@]}" -eq 1
           test -f "${packages[0]}"
         done
-        test -s windows-update.json
-        test -s windows-update.json.sig
+
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .node-version
+    - name: Install NPM dependencies
+      run: npm install --global npm@12.0.2 && npm ci --ignore-scripts
+
+    - name: Sign update metadata and list checksums
+      shell: bash
+      env:
+        NWMPUBLISHER_UPDATE_PUBLIC_KEY: ${{ vars.NWMPUBLISHER_UPDATE_PUBLIC_KEY }}
+        TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      run: |
+        set -euo pipefail
+        version=$(jq -r .version package.json)
+        if [[ "${GITHUB_REF_NAME#v}" != "$version" ]]; then
+          echo "::error::Release tag does not match package.json ($version)."
+          exit 1
+        fi
+        node .github/scripts/update-metadata.mjs release nwmpublisher "$version"
+        cd release
         sha256sum * > SHA256SUMS
 
     - name: Prepare release notes

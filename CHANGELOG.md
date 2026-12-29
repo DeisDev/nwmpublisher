@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Install updates from the app when you use the Linux AppImage.
+
+### Changed
+
+- On Windows, download this version manually if you have 3.10.0. Later updates install from the app again.
+
+### Fixed
+
+- Fix updates and other actions not responding until Steam connects.
+
 ## [3.10.0] - 2026-12-28
 
 ### Added

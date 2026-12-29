@@ -344,9 +344,12 @@ pub fn is_steam_connected() -> bool {
 	steam!().connected()
 }
 
+// Waits for Steam, so it must not hold up the thread that runs the other commands.
 #[tauri::command]
-pub fn get_current_user() -> (String, Option<crate::Base64Image>) {
-	steam!().client_wait();
-	let user = steam!().fetch_user(steam!().client().steam_id);
-	(user.name, user.avatar)
+pub async fn get_current_user() -> Result<(String, Option<crate::Base64Image>), String> {
+	tauri::async_runtime::spawn_blocking(|| {
+		steam!().client_wait();
+		let user = steam!().fetch_user(steam!().client().steam_id);
+		(user.name, user.avatar)
+	}).await.map_err(|error| error.to_string())
 }

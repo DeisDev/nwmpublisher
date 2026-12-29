@@ -28,7 +28,7 @@ pub struct JobSnapshot {
 	#[serde(skip)]
 	channel: bool,
 }
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "linux", test))]
 impl JobSnapshot {
 	pub(super) fn active(&self) -> bool {
 		!self.channel && !self.state.terminal() && self.state != JobState::Unknown
@@ -189,7 +189,7 @@ pub fn transaction_snapshot(id: u32) -> Result<Option<JobSnapshot>, String> {
 	}
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub fn has_active_jobs() -> bool {
 	SNAPSHOTS.lock().values().any(JobSnapshot::active)
 }

@@ -53,7 +53,7 @@ mod discord;
 mod news;
 mod notifications;
 mod remote_images;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 mod updater;
 
 #[cfg(debug_assertions)]

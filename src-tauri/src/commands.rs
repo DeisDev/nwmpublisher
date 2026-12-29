@@ -2,9 +2,9 @@ use std::path::PathBuf;
 
 pub fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
 	let handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
-		#[cfg(windows)]
+		#[cfg(any(windows, target_os = "linux"))]
 		crate::updater::install_update,
-		#[cfg(windows)]
+		#[cfg(any(windows, target_os = "linux"))]
 		crate::updater::cancel_update,
 		check_dir,
 		check_file,

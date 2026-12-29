@@ -385,10 +385,13 @@ impl Steam {
 	}
 }
 
+// Waits for Steam, so it must not hold up the thread that runs the other commands.
 #[tauri::command]
-pub fn browse_my_workshop(page: u32) -> Result<(u32, Vec<Addon>), String> {
-	steam!().client_wait();
-	rayon::scope(|_| steam!().browse_my_workshop(page))
+pub async fn browse_my_workshop(page: u32) -> Result<(u32, Vec<Addon>), String> {
+	tauri::async_runtime::spawn_blocking(move || {
+		steam!().client_wait();
+		rayon::scope(|_| steam!().browse_my_workshop(page))
+	}).await.map_err(|error| error.to_string())?
 }
 
 #[tauri::command]

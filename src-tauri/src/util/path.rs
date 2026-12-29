@@ -164,18 +164,7 @@ pub fn open_with_default_app(target: impl AsRef<std::ffi::OsStr>) -> std::io::Re
 
 #[cfg(target_os = "linux")]
 pub fn open_with_default_app(target: impl AsRef<std::ffi::OsStr>) -> std::io::Result<()> {
-	let mut command = std::process::Command::new("xdg-open");
-	without_steam_identity(&mut command);
-	if let Ok(appdir) = std::env::var("APPDIR") {
-		let environment = std::env::vars_os().filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)));
-		for (key, value) in host_environment(environment, &appdir) {
-			match value {
-				Some(value) => command.env(key, value),
-				None => command.env_remove(key),
-			};
-		}
-	}
-	let status = command
+	let status = host_command("xdg-open")
 		.arg(target)
 		.stdin(std::process::Stdio::null())
 		.stdout(std::process::Stdio::null())
@@ -186,6 +175,23 @@ pub fn open_with_default_app(target: impl AsRef<std::ffi::OsStr>) -> std::io::Re
 	} else {
 		Err(std::io::Error::other(format!("xdg-open {status}")))
 	}
+}
+
+// A command for a program outside this app's package.
+#[cfg(target_os = "linux")]
+pub fn host_command(program: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
+	let mut command = std::process::Command::new(program);
+	without_steam_identity(&mut command);
+	if let Ok(appdir) = std::env::var("APPDIR") {
+		let environment = std::env::vars_os().filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)));
+		for (key, value) in host_environment(environment, &appdir) {
+			match value {
+				Some(value) => command.env(key, value),
+				None => command.env_remove(key),
+			};
+		}
+	}
+	command
 }
 
 // Steamworks leaves Garry's Mod's app ID in our environment, and clearing it there is unsound on Linux once threads run.

@@ -11,7 +11,7 @@
 	import Modal from './Modal.svelte';
 	import { saveSettings, settings, settingsSave } from '../settings.js';
 
-	const automatic = AppData.windows_updates;
+	const automatic = AppData.automatic_updates;
 	const current = AppData.nightly_version ?? AppData.version;
 	let showNotes = false;
 	let releases;
@@ -47,7 +47,7 @@
 		try {
 			await invoke('install_update', { version, progress: channel });
 		} catch (reason) {
-			console.warn('Windows update failed', reason);
+			console.warn('Update failed', reason);
 			error = reason === 'update_busy' ? 'update_busy' : 'update_failed';
 		} finally {
 			channel.onmessage = () => {};
@@ -65,7 +65,7 @@
 			try {
 				if (!await invoke('cancel_update')) cancelling = false;
 			} catch (reason) {
-				console.warn('Could not cancel Windows update', reason);
+				console.warn('Could not cancel update', reason);
 				error = 'update_cancel_failed';
 				cancelling = false;
 			}

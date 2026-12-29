@@ -16,6 +16,7 @@ env:
   CARGO_TERM_COLOR: always
   NWMPUBLISHER_NIGHTLY: ${{ inputs.nightly }}
   NWMPUBLISHER_COMMIT: ${{ github.sha }}
+  NWMPUBLISHER_UPDATE_PUBLIC_KEY: ${{ vars.NWMPUBLISHER_UPDATE_PUBLIC_KEY }}
 
 jobs:
   build_linux:
