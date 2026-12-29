@@ -930,6 +930,7 @@
 			"accessibility": "Accessibilité",
 			"color_error": "Couleur d'erreur",
 			"color_success": "Couleur de succès",
+			"color_warning": "Couleur d'avertissement",
 			"color_neutral": "Couleur neutre"
 		},
 

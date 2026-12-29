@@ -478,6 +478,7 @@ pub struct Settings {
 	pub color_neutral: u32,
 	pub color_error: u32,
 	pub color_success: u32,
+	pub color_warning: u32,
 }
 impl Default for Settings {
 	fn default() -> Self {
@@ -582,6 +583,7 @@ impl Default for Settings {
 			color_neutral: 28103,
 			color_error: 11010048,
 			color_success: 3188321,
+			color_warning: 13206016,
 		}
 	}
 }
@@ -718,6 +720,7 @@ pub struct AppData {
 	pub nightly_version: Option<&'static str>,
 	#[cfg(any(windows, target_os = "linux"))]
 	pub automatic_updates: bool,
+	pub package: &'static str,
 	pub open_count: OpenCount,
 	performance_defaults: Performance,
 
@@ -742,6 +745,10 @@ impl AppData {
 			nightly_version: NIGHTLY_VERSION,
 			#[cfg(any(windows, target_os = "linux"))]
 			automatic_updates: crate::updater::enabled(),
+			#[cfg(any(windows, target_os = "linux"))]
+			package: crate::updater::package(),
+			#[cfg(not(any(windows, target_os = "linux")))]
+			package: std::env::consts::OS,
 			open_count: OpenCount::init(),
 			performance_defaults: Performance::default(),
 

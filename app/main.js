@@ -76,6 +76,7 @@ __NWMPUBLISHER__(() => {
 
 	updateCustomColor('neutral', AppSettings.color_neutral);
 	updateCustomColor('success', AppSettings.color_success);
+	updateCustomColor('warning', AppSettings.color_warning);
 	updateCustomColor('error', AppSettings.color_error);
 }).then(() => {
 	mount(App, { target: document.body });

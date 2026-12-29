@@ -71,6 +71,9 @@
 			-->
 
 			<Component Id="FileTypeAssociationsReg" Guid="*" Win64="$(var.Win64)">
+				<!-- Windows stops using .gma's default app when two apps register for it, so only stable
+				     registers. Nightly is just listed under Open with. -->
+				{{#if (eq bundle_id "nwmpublisher")}}
 				<ProgId Id="{{{main_binary_name}}}.gma.Document" Description="Packed Garry's Mod Addon" Icon="EXE" IconIndex="0">
 					<Extension Id="gma" ContentType="application/gma">
 						<Verb Id="open" Command="Open" TargetFile="EXE" Argument="-e &quot;%1&quot;" />
@@ -83,16 +86,19 @@
 				<RegistryValue Root="HKLM" Key="SOFTWARE&#92;{{{main_binary_name}}}\Capabilities\FileAssociations" Name=".gma" Value="{{{main_binary_name}}}.gma.Document" Type="string" />
 				<RegistryValue Root="HKLM" Key="SOFTWARE&#92;{{{main_binary_name}}}\Capabilities\MIMEAssociations" Name="application/gma" Value="{{{main_binary_name}}}.gma.Document" Type="string" />
 
-				<RegistryValue Root="HKLM" Key="SOFTWARE\RegisteredApplications" Name="{{{product_name}}}" Value="SOFTWARE&#92;{{{main_binary_name}}}\Capabilities" Type="string" KeyPath="yes" />
+				<RegistryValue Root="HKLM" Key="SOFTWARE\RegisteredApplications" Name="{{{product_name}}}" Value="SOFTWARE&#92;{{{main_binary_name}}}\Capabilities" Type="string" />
 
 				<RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.gma" Name="Content Type" Value="application/gma" Type="string" />
+				{{/if}}
 				<RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.gma\OpenWithList&#92;{{{main_binary_name}}}.exe" Value="" Type="string" />
+				{{#if (eq bundle_id "nwmpublisher")}}
 				<RegistryValue Root="HKLM" Key="SOFTWARE\Classes\.gma\OpenWithProgids" Name="{{{main_binary_name}}}.gma.Document" Value="" Type="string" />
+				{{/if}}
 				<RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications&#92;{{{main_binary_name}}}.exe\SupportedTypes" Name=".gma" Value="" Type="string" />
 				<RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications&#92;{{{main_binary_name}}}.exe" Name="FriendlyAppName" Value="{{{product_name}}}" Type="string" />
 				<RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications&#92;{{{main_binary_name}}}.exe\shell\open\command" Value="&quot;[#EXE]&quot; -e &quot;%1&quot;" Type="string" />
 
-				<RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths&#92;{{{main_binary_name}}}.exe" Value="[#EXE]" Type="string" />
+				<RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths&#92;{{{main_binary_name}}}.exe" Value="[#EXE]" Type="string" KeyPath="yes" />
 				<RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths&#92;{{{main_binary_name}}}.exe" Name="Path" Value="[INSTALLDIR]" Type="string" />
 			</Component>
 		</DirectoryRef>
@@ -152,7 +158,11 @@
 			</Feature>
 			-->
 
+			{{#if (eq bundle_id "nwmpublisher")}}
 			<Feature Id="FileTypeAssociations" Title="File Type Associations" Description="Associates .gma with {{{product_name}}} for extractions" Level="1" Absent="allow" AllowAdvertise="no">
+			{{else}}
+			<Feature Id="FileTypeAssociations" Title="File Type Associations" Description="Adds {{{product_name}}} to Open with for .gma files" Level="1" Absent="allow" AllowAdvertise="no">
+			{{/if}}
 				<ComponentRef Id="ProgramBinary"/>
 				<ComponentRef Id="FileTypeAssociationsReg"/>
 			</Feature>

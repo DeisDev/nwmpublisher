@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- See important notices above an update's changes.
+- Choose the warning color in Settings.
+
+### Fixed
+
+- Fix `.gma` files not opening with nwmpublisher on Windows when the nightly app is also installed.
+
 ## [3.10.1] - 2026-12-29
 
 ### Added

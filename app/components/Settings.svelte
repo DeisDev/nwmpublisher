@@ -330,6 +330,7 @@
 					<div class="group">
 						<Setting afterChange={changeCustomColor} id="color_neutral" type="color" value={AppSettings.color_neutral}>{$_('settings.accessibility.color_neutral')}</Setting>
 						<Setting afterChange={changeCustomColor} id="color_success" type="color" value={AppSettings.color_success}>{$_('settings.accessibility.color_success')}</Setting>
+						<Setting afterChange={changeCustomColor} id="color_warning" type="color" value={AppSettings.color_warning}>{$_('settings.accessibility.color_warning')}</Setting>
 						<Setting afterChange={changeCustomColor} id="color_error" type="color" value={AppSettings.color_error}>{$_('settings.accessibility.color_error')}</Setting>
 					</div>
 				</section>

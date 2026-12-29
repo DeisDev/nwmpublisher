@@ -63,6 +63,11 @@ pub fn enabled() -> bool {
 	}
 }
 
+/// The package type of this copy, or only the platform when it cannot update itself.
+pub fn package() -> &'static str {
+	Installation::current().map_or(std::env::consts::OS, |installation| installation.package())
+}
+
 fn newer(current: &str, candidate: &str, nightly: bool) -> bool {
 	let parse = |version: &str| {
 		version.split('.').map(|part| {

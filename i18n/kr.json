@@ -930,6 +930,7 @@
 			"accessibility": "접근성",
 			"color_error": "에러 색깔",
 			"color_success": "성공 색깔",
+			"color_warning": "경고 색깔",
 			"color_neutral": "중립 색깔"
 		},
 

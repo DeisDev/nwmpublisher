@@ -15,6 +15,10 @@
 	--success-custom-l: 42%;
 	--success: hsl(var(--success-custom), var(--success-custom-l));
 	--success-dark: hsl(var(--success-custom), calc(var(--success-custom-l) * .75));
+
+	--warning-custom: 39, 100%;
+	--warning-custom-l: 39%;
+	--warning: hsl(var(--warning-custom), var(--warning-custom-l));
 }
 
 :root {

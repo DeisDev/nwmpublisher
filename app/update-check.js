@@ -101,6 +101,53 @@ export async function updateHistory(current, update, nightly) {
 	return releases.filter(release => release.notes.length);
 }
 
+// Most important first.
+const NOTICE_LEVELS = ['critical', 'warning', 'info', 'success'];
+// A notice with any other field is skipped, so a filter added later can't show it to the wrong people here.
+const NOTICE_FIELDS = new Set(['version', 'level', 'text', 'platform', 'from', 'channel', 'expires', 'manual']);
+
+function matchesVersion(version, rule) {
+	const [, operator, limit] = rule.match(/^(<=|<)?(\d+\.\d+\.\d+)$/) ?? [];
+	if (!limit) return false;
+	if (operator === '<') return isNewerVersion(version, limit);
+	if (operator === '<=') return !isNewerVersion(limit, version);
+	return version === limit;
+}
+
+/** Splits a notice into plain, bold and link parts. The text is a string or an object of texts by language. */
+export function noticeParts(text, language) {
+	const message = typeof text === 'string' ? text : text[language] ?? text.en;
+	return message.split(/(\*\*.+?\*\*|\[[^\]]+\]\(https:\/\/[^)\s]+\))/).filter(Boolean).map(part => {
+		const link = part.match(/^\[([^\]]+)\]\((https:\/\/[^)\s]+)\)$/);
+		if (link) return { text: link[1], url: link[2] };
+		const bold = part.match(/^\*\*(.+)\*\*$/);
+		return bold ? { text: bold[1], bold: true } : { text: part };
+	});
+}
+
+/** Notices from `notices.json` for the versions this update passes through, on this package type. */
+export async function updateNotices(current, update, nightly, packageType) {
+	const pattern = nightly ? NIGHTLY_VERSION : STABLE_VERSION;
+	const installed = versionParts(current, pattern).slice(0, 3).join('.');
+	const target = versionParts(update.version, pattern).slice(0, 3).join('.');
+	// Read from master so notices can change after a release.
+	const response = await fetch(REPOSITORY + '/contents/notices.json?ref=master', {
+		headers: { Accept: 'application/vnd.github.raw+json' },
+		signal: AbortSignal.timeout(10000)
+	});
+	if (!response.ok) throw new UpdateCheckError(response.status);
+	return (await response.json())
+		.filter(notice => Object.keys(notice).every(field => NOTICE_FIELDS.has(field)))
+		.filter(({ version, level, text, platform, from, channel, expires }) => NOTICE_LEVELS.includes(level)
+			&& typeof (text?.en ?? text) === 'string'
+			&& isNewerVersion(installed, version) && !isNewerVersion(target, version)
+			&& (!platform || [platform].flat().some(name => packageType === name || packageType.startsWith(name + '-')))
+			&& (!from || matchesVersion(installed, from))
+			&& (!channel || channel === (nightly ? 'nightly' : 'stable'))
+			&& (!expires || Date.now() < Date.parse(expires)))
+		.sort((a, b) => NOTICE_LEVELS.indexOf(a.level) - NOTICE_LEVELS.indexOf(b.level));
+}
+
 async function fetchUpdate(current, nightly, fetchRelease) {
 	const response = await fetchRelease(`${RELEASES}/${nightly ? 'tags/nightly' : 'latest'}`);
 	if (!response.ok) throw new UpdateCheckError(response.status);

@@ -930,6 +930,7 @@
 			"accessibility": "可访问性",
 			"color_error": "错误颜色",
 			"color_success": "成功颜色",
+			"color_warning": "警告颜色",
 			"color_neutral": "正常颜色"
 		},
 
