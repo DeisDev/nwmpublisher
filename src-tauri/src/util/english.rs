@@ -14,8 +14,13 @@ pub fn format(key: &str, values: &[(&str, &str)]) -> String {
 
 /// Mirrors `translateError` in app/i18n.js for `CODE:details` messages.
 pub fn message(message: &str) -> String {
+	message_from(text, message)
+}
+
+/// The same for messages in another language, which `text` looks up by key.
+pub fn message_from<'a>(text: impl Fn(&'a str) -> &'a str, message: &'a str) -> String {
 	let (key, details) = message.split_once(':').map_or((message, None), |(key, details)| (key, Some(details)));
-	let text = format(key, &[("data", details.unwrap_or_default())]);
+	let text = text(key).replace("{data}", details.unwrap_or_default());
 	match details {
 		Some(details) if !details.is_empty() && !text.contains(details) => format!("{text}\n{details}"),
 		_ => text,

@@ -163,6 +163,7 @@
 	"ERR_SETTINGS_RECOVERY_REQUIRED": "Recover the damaged settings file before saving changes.",
 	"ERR_LOG_MOVE": "The log could not be moved to this folder. Choose another folder.",
 	"ERR_OPEN_LOGS": "Could not open the logs folder.",
+	"ERR_OPEN_EXTRACTED": "The addon was extracted, but its folder could not be opened.",
 	"ERR_READ_LOG": "Could not read the log file.",
 	"ERR_DOWNLOAD_DUPLICATE": "This item is already queued or downloading. Follow its existing job.",
 	"ERR_DOWNLOAD_STALLED": "The download made no progress for two minutes. Other queued downloads can continue.",
@@ -1340,6 +1341,7 @@
 
 	"cli": {
 		"out_parent": "Create the addon folder inside PATH",
+		"progress_window": "Show a small window with progress and errors, as when opening a .gma file",
 		"workshop_title": "Name the addon folder \"Workshop Title [ID]\" (uses Steam)",
 		"workshop_metadata": "Save Workshop details to workshop.txt (uses Steam)",
 		"metadata_name": "Use NAME as the Workshop details filename (.txt)",
@@ -1378,6 +1380,11 @@
 		"info_files": "Files: {value}",
 		"info_size": "Size (bytes): {value}",
 		"log": "Log: {path}"
+	},
+	"extraction_window": {
+		"copy_error": "Copy Error",
+		"failed": "Could not extract this addon",
+		"problem": "Extracted, with a problem"
 	},
 	"fatal_error": {
 		"message": "{app} stopped because of an error:\n\n{error}",

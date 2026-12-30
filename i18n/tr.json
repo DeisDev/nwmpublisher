@@ -163,6 +163,7 @@
 	"ERR_SETTINGS_RECOVERY_REQUIRED": "Değişiklikleri kaydetmeden önce hasarlı ayar dosyasını kurtarın.",
 	"ERR_LOG_MOVE": "Kayıt bu klasöre taşınamadı. Başka bir klasör seçin.",
 	"ERR_OPEN_LOGS": "Kayıtlar klasörü açılamadı.",
+	"ERR_OPEN_EXTRACTED": "Eklenti çıkarıldı ancak klasörü açılamadı.",
 	"ERR_READ_LOG": "Kayıt dosyası okunamadı.",
 	"ERR_DOWNLOAD_DUPLICATE": "Bu öğe zaten sırada veya indiriliyor. Mevcut işini takip edin.",
 	"ERR_DOWNLOAD_STALLED": "İndirme iki dakika boyunca ilerlemedi. Sıradaki diğer indirmeler devam edebilir.",
@@ -1340,6 +1341,7 @@
 
 	"cli": {
 		"out_parent": "Eklenti klasörünü PATH içinde oluştur",
+		"progress_window": ".gma dosyası açarken olduğu gibi ilerlemeyi ve hataları küçük bir pencerede göster",
 		"workshop_title": "Eklenti klasörünü \"Atölye Başlığı [ID]\" olarak adlandır (Steam kullanır)",
 		"workshop_metadata": "Atölye ayrıntılarını workshop.txt dosyasına kaydet (Steam kullanır)",
 		"metadata_name": "Atölye ayrıntıları dosya adı olarak NAME kullan (.txt)",
@@ -1378,6 +1380,11 @@
 		"info_files": "Dosyalar: {value}",
 		"info_size": "Boyut (bayt): {value}",
 		"log": "Kayıt: {path}"
+	},
+	"extraction_window": {
+		"copy_error": "Hatayı kopyala",
+		"failed": "Bu eklenti çıkarılamadı",
+		"problem": "Çıkarıldı, ancak bir sorun oluştu"
 	},
 	"fatal_error": {
 		"message": "{app} bir hata nedeniyle durdu:\n\n{error}",

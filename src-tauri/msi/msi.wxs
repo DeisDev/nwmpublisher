@@ -76,7 +76,7 @@
 				{{#if (eq bundle_id "nwmpublisher")}}
 				<ProgId Id="{{{main_binary_name}}}.gma.Document" Description="Packed Garry's Mod Addon" Icon="EXE" IconIndex="0">
 					<Extension Id="gma" ContentType="application/gma">
-						<Verb Id="open" Command="Open" TargetFile="EXE" Argument="-e &quot;%1&quot;" />
+						<Verb Id="open" Command="Open" TargetFile="EXE" Argument="--progress-window -e &quot;%1&quot;" />
 					</Extension>
 				</ProgId>
 
@@ -96,7 +96,7 @@
 				{{/if}}
 				<RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications&#92;{{{main_binary_name}}}.exe\SupportedTypes" Name=".gma" Value="" Type="string" />
 				<RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications&#92;{{{main_binary_name}}}.exe" Name="FriendlyAppName" Value="{{{product_name}}}" Type="string" />
-				<RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications&#92;{{{main_binary_name}}}.exe\shell\open\command" Value="&quot;[#EXE]&quot; -e &quot;%1&quot;" Type="string" />
+				<RegistryValue Root="HKLM" Key="SOFTWARE\Classes\Applications&#92;{{{main_binary_name}}}.exe\shell\open\command" Value="&quot;[#EXE]&quot; --progress-window -e &quot;%1&quot;" Type="string" />
 
 				<RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths&#92;{{{main_binary_name}}}.exe" Value="[#EXE]" Type="string" KeyPath="yes" />
 				<RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths&#92;{{{main_binary_name}}}.exe" Name="Path" Value="[INSTALLDIR]" Type="string" />

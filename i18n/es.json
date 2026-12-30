@@ -163,6 +163,7 @@
 	"ERR_SETTINGS_RECOVERY_REQUIRED": "Recupera el archivo de ajustes dañado antes de guardar cambios.",
 	"ERR_LOG_MOVE": "No se pudo mover el registro a esta carpeta. Elige otra carpeta.",
 	"ERR_OPEN_LOGS": "No se pudo abrir la carpeta de registros.",
+	"ERR_OPEN_EXTRACTED": "El addon se extrajo, pero no se pudo abrir su carpeta.",
 	"ERR_READ_LOG": "No se pudo leer el archivo de registro.",
 	"ERR_DOWNLOAD_DUPLICATE": "Este elemento ya está en cola o descargándose. Sigue su trabajo existente.",
 	"ERR_DOWNLOAD_STALLED": "La descarga no avanzó en dos minutos. Las demás descargas en cola pueden continuar.",
@@ -1340,6 +1341,7 @@
 
 	"cli": {
 		"out_parent": "Crea la carpeta del addon dentro de PATH",
+		"progress_window": "Mostrar una ventana pequeña con el progreso y los errores, como al abrir un archivo .gma",
 		"workshop_title": "Nombra la carpeta del addon \"Título del Workshop [ID]\" (usa Steam)",
 		"workshop_metadata": "Guarda los detalles del Workshop en workshop.txt (usa Steam)",
 		"metadata_name": "Usa NAME como nombre del archivo de detalles del Workshop (.txt)",
@@ -1378,6 +1380,11 @@
 		"info_files": "Archivos: {value}",
 		"info_size": "Tamaño (bytes): {value}",
 		"log": "Registro: {path}"
+	},
+	"extraction_window": {
+		"copy_error": "Copiar error",
+		"failed": "No se pudo extraer este addon",
+		"problem": "Extraído, con un problema"
 	},
 	"fatal_error": {
 		"message": "{app} se detuvo debido a un error:\n\n{error}",

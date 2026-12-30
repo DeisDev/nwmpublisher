@@ -351,15 +351,15 @@ fn show_fatal_error(panic: &PanicHookInfo<'_>) {
 
 #[tauri::command]
 pub async fn open_logs() -> Result<(), String> {
+	tauri::async_runtime::spawn_blocking(open_directory).await.map_err(|error| error.to_string())?
+}
+
+pub fn open_directory() -> Result<(), String> {
 	let directory = current().and_then(|path| path.parent().map(Path::to_path_buf)).unwrap_or_else(|| app_data!().logs_dir());
-	tauri::async_runtime::spawn_blocking(move || {
-		crate::path::open_with_default_app(&directory).map_err(|error| {
-			eprintln!("Could not open the logs folder {}: {error}", directory.display());
-			format!("ERR_OPEN_LOGS:{}: {error}", directory.display())
-		})
+	crate::path::open_with_default_app(&directory).map_err(|error| {
+		eprintln!("Could not open the logs folder {}: {error}", directory.display());
+		format!("ERR_OPEN_LOGS:{}: {error}", directory.display())
 	})
-	.await
-	.map_err(|error| error.to_string())?
 }
 
 #[tauri::command]

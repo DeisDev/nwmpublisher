@@ -103,12 +103,14 @@ pub struct TransactionInner {
 	cooperative: bool,
 	/// Jobs the user started have a context; only their routine progress is logged.
 	logged: AtomicBool,
+	/// Whether snapshots follow this job. On the command line only the extraction window reads them.
+	recorded: bool,
 }
 impl TransactionInner {
 	pub fn warning(&self, message: String) {
 		let text = crate::util::english::message(&message);
 		wprintln!("Job {} warning: {}", self.id, text);
-		if *crate::cli::CLI_MODE { std::eprintln!("{}", text); return; }
+		if *crate::cli::CLI_MODE { std::eprintln!("{}", text); }
 		self.emit(TransactionMessage::Warning(self.id, message));
 	}
 	pub fn context(&self, context: serde_json::Value) {
@@ -122,7 +124,7 @@ impl TransactionInner {
 		}
 	}
 	fn emit(&self, message: TransactionMessage) {
-		if *crate::cli::CLI_MODE {
+		if !self.recorded {
 			return;
 		}
 
@@ -306,7 +308,7 @@ pub fn init() {
 }
 
 pub fn new() -> Transaction {
-	new_with_state(JobState::Running, false)
+	new_with_state(JobState::Running, false, !*crate::cli::CLI_MODE)
 }
 
 /// Carries events for as long as the app runs, so it never finishes and isn't an active job.
@@ -317,24 +319,25 @@ pub fn new_channel() -> Transaction {
 }
 
 pub fn new_publish() -> Transaction {
-	let transaction = new_with_state(JobState::Preparing, true);
+	let transaction = new_with_state(JobState::Preparing, true, !*crate::cli::CLI_MODE);
 	transaction.emit(TransactionMessage::State(transaction.id, JobState::Preparing));
 	transaction
 }
 
 pub fn new_extraction() -> Transaction {
-	let transaction = new_with_state(JobState::Running, true);
+	let transaction = new_with_state(JobState::Running, true, true);
 	transaction.context(serde_json::json!({ "kind": "local_extract" }));
 	transaction
 }
 
-fn new_with_state(state: JobState, cooperative: bool) -> Transaction {
+fn new_with_state(state: JobState, cooperative: bool, recorded: bool) -> Transaction {
 	let mut transactions = TRANSACTIONS.write();
 	let transaction = Arc::new(TransactionInner {
 		id: TRANSACTIONS.id.fetch_add(1, Ordering::SeqCst),
 		state: Mutex::new(state),
 		cooperative,
 		logged: AtomicBool::new(false),
+		recorded,
 	});
 
 	transactions.push(TransactionRef {

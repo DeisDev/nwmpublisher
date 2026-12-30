@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - See important notices above an update's changes.
 - Choose the warning color in Settings.
+- See extraction progress and errors when you open a `.gma` file on Windows or Linux.
+- Drop `.gma` files on the nwmpublisher program or its shortcut to extract them on Windows.
 
 ### Fixed
 

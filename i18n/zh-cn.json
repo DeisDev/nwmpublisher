@@ -163,6 +163,7 @@
 	"ERR_SETTINGS_RECOVERY_REQUIRED": "请先恢复已损坏的设置文件，再保存更改。",
 	"ERR_LOG_MOVE": "无法将日志移动到此文件夹。请选择其他文件夹。",
 	"ERR_OPEN_LOGS": "无法打开日志文件夹。",
+	"ERR_OPEN_EXTRACTED": "附加组件已解压，但无法打开其文件夹。",
 	"ERR_READ_LOG": "无法读取日志文件。",
 	"ERR_DOWNLOAD_DUPLICATE": "此物品已在队列中或正在下载。请查看其现有任务。",
 	"ERR_DOWNLOAD_STALLED": "下载已有两分钟没有进展。队列中的其他下载可以继续。",
@@ -1340,6 +1341,7 @@
 
 	"cli": {
 		"out_parent": "在 PATH 内创建模组文件夹",
+		"progress_window": "显示包含进度和错误的小窗口，与打开 .gma 文件时相同",
 		"workshop_title": "将模组文件夹命名为“创意工坊标题 [ID]”（需要 Steam）",
 		"workshop_metadata": "将创意工坊详情保存到 workshop.txt（需要 Steam）",
 		"metadata_name": "使用 NAME 作为创意工坊详情文件名 (.txt)",
@@ -1378,6 +1380,11 @@
 		"info_files": "文件：{value}",
 		"info_size": "大小（字节）：{value}",
 		"log": "日志：{path}"
+	},
+	"extraction_window": {
+		"copy_error": "复制错误",
+		"failed": "无法解压此附加组件",
+		"problem": "已解压，但出现问题"
 	},
 	"fatal_error": {
 		"message": "{app} 因错误而停止：\n\n{error}",

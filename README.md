@@ -235,6 +235,10 @@ application's **Open folder after extraction** preference; `--no-open` always su
 opening it for that invocation. Use `--no-open` for scripts or environments without a desktop.
 A folder-opening failure leaves the extracted files available.
 
+On Windows and Linux, `--progress-window` shows progress and errors in a small window, as when
+you open a `.gma` file. The window appears only if extraction takes a moment or has a problem.
+Don't use it in scripts, because an error stays open until someone closes it.
+
 ### Packing and publishing
 
 `--pack` and `--publish` read the title, type, tags, and ignore patterns from the folder's

@@ -7,8 +7,32 @@ fn main() {
 	if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
 		build_update_helper();
 	}
+	write_extraction_window_messages();
 	set_release_channel();
 	tauri_build::build()
+}
+
+/// Collects the few messages the extraction window shows, so the app doesn't carry every translation twice.
+fn write_extraction_window_messages() {
+	const KEYS: [&str; 11] = [
+		"cancel", "cancelling", "close", "diagnostics_copied", "error", "extracting", "extracting_progress", "speed",
+		"total_filesize", "verifying", "extraction_window",
+	];
+	println!("cargo:rerun-if-changed=../i18n");
+	let mut languages = serde_json::Map::new();
+	for file in std::fs::read_dir("../i18n").expect("Could not list the translations") {
+		let path = file.unwrap().path();
+		if path.extension().is_none_or(|extension| extension != "json") {
+			continue;
+		}
+		let messages: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+		let mut kept: serde_json::Map<_, _> =
+			messages.as_object().unwrap().iter().filter(|(key, _)| KEYS.contains(&key.as_str()) || key.starts_with("ERR_")).map(|(key, value)| (key.clone(), value.clone())).collect();
+		kept.insert("open_logs".into(), messages["settings"]["paths"]["open_logs"].clone());
+		languages.insert(path.file_stem().unwrap().to_str().unwrap().to_owned(), kept.into());
+	}
+	let output = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("extraction-window.json");
+	std::fs::write(output, serde_json::to_vec(&languages).unwrap()).unwrap();
 }
 
 fn set_release_channel() {

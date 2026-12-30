@@ -163,6 +163,7 @@
 	"ERR_SETTINGS_RECOVERY_REQUIRED": "Stelle die beschädigte Einstellungsdatei wieder her, bevor du Änderungen speicherst.",
 	"ERR_LOG_MOVE": "Das Log konnte nicht in diesen Ordner verschoben werden. Wähle einen anderen Ordner.",
 	"ERR_OPEN_LOGS": "Der Log-Ordner konnte nicht geöffnet werden.",
+	"ERR_OPEN_EXTRACTED": "Das Addon wurde entpackt, aber sein Ordner konnte nicht geöffnet werden.",
 	"ERR_READ_LOG": "Die Log-Datei konnte nicht gelesen werden.",
 	"ERR_DOWNLOAD_DUPLICATE": "Dieses Element ist bereits in der Warteschlange oder wird heruntergeladen. Verfolge den bestehenden Auftrag.",
 	"ERR_DOWNLOAD_STALLED": "Der Download hat zwei Minuten lang keinen Fortschritt gemacht. Andere Downloads in der Warteschlange können fortgesetzt werden.",
@@ -1340,6 +1341,7 @@
 
 	"cli": {
 		"out_parent": "Addon-Ordner in PATH erstellen",
+		"progress_window": "Ein kleines Fenster mit Fortschritt und Fehlern anzeigen, wie beim Öffnen einer .gma-Datei",
 		"workshop_title": "Addon-Ordner „Workshop-Titel [ID]“ nennen (nutzt Steam)",
 		"workshop_metadata": "Workshop-Details in workshop.txt speichern (nutzt Steam)",
 		"metadata_name": "NAME als Dateinamen der Workshop-Details verwenden (.txt)",
@@ -1378,6 +1380,11 @@
 		"info_files": "Dateien: {value}",
 		"info_size": "Größe (Bytes): {value}",
 		"log": "Log: {path}"
+	},
+	"extraction_window": {
+		"copy_error": "Fehler kopieren",
+		"failed": "Dieses Addon konnte nicht entpackt werden",
+		"problem": "Entpackt, aber mit einem Problem"
 	},
 	"fatal_error": {
 		"message": "{app} wurde wegen eines Fehlers beendet:\n\n{error}",

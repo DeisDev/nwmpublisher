@@ -163,6 +163,7 @@
 	"ERR_SETTINGS_RECOVERY_REQUIRED": "Przed zapisaniem zmian odzyskaj uszkodzony plik ustawień.",
 	"ERR_LOG_MOVE": "Nie udało się przenieść logu do tego folderu. Wybierz inny folder.",
 	"ERR_OPEN_LOGS": "Nie udało się otworzyć folderu logów.",
+	"ERR_OPEN_EXTRACTED": "Dodatek wypakowano, ale nie udało się otworzyć jego folderu.",
 	"ERR_READ_LOG": "Nie udało się odczytać pliku logu.",
 	"ERR_DOWNLOAD_DUPLICATE": "Ten element jest już w kolejce lub jest pobierany. Śledź jego istniejące zadanie.",
 	"ERR_DOWNLOAD_STALLED": "Pobieranie nie postąpiło przez dwie minuty. Pozostałe pobrania w kolejce mogą być kontynuowane.",
@@ -1340,6 +1341,7 @@
 
 	"cli": {
 		"out_parent": "Utwórz folder dodatku wewnątrz PATH",
+		"progress_window": "Pokaż małe okno z postępem i błędami, jak przy otwieraniu pliku .gma",
 		"workshop_title": "Nazwij folder dodatku \"Workshop Title [ID]\" (używa Steam)",
 		"workshop_metadata": "Zapisz szczegóły Warsztatu w workshop.txt (używa Steam)",
 		"metadata_name": "Użyj NAME jako nazwy pliku szczegółów Warsztatu (.txt)",
@@ -1378,6 +1380,11 @@
 		"info_files": "Pliki: {value}",
 		"info_size": "Rozmiar (bajty): {value}",
 		"log": "Log: {path}"
+	},
+	"extraction_window": {
+		"copy_error": "Kopiuj błąd",
+		"failed": "Nie udało się wypakować tego dodatku",
+		"problem": "Wypakowano, ale wystąpił problem"
 	},
 	"fatal_error": {
 		"message": "Działanie {app} zostało przerwane z powodu błędu:\n\n{error}",

@@ -163,6 +163,7 @@
 	"ERR_SETTINGS_RECOVERY_REQUIRED": "Recupere o arquivo de configurações danificado antes de salvar alterações.",
 	"ERR_LOG_MOVE": "Não foi possível mover o log para esta pasta. Escolha outra pasta.",
 	"ERR_OPEN_LOGS": "Não foi possível abrir a pasta de logs.",
+	"ERR_OPEN_EXTRACTED": "O addon foi extraído, mas não foi possível abrir a pasta dele.",
 	"ERR_READ_LOG": "Não foi possível ler o arquivo de log.",
 	"ERR_DOWNLOAD_DUPLICATE": "Este item já está na fila ou sendo baixado. Acompanhe a tarefa existente.",
 	"ERR_DOWNLOAD_STALLED": "O download não teve progresso por dois minutos. Os outros downloads na fila podem continuar.",
@@ -1340,6 +1341,7 @@
 
 	"cli": {
 		"out_parent": "Cria a pasta do addon dentro de PATH",
+		"progress_window": "Mostrar uma pequena janela com o progresso e os erros, como ao abrir um arquivo .gma",
 		"workshop_title": "Nomeia a pasta do addon como \"Título da Oficina [ID]\" (usa o Steam)",
 		"workshop_metadata": "Salva os detalhes da Oficina em workshop.txt (usa o Steam)",
 		"metadata_name": "Usa NAME como nome do arquivo de detalhes da Oficina (.txt)",
@@ -1378,6 +1380,11 @@
 		"info_files": "Arquivos: {value}",
 		"info_size": "Tamanho (bytes): {value}",
 		"log": "Log: {path}"
+	},
+	"extraction_window": {
+		"copy_error": "Copiar erro",
+		"failed": "Não foi possível extrair este addon",
+		"problem": "Extraído, com um problema"
 	},
 	"fatal_error": {
 		"message": "O {app} parou por causa de um erro:\n\n{error}",

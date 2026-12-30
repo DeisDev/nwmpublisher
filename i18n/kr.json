@@ -163,6 +163,7 @@
 	"ERR_SETTINGS_RECOVERY_REQUIRED": "변경 사항을 저장하기 전에 손상된 설정 파일을 복구하세요.",
 	"ERR_LOG_MOVE": "로그를 이 폴더로 옮길 수 없습니다. 다른 폴더를 선택하세요.",
 	"ERR_OPEN_LOGS": "로그 폴더를 열지 못했습니다.",
+	"ERR_OPEN_EXTRACTED": "애드온을 추출했지만 폴더를 열지 못했습니다.",
 	"ERR_READ_LOG": "로그 파일을 읽지 못했습니다.",
 	"ERR_DOWNLOAD_DUPLICATE": "이 항목은 이미 대기 중이거나 다운로드 중입니다. 기존 작업을 확인하세요.",
 	"ERR_DOWNLOAD_STALLED": "2분 동안 다운로드가 진행되지 않았습니다. 대기 중인 다른 다운로드는 계속할 수 있습니다.",
@@ -1340,6 +1341,7 @@
 
 	"cli": {
 		"out_parent": "PATH 안에 애드온 폴더를 생성합니다",
+		"progress_window": ".gma 파일을 열 때처럼 진행률과 오류를 작은 창에 표시",
 		"workshop_title": "애드온 폴더 이름을 \"Workshop Title [ID]\"로 지정합니다 (스팀 사용)",
 		"workshop_metadata": "창작마당 정보를 workshop.txt에 저장합니다 (스팀 사용)",
 		"metadata_name": "NAME을 창작마당 정보 파일 이름으로 사용합니다 (.txt)",
@@ -1378,6 +1380,11 @@
 		"info_files": "파일: {value}",
 		"info_size": "크기 (바이트): {value}",
 		"log": "로그: {path}"
+	},
+	"extraction_window": {
+		"copy_error": "오류 복사",
+		"failed": "이 애드온을 추출하지 못했습니다",
+		"problem": "추출했지만 문제가 있습니다"
 	},
 	"fatal_error": {
 		"message": "오류로 인해 {app} 실행이 중지되었습니다:\n\n{error}",

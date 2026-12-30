@@ -1,3 +1,5 @@
+#[cfg(any(windows, target_os = "linux"))]
+use std::ffi::OsString;
 use std::{
 	io::Write,
 	path::{Path, PathBuf},
@@ -17,7 +19,7 @@ use crate::{
 	logging::Level,
 	steam::publishing::{run_publish, IconInput, PublishOutcome, PublishRequest},
 	util::english,
-	GMAError, GMAFile, IoError, APP_NAME, APP_VERSION,
+	GMAError, GMAFile, IoError, Transaction, APP_NAME, APP_VERSION,
 };
 
 pub static CLI_MODE: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::args_os().len() > 1);
@@ -110,6 +112,11 @@ fn command() -> Command {
 				.long("no-open")
 				.action(ArgAction::SetTrue)
 				.help("Do not open the output folder after extraction"),
+			#[cfg(any(windows, target_os = "linux"))]
+			only_with(Arg::new("progress-window"), &["extract"])
+				.long("progress-window")
+				.action(ArgAction::SetTrue)
+				.help(english::text("cli.progress_window")),
 			only_with(Arg::new("workshop-title"), &["extract"])
 				.long("workshop-title")
 				.action(ArgAction::SetTrue)
@@ -179,11 +186,30 @@ pub(super) fn stdin() -> Option<ExitCode> {
 	#[cfg(target_os = "windows")]
 	attach_console();
 
+	#[cfg(any(windows, target_os = "linux"))]
+	let matches = match dropped_archives(std::env::args_os().skip(1)).as_deref() {
+		None => command().get_matches(),
+		Some([path]) => command().get_matches_from(window_arguments(path)),
+		Some(paths) => {
+			crate::logging::init(crate::logging::Mode::Cli);
+			let exit_code = extract_in_turn(paths);
+			crate::logging::flush();
+			return Some(exit_code);
+		}
+	};
+	#[cfg(not(any(windows, target_os = "linux")))]
 	let matches = command().get_matches();
 	crate::logging::init(crate::logging::Mode::Cli);
 
+	#[cfg(any(windows, target_os = "linux"))]
+	if let Some(path) = matches.get_one::<PathBuf>("extract").filter(|_| matches.get_flag("progress-window")) {
+		let exit_code = extract_in_window(path.clone(), matches.clone());
+		crate::logging::flush();
+		return Some(exit_code);
+	}
+
 	let result = if let Some(path) = matches.get_one::<PathBuf>("extract") {
-		extract(path, &matches)
+		extract(path, &matches, &transaction!(), &mut |_| {}).map_err(|failure| failure.message)
 	} else if let Some(folder) = matches.get_one::<PathBuf>("pack") {
 		pack(folder, &matches)
 	} else if let Some(path) = matches.get_one::<PathBuf>("list") {
@@ -202,13 +228,17 @@ pub(super) fn stdin() -> Option<ExitCode> {
 			ExitCode::SUCCESS
 		}
 		Err(message) => {
-			notify(Level::Error, message);
-			print_log_location();
+			report_failure(message);
 			ExitCode::FAILURE
 		}
 	};
 	crate::logging::flush();
 	Some(exit_code)
+}
+
+fn report_failure(message: String) {
+	notify(Level::Error, message);
+	print_log_location();
 }
 
 /// Prints a message for the user on standard error and records it in the log.
@@ -233,8 +263,96 @@ fn open_failure(path: &Path, error: GMAError) -> String {
 	format!("Failed to open archive \"{}\": {}", path.display(), failure_details(error))
 }
 
-fn extract(extract_path: &Path, matches: &ArgMatches) -> Result<(), String> {
-	let mut gma = GMAFile::open(extract_path).map_err(|error| open_failure(extract_path, error))?;
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+enum ExtractStep<'a> {
+	Opened(&'a GMAFile),
+	Extracted,
+}
+
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+struct ExtractFailure {
+	message: String,
+	/// The error as an i18n key with optional details, like the ones the app shows.
+	code: String,
+	cancelled: bool,
+	/// The files are in place and only a later step failed.
+	extracted: bool,
+}
+impl ExtractFailure {
+	fn new(transaction: &Transaction, error: GMAError, message: impl FnOnce(GMAError) -> String) -> Self {
+		if !transaction.aborted() {
+			transaction.error(error.to_string(), turbonone!());
+		}
+		Self { code: error.to_string(), cancelled: matches!(error, GMAError::Cancelled), extracted: false, message: message(error) }
+	}
+
+	fn after_extraction(message: String, code: String) -> Self {
+		Self { message, code, cancelled: false, extracted: true }
+	}
+}
+
+/// Dropping files on the program or its shortcut passes only their paths.
+#[cfg(any(windows, target_os = "linux"))]
+fn dropped_archives(args: impl Iterator<Item = OsString>) -> Option<Vec<PathBuf>> {
+	let paths: Vec<_> = args.map(PathBuf::from).collect();
+	let archive = |path: &PathBuf| path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("gma")) && path.is_file();
+	(!paths.is_empty() && paths.iter().all(archive)).then_some(paths)
+}
+
+#[cfg(any(windows, target_os = "linux"))]
+fn window_arguments(path: &Path) -> [OsString; 4] {
+	[APP_NAME.into(), "--progress-window".into(), "--extract".into(), path.into()]
+}
+
+/// The extraction window handles one archive per process, so each archive gets its own.
+#[cfg(any(windows, target_os = "linux"))]
+fn extract_in_turn(paths: &[PathBuf]) -> ExitCode {
+	let mut succeeded = true;
+	for path in paths {
+		let status = std::env::current_exe().and_then(|program| std::process::Command::new(program).args(&window_arguments(path)[1..]).status());
+		match status {
+			Ok(status) => succeeded &= status.success(),
+			Err(error) => {
+				report_failure(format!("Failed to open archive \"{}\": {error}", path.display()));
+				succeeded = false;
+			}
+		}
+	}
+	if succeeded { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+#[cfg(any(windows, target_os = "linux"))]
+fn extract_in_window(path: PathBuf, matches: ArgMatches) -> ExitCode {
+	use crate::extraction_window::{self, Event, Outcome};
+
+	let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
+	let finished = extraction_window::run(name, move |transaction, events| {
+		let result = extract(&path, &matches, transaction, &mut |step| {
+			crate::ignore! { events.send(match step {
+				ExtractStep::Opened(gma) => Event::Opened { title: gma.metadata.as_ref().map(|metadata| metadata.title().to_owned()), size: gma.size },
+				ExtractStep::Extracted => Event::Extracted,
+			}) };
+		});
+		match result {
+			Ok(()) => {
+				println!("Finished");
+				Outcome::Finished
+			}
+			Err(failure) => {
+				report_failure(failure.message);
+				match (failure.cancelled, failure.extracted) {
+					(true, _) => Outcome::Cancelled,
+					(_, true) => Outcome::Problem(failure.code),
+					_ => Outcome::Failed(failure.code),
+				}
+			}
+		}
+	});
+	if finished { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+fn extract(extract_path: &Path, matches: &ArgMatches, transaction: &Transaction, on_step: &mut dyn FnMut(ExtractStep)) -> Result<(), ExtractFailure> {
+	let mut gma = GMAFile::open(extract_path).map_err(|error| ExtractFailure::new(transaction, error, |error| open_failure(extract_path, error)))?;
 	let dest = match (matches.get_one::<PathBuf>("out"), matches.get_one::<PathBuf>("out-parent")) {
 		(Some(out), _) => ExtractDestination::Directory(out.clone()),
 		(None, Some(parent)) => ExtractDestination::NamedDirectory(parent.clone()),
@@ -249,27 +367,34 @@ fn extract(extract_path: &Path, matches: &ArgMatches) -> Result<(), String> {
 		workshop: None,
 		performance: app_data!().settings.read().performance(),
 	};
-	let transaction = transaction!();
 	let workshop_id = matches.get_one::<u64>("workshop-id").map(|id| PublishedFileId(*id));
 	if let Some(id) = workshop_id {
 		gma.set_ws_id(id);
 	}
-	crate::steam::item_info::attach_cli(&mut options, workshop_id.or_else(|| gma.inferred_ws_id()), workshop_id.is_none(), &transaction);
+	crate::steam::item_info::attach_cli(&mut options, workshop_id.or_else(|| gma.inferred_ws_id()), workshop_id.is_none(), transaction);
+	let extraction_failure = |error| ExtractFailure::new(transaction, error, |error| format!("Failed to extract archive \"{}\": {}", extract_path.display(), failure_details(error)));
+	gma.metadata().map_err(extraction_failure)?;
+	on_step(ExtractStep::Opened(&gma));
 	// Handle opening here so an opener failure also reaches the caller's exit status.
 	let output = gma
-		.extract(dest, &transaction, false, true, &options)
-		.map_err(|error| format!("Failed to extract archive \"{}\": {}", extract_path.display(), failure_details(error)))?;
-	print_result(format!("Extracted to \"{}\"", output.path.display()))?;
+		.extract(dest, transaction, false, true, &options)
+		.map_err(extraction_failure)?;
+	on_step(ExtractStep::Extracted);
+	let output_failure = |message: String| ExtractFailure::after_extraction(message.clone(), message);
+	print_result(format!("Extracted to \"{}\"", output.path.display())).map_err(output_failure)?;
 	if let Some(metadata) = &output.metadata {
-		print_result(english::format("cli.metadata_saved", &[("path", &metadata.display().to_string())]))?;
+		print_result(english::format("cli.metadata_saved", &[("path", &metadata.display().to_string())])).map_err(output_failure)?;
 	}
 	let output = output.path;
 	if !matches.get_flag("no-open") && app_data!().settings.read().open_folder_after_extract {
 		if let Err(error) = crate::path::open_with_default_app(&output) {
-			return Err(format!(
-				"Extraction succeeded, but failed to open output folder \"{}\": {}. Open it manually or use --no-open.",
-				output.display(),
-				error
+			return Err(ExtractFailure::after_extraction(
+				format!(
+					"Extraction succeeded, but failed to open output folder \"{}\": {}. Open it manually or use --no-open.",
+					output.display(),
+					error
+				),
+				format!("ERR_OPEN_EXTRACTED:{}: {error}", output.display()),
 			));
 		}
 	}
@@ -499,6 +624,11 @@ mod tests {
 		assert_eq!(matches.get_one::<String>("metadata-name").unwrap(), "Info.txt");
 		assert_eq!(*matches.get_one::<u64>("workshop-id").unwrap(), 123);
 		assert!(parse(&["--out", "addon", "--workshop-metadata", "--workshop-id", "1"]).is_ok());
+		#[cfg(any(windows, target_os = "linux"))]
+		{
+			assert!(parse(&["--progress-window", "--no-open"]).unwrap().get_flag("progress-window"));
+			assert_eq!(parse_only(&["--pack", "addon", "--progress-window"]).unwrap_err(), ErrorKind::ArgumentConflict);
+		}
 		assert_eq!(parse(&["--out", "a", "--out-parent", "b"]).unwrap_err(), ErrorKind::ArgumentConflict);
 		assert_eq!(parse(&["--out", "a", "--workshop-title"]).unwrap_err(), ErrorKind::ArgumentConflict);
 		assert_eq!(parse(&["--metadata-name", "info.txt"]).unwrap_err(), ErrorKind::MissingRequiredArgument);
@@ -510,6 +640,29 @@ mod tests {
 		for id in ["0", "-1", "abc"] {
 			assert!(matches!(parse(&["--workshop-title", "--workshop-id", id]).unwrap_err(), ErrorKind::ValueValidation | ErrorKind::InvalidValue | ErrorKind::UnknownArgument), "{id}");
 		}
+	}
+
+	#[cfg(any(windows, target_os = "linux"))]
+	#[test]
+	fn dropped_archives_open_in_the_extraction_window() {
+		let folder = tempfile::tempdir().unwrap();
+		let file = |name: &str| {
+			let path = folder.path().join(name);
+			std::fs::write(&path, "").unwrap();
+			path
+		};
+		let (first, second, other) = (file("my addon.gma"), file("second.GMA"), file("readme.txt"));
+		let dropped = |paths: &[&Path]| dropped_archives(paths.iter().map(|path| path.as_os_str().to_owned()));
+
+		assert_eq!(dropped(&[&first, &second]).unwrap(), [first.clone(), second]);
+		assert!(dropped(&[]).is_none());
+		assert!(dropped(&[&first, &other]).is_none());
+		assert!(dropped(&[Path::new("--extract"), &first]).is_none());
+		assert!(dropped(&[&folder.path().join("missing.gma")]).is_none());
+
+		let matches = command().try_get_matches_from(window_arguments(&first)).unwrap();
+		assert!(matches.get_flag("progress-window"));
+		assert_eq!(matches.get_one::<PathBuf>("extract"), Some(&first));
 	}
 
 	#[test]

@@ -2,7 +2,7 @@
 Type=Application
 Name=nwmpublisher
 Comment=Extract Garry's Mod addons
-Exec=nwmpublisher -e %f
+Exec=nwmpublisher --progress-window -e %f
 Icon=nwmpublisher
 Terminal=false
 NoDisplay=true

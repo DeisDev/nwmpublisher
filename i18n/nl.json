@@ -163,6 +163,7 @@
 	"ERR_SETTINGS_RECOVERY_REQUIRED": "Herstel het beschadigde instellingenbestand voordat je wijzigingen opslaat.",
 	"ERR_LOG_MOVE": "De log kon niet naar deze map worden verplaatst. Kies een andere map.",
 	"ERR_OPEN_LOGS": "Kon de logmap niet openen.",
+	"ERR_OPEN_EXTRACTED": "De addon is uitgepakt, maar de map kon niet worden geopend.",
 	"ERR_READ_LOG": "Kon het logbestand niet lezen.",
 	"ERR_DOWNLOAD_DUPLICATE": "Dit item staat al in de wachtrij of wordt al gedownload. Volg de bestaande taak.",
 	"ERR_DOWNLOAD_STALLED": "De download heeft twee minuten geen voortgang gemaakt. Andere downloads in de wachtrij kunnen doorgaan.",
@@ -1340,6 +1341,7 @@
 
 	"cli": {
 		"out_parent": "Maak de addonmap aan in PATH",
+		"progress_window": "Een klein venster met voortgang en fouten tonen, zoals bij het openen van een .gma-bestand",
 		"workshop_title": "Geef de addonmap de naam \"Workshop Title [ID]\" (gebruikt Steam)",
 		"workshop_metadata": "Sla Workshop-details op in workshop.txt (gebruikt Steam)",
 		"metadata_name": "Gebruik NAME als bestandsnaam voor Workshop-details (.txt)",
@@ -1378,6 +1380,11 @@
 		"info_files": "Bestanden: {value}",
 		"info_size": "Grootte (bytes): {value}",
 		"log": "Log: {path}"
+	},
+	"extraction_window": {
+		"copy_error": "Fout kopiëren",
+		"failed": "Kon deze addon niet uitpakken",
+		"problem": "Uitgepakt, met een probleem"
 	},
 	"fatal_error": {
 		"message": "{app} is gestopt door een fout:\n\n{error}",

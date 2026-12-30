@@ -50,6 +50,8 @@ pub mod webview;
 mod cli;
 mod commands;
 mod discord;
+#[cfg(any(windows, target_os = "linux"))]
+mod extraction_window;
 mod news;
 mod notifications;
 mod remote_images;
@@ -75,6 +77,10 @@ fn deadlock_watchdog() {
 			}
 		}
 	});
+}
+
+fn app_context() -> tauri::Context {
+	tauri::generate_context!()
 }
 
 fn main() -> std::process::ExitCode {
@@ -132,7 +138,7 @@ fn main() -> std::process::ExitCode {
 		.plugin(webview::ErrorReporter)
 		.plugin(appdata::Plugin)
 		.invoke_handler(commands::invoke_handler())
-		.build(tauri::generate_context!())
+		.build(app_context())
 		.unwrap()
 		.run(|_, event| {
 			if matches!(event, tauri::RunEvent::Exit) {
