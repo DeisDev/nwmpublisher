@@ -11,6 +11,7 @@
 	import FolderAdd from '@lucide/svelte/icons/folder-plus';
 	import { afterUpdate, onDestroy } from 'svelte';
 	import Dead from './Dead.svelte';
+	import RejectedFiles from './RejectedFiles.svelte';
 	import * as dialog from '@tauri-apps/plugin-dialog';
 	import { taskError } from '../transactions.js';
 	import { elementAtDrop } from '../settings.js';
@@ -27,6 +28,7 @@
 	export let background = false;
 	export let fileSelect = null;
 	export let dropActive = false;
+	export let rejectedFiles = null;
 
 	let browsing = {
 		dirs: Object.create(null),
@@ -226,6 +228,8 @@
 					<span>{$_('file_browser_select')}</span>
 				</span>
 			</button>
+		{:else if rejectedFiles}
+			<RejectedFiles files={rejectedFiles}/>
 		{:else if browsing.total_files === 0}
 			<div id="no-files">
 				<div>
@@ -271,9 +275,11 @@
 		{/if}
 	</div>
 
-	<div id="ribbon">
-		{browsing.total_files === 1 ? $_('items_one') : $_('items_num', { values: { n: browsing.total_files } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$_('items_shown', { values: { n: browsing.files.length + countDirs(browsing.dirs) } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$formatSize(browsing.size)}
-	</div>
+	{#if !rejectedFiles}
+		<div id="ribbon">
+			{browsing.total_files === 1 ? $_('items_one') : $_('items_num', { values: { n: browsing.total_files } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$_('items_shown', { values: { n: browsing.files.length + countDirs(browsing.dirs) } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$formatSize(browsing.size)}
+		</div>
+	{/if}
 </main>
 
 <style>

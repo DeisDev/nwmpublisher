@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Choose the warning color in Settings.
 - See extraction progress and errors when you open a `.gma` file on Windows or Linux.
 - Drop `.gma` files on the nwmpublisher program or its shortcut to extract them on Windows.
+- Open a guide to the files Garry's Mod accepts when it rejects files in your addon.
 
 ### Fixed
 

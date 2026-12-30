@@ -221,6 +221,7 @@
 	let pathInputContainer;
 	let pathValue = '';
 	let pathFailMessage = null;
+	let rejectedFiles = null;
 	let addonSession = 0;
 	let pathRequest = 0;
 	let pathPending = false;
@@ -266,6 +267,7 @@
 		pathPending = true;
 		validatedPath = null;
 		pathFailMessage = null;
+		rejectedFiles = null;
 		$gmaEntries = [];
 		gmaSize = null;
 		readyForPublish = false;
@@ -279,6 +281,7 @@
 			gmaSize = size;
 
 			pathFailMessage = null;
+			rejectedFiles = null;
 			tippyFollow(pathInputContainer, pathFailMessage);
 
 			pathValue = path;
@@ -294,8 +297,10 @@
 			$gmaEntries = [];
 			pathValue = pathInput.value;
 			pathFailMessage = translateError(err);
+			rejectedFiles = String(err).match(/^ERR_WHITELIST:([\s\S]+)$/)?.[1].split('\n') ?? null;
 
-			tippyFollow(pathInputContainer, pathFailMessage);
+			// The file browser shows rejected files itself.
+			tippyFollow(pathInputContainer, rejectedFiles ? null : pathFailMessage);
 			playSound('error');
 
 			pathValue = path;
@@ -315,6 +320,7 @@
 			$gmaEntries = [];
 			gmaSize = null;
 			pathFailMessage = null;
+			rejectedFiles = null;
 			tippyFollow(pathInputContainer, pathFailMessage);
 			pathValue = '';
 			checkForm(false);
@@ -603,6 +609,7 @@
 			pathInput.value = '';
 			pathValue = '';
 			pathFailMessage = null;
+			rejectedFiles = null;
 			chosenAddonTags = [null, null, null];
 			trackAddonTitle('');
 			return;
@@ -645,6 +652,7 @@
 		} else {
 			pathValue = '';
 			pathFailMessage = null;
+			rejectedFiles = null;
 		}
 
 		checkForm(false);
@@ -829,7 +837,7 @@
 				<button type="button" class="browse icon-button" aria-label={$_('browse')} on:click={browseAddon}><Folder class="icon" size="1rem"/></button>
 			</div>
 			<div class="file-layout" class:has-preview={selectedEntry !== null}>
-				<div class="file-list"><FileBrowser fileSelect={path => onPathChanged(path)} dropActive={$preparePublish && activeTab === 'files' && !$isPublishing} background={true} browsePath={pathValue.length > 0 ? pathValue : null} entriesList={gmaEntries} previewEntry={path => selectedEntry = path} selectedPath={selectedEntry} entryAction="open" {openEntry} open={openAddon}/></div>
+				<div class="file-list"><FileBrowser fileSelect={path => onPathChanged(path)} dropActive={$preparePublish && activeTab === 'files' && !$isPublishing} background={true} browsePath={pathValue.length > 0 ? pathValue : null} entriesList={gmaEntries} {rejectedFiles} previewEntry={path => selectedEntry = path} selectedPath={selectedEntry} entryAction="open" {openEntry} open={openAddon}/></div>
 				{#if $preparePublish && activeTab === 'files' && selectedEntry && validatedPath && !pathPending}
 					<FilePreview contentPath={validatedPath} entryPath={selectedEntry} close={() => selectedEntry = null} {openEntry}/>
 				{/if}
@@ -1048,6 +1056,10 @@
 		height: 2.4rem;
 		display: flex;
 	}
+	/* The scrolling panels cut off outlines drawn outside a control. */
+	.browse:focus-visible {
+		outline-offset: -2px;
+	}
 	#icon-container {
 		position: relative;
 		overflow: hidden;
@@ -1062,7 +1074,7 @@
 	}
 	#icon-container:focus-visible, #icon-browse:focus-visible, #icon-publish:focus-visible {
 		outline: 2px solid #127cff;
-		outline-offset: 2px;
+		outline-offset: -2px;
 	}
 	#icon-browse-container {
 		display: flex;
