@@ -1,8 +1,7 @@
 <script>
 	import { onMount } from 'svelte';
 	import { _ } from 'svelte-i18n';
-	import { ArrowDown, ArrowUpRight, Download, CodeXml, Monitor, Moon, Sun } from '@lucide/svelte';
-	import logo from '../public/img/logo.svg';
+	import { ArrowDown, ArrowRight, ArrowUpRight, Download } from '@lucide/svelte';
 	import windows from '../public/img/windows.svg';
 	import apple from '../public/img/apple.svg';
 	import linux from '../public/img/linux.svg';
@@ -17,8 +16,9 @@
 	import collectionCompare from '../public/screenshots/Collection Compare.webp';
 	import installed from '../public/screenshots/Installed Addons Selection.webp';
 	import browse from '../public/screenshots/Browse.webp';
-	import { detectPlatform, getLatestRelease, getNightlyRelease, nightlyUrl, repositoryUrl, releasesUrl } from './downloads.js';
-	import { applyTheme, nextTheme, saveTheme, savedTheme } from './theme.js';
+	import { detectPlatform, getLatestRelease, getNightlyRelease, nightlyUrl, releasesUrl } from './downloads.js';
+	import SiteHeader from './SiteHeader.svelte';
+	import SiteFooter from './SiteFooter.svelte';
 
 	const screenshots = [
 		{ id: 'workshop', image: workshop },
@@ -49,6 +49,7 @@
 		{ id: 'cleaner', old: 'no', current: 'yes' },
 		{ id: 'cli', old: 'cli_old', current: 'cli_new' }
 	];
+	const questions = ['name', 'watermark', 'replace', 'update', 'tools', 'extract'];
 	const platforms = [
 		{ id: 'windows', icon: windows, packages: ['windows', 'windows_portable'] },
 		{ id: 'macos', icon: apple, packages: ['macos'] },
@@ -63,18 +64,9 @@
 	let nightly = null;
 	let nightlyLoading = true;
 	let nightlyFailed = false;
-	let theme = 'system';
 	$: recommendedDownload = release?.downloads[detectedPlatform];
 
-	function changeTheme() {
-		theme = nextTheme(theme);
-		applyTheme(theme);
-		saveTheme(theme);
-	}
-
 	onMount(() => {
-		theme = savedTheme();
-		applyTheme(theme);
 		detectedPlatform = detectPlatform(navigator);
 		const controller = new AbortController();
 		let active = true;
@@ -106,22 +98,7 @@
 	});
 </script>
 
-<a class="skip-link" href="#main">{$_('website.skip')}</a>
-
-<header id="top" class="site-header">
-	<a class="brand" href="#top" aria-label="nwmpublisher">
-		<img src={logo} alt="" width="36" height="36"/>
-		<span>nwmpublisher</span>
-	</a>
-	<nav aria-label={$_('website.navigation')}>
-		<a href="#features">{$_('website.features')}</a>
-		<a href="#downloads">{$_('website.downloads')}</a>
-		<a class="source-link" href={repositoryUrl}><CodeXml size={18}/> <span>{$_('website.source')}</span></a>
-	</nav>
-	<button type="button" class="theme-toggle" on:click={changeTheme} aria-label={$_(`website.theme_${theme}`)} title={$_(`website.theme_${theme}`)}>
-		{#if theme === 'light'}<Sun size={18}/>{:else if theme === 'dark'}<Moon size={18}/>{:else}<Monitor size={18}/>{/if}
-	</button>
-</header>
+<SiteHeader/>
 
 <main id="main">
 	<section class="hero" aria-labelledby="hero-title">
@@ -168,6 +145,9 @@
 							<li>{$_(`website.how_${guide.id}_${step}`)}</li>
 						{/each}
 					</ol>
+					{#if guide.id === 'download'}
+						<a class="text-link" href="guides/extract-gma/">{$_('website.extract_link')}<ArrowRight size={16}/></a>
+					{/if}
 				</article>
 			{/each}
 		</div>
@@ -283,10 +263,23 @@
 			<a class="text-link" href={nightlyUrl}>{$_('website.nightly_link')}<ArrowUpRight size={16}/></a>
 		</section>
 	</section>
+
+	<section id="faq" class="faq" aria-labelledby="faq-title">
+		<div class="section-heading">
+			<h2 id="faq-title">{$_('website.faq_heading')}</h2>
+		</div>
+		<div class="faq-grid">
+			{#each questions as question}
+				<div>
+					<h3>{$_(`website.faq_${question}_question`)}</h3>
+					<p>{$_(`website.faq_${question}_answer`)}</p>
+					{#if question === 'extract'}
+						<a class="text-link" href="guides/extract-gma/">{$_('website.extract_link')}<ArrowRight size={16}/></a>
+					{/if}
+				</div>
+			{/each}
+		</div>
+	</section>
 </main>
 
-<footer class="site-footer">
-	<div class="footer-brand"><img src={logo} alt="" width="25" height="25"/><span>nwmpublisher</span></div>
-	<p><a href="https://github.com/DeisDev">{$_('website.maintained')}</a><br/><a href="https://github.com/WilliamVenner/gmpublisher">{$_('website.credits')}</a></p>
-	<a class="text-link" href={repositoryUrl}><CodeXml size={17}/>{$_('website.source')}</a>
-</footer>
+<SiteFooter/>

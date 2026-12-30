@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+	<head>
+		<meta charset="UTF-8"/>
+		<meta name="viewport" content="width=device-width, initial-scale=1"/>
+		<meta name="color-scheme" content="light dark"/>
+		<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)"/>
+		<meta name="theme-color" content="#1a1a1a" media="(prefers-color-scheme: dark)"/>
+		<!-- Browsers use the first matching theme-color; Discord uses the last one for its link preview accent. -->
+		<meta name="theme-color" content="#006cc7"/>
+		<script>
+			try {
+				document.documentElement.dataset.theme = localStorage.getItem('nwmpublisher.theme') ?? 'system';
+			} catch (error) {
+				console.warn('Failed to load the theme:', error);
+			}
+		</script>
+		<link rel="icon" type="image/png" href="../../public/favicon.png"/>
+	</head>
+	<body>
+		<div id="app"></div>
+		<noscript><style>.theme-toggle, .copy-button { display: none; }</style></noscript>
+		<script type="module" src="./main.js"></script>
+	</body>
+</html>

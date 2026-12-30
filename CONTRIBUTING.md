@@ -34,6 +34,26 @@ node src-tauri/copySharedLibs.js
 
 Steam must be running to test publishing and downloads. `npm run dev` alone starts only the web frontend, which does not work without Tauri.
 
+## Write a guide
+
+[Guides on the website](https://nwmpublisher.catsniffer.com/guides/) are Markdown files in `site/guides/`. The file name becomes the address, so `shrink-an-icon.md` appears at `/guides/shrink-an-icon/`. Start the file with these details:
+
+```md
+---
+title: How to shrink a Workshop icon
+description: One or two sentences for the guide list, search results, and link previews.
+authors: YourGitHubName
+published: 2027-01-15
+updated: 2027-01-15
+---
+```
+
+- `authors` are GitHub usernames, and each is credited with a link. Separate several with commas. Add yourself when you make a large change to someone else's guide.
+- Answer the question in the first two sentences, then use `##` headings for the details.
+- Put WebP screenshots in `site/screenshots/` and describe each one: `![What the image shows](../screenshots/name.webp)`. Check that they don't show private names or folders.
+- HTML isn't supported. Mark code that people shouldn't copy, such as example output, as `text`.
+- Run `npm run dev:site` to see the guide.
+
 ## Pull requests
 
 - Keep each pull request focused on one change.

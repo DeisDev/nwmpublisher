@@ -24,6 +24,7 @@
 		"@tauri-apps/cli": "^2.13.1",
 		"filesize": "^11.0.26",
 		"luxon": "^3.7.2",
+		"marked": "^18.4.5",
 		"steamid": "^2.1.0",
 		"svelte": "^5.57.1",
 		"svelte-i18n": "^4.0.1",

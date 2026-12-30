@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- Template for a guide's 1200 by 630 link preview image. Not part of the website build.
+	Run `npm run dev:site`, open /guides/card.html?title=... at 1200 by 630, and save a screenshot as <guide>.png. -->
+<html lang="en">
+	<head>
+		<meta charset="UTF-8"/>
+		<title>Guide card</title>
+		<style>
+			@font-face { font-family: Inter; src: url('../../public/fonts/Inter-VariableFont_slnt,wght.ttf'); font-weight: 100 900; }
+			* { box-sizing: border-box; margin: 0; }
+			body { position: relative; inline-size: 1200px; block-size: 630px; overflow: hidden; background: #1a1a1a; color: #fff; font-family: Inter, sans-serif; }
+			.background { position: absolute; inset: -30px; background: url('../../public/screenshots/Installed Addons.webp') center / cover; filter: blur(9px) brightness(.35); }
+			main { position: relative; display: flex; flex-direction: column; justify-content: space-between; block-size: 100%; padding: 60px 64px; }
+			.brand { display: flex; align-items: center; gap: 24px; font-size: 44px; font-weight: 700; letter-spacing: -.035em; }
+			.logo { inline-size: 104px; block-size: 104px; background: url('../../public/img/logo.svg') center / contain; }
+			h1 { max-inline-size: 1040px; font-size: 80px; font-weight: 750; line-height: 1.12; letter-spacing: -.035em; text-wrap: balance; text-shadow: 0 4px 20px #000a; }
+		</style>
+	</head>
+	<body>
+		<div class="background"></div>
+		<main>
+			<div class="brand"><div class="logo"></div>nwmpublisher</div>
+			<h1></h1>
+		</main>
+		<script>document.querySelector('h1').textContent = new URLSearchParams(location.search).get('title');</script>
+	</body>
+</html>
