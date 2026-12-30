@@ -87,11 +87,11 @@ fn verify(key: &str, signature: &str, bytes: &[u8]) -> Result<()> {
 	Ok(())
 }
 
-fn read_manifest(key: &str, bytes: &[u8], version: &str) -> Result<Manifest> {
+fn read_manifest(key: &str, bytes: &[u8], app: &str, version: &str) -> Result<Manifest> {
 	let signed: SignedManifest = serde_json::from_slice(bytes)?;
 	verify(key, &signed.signature, signed.manifest.as_bytes())?;
 	let manifest: Manifest = serde_json::from_str(&signed.manifest)?;
-	ensure!(manifest.app == APP_NAME && manifest.version == version, "Release changed. Check for updates again.");
+	ensure!(manifest.app == app && manifest.version == version, "Release changed. Check for updates again.");
 	Ok(manifest)
 }
 
@@ -144,7 +144,7 @@ fn prepare(tag: &str, progress: Channel<u8>) -> Result<()> {
 	let agent = http::agent(Duration::from_secs(300));
 	check_cancelled()?;
 	let bytes = agent.get(format!("{root}/update.json")).call()?.body_mut().with_config().limit(65536).read_to_vec()?;
-	let manifest = read_manifest(key, &bytes, version)?;
+	let manifest = read_manifest(key, &bytes, APP_NAME, version)?;
 	let package = manifest.packages.get(installation.package()).context("No update for this package type")?;
 	let staged = installation.stage(package, |package, out| download(&agent, &root, package, out, &progress))?;
 	ensure!(Installation::current()? == installation, "Installation changed");
@@ -203,9 +203,10 @@ mod tests {
 		let signature = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWmJGUlhhU3cxQ3ZobUlJeUhQVnIveXZwK1lZdTJudk8wSzlwdDhUZnQyc3M4NWJFbG05dHRjL2MvOUtseEVEVlg4NWVPSFVEZDI4ZVMwVUtYNWFHTHY2aFlPTEdqekF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTMwMDY5CWZpbGU6ZnguanNvbgpjUmFSeVVyalN3dHJQUm5rVDVnM1QvdU1TdTl6RWRGdndZWkt2UjQ2S3AxcVJmZDhIa2tkMDZaNEp0RGxrU2VZSzNhWklyMlR6bEdFZmVnT3o1dE1Cdz09Cg==";
 		let manifest = r#"{"app":"nwmpublisher","version":"3.11.0","packages":{"linux-appimage":{"name":"a.AppImage","size":3,"sha256":"00"}}}"#;
 		let file = |manifest: &str| serde_json::to_vec(&serde_json::json!({ "signature": signature, "manifest": manifest })).unwrap();
-		assert_eq!(read_manifest(key, &file(manifest), "3.11.0").unwrap().packages["linux-appimage"].size, 3);
-		assert!(read_manifest(key, &file(manifest), "3.12.0").is_err());
-		assert!(read_manifest(key, &file(&manifest.replace("a.AppImage", "b.AppImage")), "3.11.0").is_err());
+		assert_eq!(read_manifest(key, &file(manifest), "nwmpublisher", "3.11.0").unwrap().packages["linux-appimage"].size, 3);
+		assert!(read_manifest(key, &file(manifest), "nwmpublisher", "3.12.0").is_err());
+		assert!(read_manifest(key, &file(manifest), "nwmpublisher-nightly", "3.11.0").is_err());
+		assert!(read_manifest(key, &file(&manifest.replace("a.AppImage", "b.AppImage")), "nwmpublisher", "3.11.0").is_err());
 	}
 
 	#[test]
