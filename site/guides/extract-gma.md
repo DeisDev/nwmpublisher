@@ -1,12 +1,12 @@
 ---
 title: How to extract a Garry's Mod GMA file
-description: Extract a .gma file with gmad.exe, which comes with Garry's Mod, or with a free app for Windows, macOS and Linux. Covers Workshop folders and _legacy.bin files.
+description: Extract a .gma file with gmad.exe, which comes with Garry's Mod, or with nwmpublisher on Windows, macOS and Linux. Covers Workshop folders and _legacy.bin files.
 authors: DeisDev
 published: 2026-12-30
 updated: 2026-12-30
 ---
 
-On Windows, drag the .gma file onto `gmad.exe`, which comes with Garry's Mod. It puts the addon's files in a folder beside the .gma. To look through the files first, or if you use macOS or Linux, use nwmpublisher, a free app.
+On Windows, drag the .gma file onto `gmad.exe`, which comes with Garry's Mod. It puts the addon's files in a folder beside the .gma. To look through the files first, or if you use macOS or Linux, use nwmpublisher.
 
 ## With gmad.exe on Windows
 

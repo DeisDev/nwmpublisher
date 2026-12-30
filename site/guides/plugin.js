@@ -13,7 +13,7 @@ const pages = new Map(guideSlugs.flatMap(slug => ['index.html', 'main.js'].map(f
 export const guideInputs = guideSlugs.map(slug => pageFile(slug, 'index.html'));
 
 // Guide pages share the guide list's HTML, one folder deeper.
-const pageHtml = () => readFileSync(resolve(root, 'guides/index.html'), 'utf8').replace('../../public/', '../../../public/');
+const pageHtml = () => readFileSync(resolve(root, 'guides/index.html'), 'utf8').replace('../favicon.png', '../../favicon.png');
 
 /** Gives every Markdown file in this folder a page at /guides/<file name>/. */
 export function guidesPlugin() {

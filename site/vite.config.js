@@ -222,6 +222,10 @@ ${pages.map(page => `	<url><loc>${siteUrl}${page.path}</loc><lastmod>${page.upda
 	build: {
 		outDir: 'dist',
 		assetsInlineLimit: 0,
-		rolldownOptions: { input: [resolve(root, 'index.html'), resolve(root, 'guides/index.html'), ...guideInputs] }
+		rolldownOptions: {
+			input: [resolve(root, 'index.html'), resolve(root, 'guides/index.html'), ...guideInputs],
+			// Google wants a favicon address that does not change between builds.
+			output: { assetFileNames: ({ names }) => names.includes('favicon.png') ? 'favicon.png' : 'assets/[name]-[hash][extname]' }
+		}
 	}
 });
