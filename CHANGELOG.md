@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - See what changed since your last upload, with the right update option chosen for you.
 - Add your Git commits since the last upload to the changelog.
 - Fill in the title, type, tags, and ignored file patterns from `addon.json` when you publish. You can turn this off in Settings.
+- Search the files inside an addon by name or path.
 
 ### Fixed
 

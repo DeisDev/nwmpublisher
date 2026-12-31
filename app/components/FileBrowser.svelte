@@ -8,6 +8,7 @@
 	import FileDown from '@lucide/svelte/icons/file-down';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Folder from '@lucide/svelte/icons/folder';
+	import Search from '@lucide/svelte/icons/search';
 	import FolderAdd from '@lucide/svelte/icons/folder-plus';
 	import { afterUpdate, onDestroy } from 'svelte';
 	import Dead from './Dead.svelte';
@@ -38,7 +39,38 @@
 		total_files: 0,
 	};
 
+	// Rendering every match of a short search in a large addon would freeze the window.
+	const MAX_MATCHES = 500;
+	let allFiles = [];
+	let query = '';
+	let root;
+	let searchInput;
+	$: browsePath, query = '';
+	$: words = query.toLowerCase().split(/\s+/).filter(Boolean);
+	$: searching = words.length > 0;
+	$: matches = searching ? allFiles.filter(file => words.every(word => file.path.toLowerCase().includes(word))) : [];
+	$: matchedSize = matches.reduce((size, file) => size + file.size, 0);
+	$: shownFiles = searching ? matches.slice(0, MAX_MATCHES) : browsing.files;
+
+	function onWindowKeydown(event) {
+		if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'f') return;
+		if (!searchInput || root.offsetParent === null) return;
+		if (event.target !== document.body && event.target.closest?.('dialog') !== root.closest('dialog')) return;
+		event.preventDefault();
+		searchInput.focus();
+		searchInput.select();
+	}
+
+	// Escape clears the search first, so it does not close the dialog around it.
+	function searchKeydown(event) {
+		if (event.key !== 'Escape' || !query) return;
+		event.preventDefault();
+		event.stopPropagation();
+		query = '';
+	}
+
 	function initBrowser(fileEntries) {
+		allFiles = [];
 		const entries = {
 			dirs: Object.create(null),
 			files: [],
@@ -76,15 +108,18 @@
 			const name = components[components.length-1];
 			const [icon, type, extension] = getFileTypeInfo(name);
 
-			path.files.push({
+			const file = {
 				path: entry.path,
+				folder: components.slice(0, -1).join('/'),
 				name,
 				icon,
 				type,
 				extension,
 				size: entry.size,
 				typeTip: $_('file_types.' + type, { values: { extension } }),
-			});
+			};
+			path.files.push(file);
+			allFiles.push(file);
 		}
 
 		browsing = createDirShortcuts(entries, '');
@@ -200,7 +235,9 @@
 	}
 </script>
 
-<main id="file-browser" use:folderDrop={dropActive && !!fileSelect}>
+<svelte:window on:keydown={onWindowKeydown}/>
+
+<main id="file-browser" bind:this={root} use:folderDrop={dropActive && !!fileSelect}>
 	<div id="nav">
 		{#if browsePath}
 			<button type="button" id="up" class="control" aria-label={$_('go_up')} on:click={goUp}><ChevronUp class="icon" size="1rem"/></button>
@@ -220,6 +257,13 @@
 		{/if}
 	</div>
 
+	{#if browsePath && !rejectedFiles && allFiles.length}
+		<div class="search">
+			<Search size="1rem" aria-hidden="true"/>
+			<input type="search" bind:value={query} bind:this={searchInput} placeholder={$_('file_browser_search')} aria-label={$_('file_browser_search')} on:keydown={searchKeydown}/>
+		</div>
+	{/if}
+
 	<div id="entries" class="hide-scroll" class:background={background}>
 		{#if !browsePath && fileSelect}
 			<button type="button" id="file-select" on:click={selectFile}>
@@ -237,10 +281,12 @@
 					<div>{$_('no_files_found')}</div>
 				</div>
 			</div>
+		{:else if searching && !matches.length}
+			<p class="no-matches" role="status">{$_('file_browser_no_matches')}</p>
 		{:else}
 			<table>
 				<tbody>
-					{#each Object.entries(browsing.dirs) as [dir, entries]}
+					{#each searching ? [] : Object.entries(browsing.dirs) as [dir, entries]}
 						{#if dir !== "../"}
 							<tr on:click={browseDirectory} data-path={dir}>
 								<td><img use:tippyFollow={$_('file_types.folder')} src="/img/silkicons/folder.png" alt=""/></td>
@@ -259,10 +305,10 @@
 							</tr>
 						{/if}
 					{/each}
-					{#each browsing.files as entry}
+					{#each shownFiles as entry (entry.path)}
 						<tr class:selected={selectedPath === entry.path} on:click={() => (previewEntry ?? openEntry)(entry.path)}>
 							<td><img class="icon" use:tippyFollow={entry.typeTip} src="/img/silkicons/{entry.icon}" alt=""/></td>
-							<td><button type="button" class="file-name" on:click|stopPropagation={() => (previewEntry ?? openEntry)(entry.path)}>{entry.name}</button></td>
+							<td><button type="button" class="file-name" on:click|stopPropagation={() => (previewEntry ?? openEntry)(entry.path)}>{#if searching && entry.folder}<span class="shortcut">{entry.folder}/</span>{/if}{entry.name}</button></td>
 							<td><span>{entry.typeTip}</span></td>
 							<td><span>{$formatSize(entry.size)}</span></td>
 							{#if previewEntry}
@@ -277,7 +323,11 @@
 
 	{#if !rejectedFiles}
 		<div id="ribbon">
-			{browsing.total_files === 1 ? $_('items_one') : $_('items_num', { values: { n: browsing.total_files } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$_('items_shown', { values: { n: browsing.files.length + countDirs(browsing.dirs) } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$formatSize(browsing.size)}
+			{#if searching}
+				{$_('file_browser_matches', { values: { count: matches.length, total: allFiles.length } })}{#if matches.length > shownFiles.length}&nbsp;&nbsp;∣&nbsp;&nbsp;{$_('items_shown', { values: { n: shownFiles.length } })}{/if}&nbsp;&nbsp;∣&nbsp;&nbsp;{$formatSize(matchedSize)}
+			{:else}
+				{browsing.total_files === 1 ? $_('items_one') : $_('items_num', { values: { n: browsing.total_files } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$_('items_shown', { values: { n: browsing.files.length + countDirs(browsing.dirs) } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$formatSize(browsing.size)}
+			{/if}
 		</div>
 	{/if}
 </main>
@@ -346,6 +396,29 @@
 		box-shadow: inset 0 0 6px 2px rgb(0 0 0 / 20%);
 		border: 1px solid var(--border-sunken);
 	}
+	.search {
+		display: flex;
+		align-items: center;
+		gap: .45rem;
+		padding-inline: .6rem;
+		border-block-start: 1px solid var(--border);
+		background: var(--bg-sunken);
+		color: var(--text-muted);
+	}
+	.search:focus-within { box-shadow: inset 0 0 0 2px #127cff; }
+	.search > :global(svg) { flex: none; }
+	.search input {
+		flex: 1;
+		min-width: 0;
+		padding: .5rem 0;
+		border: 0;
+		outline: none;
+		background: transparent;
+		color: var(--text);
+		font: inherit;
+		font-size: .85em;
+	}
+	.no-matches { margin: 0; padding: 2rem 1rem; color: var(--text-muted); text-align: center; }
 	#entries .shortcut {
 		opacity: .5;
 	}
