@@ -21,7 +21,11 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-/** `action` adds a button to the message, as `{ label, run }`. */
+/**
+ * `action` adds a button to the message.
+ * @param {string} msg
+ * @param {{ label: string, run: () => unknown } | null} [action]
+ */
 export function taskMessage(msg, action = null) {
 	tasks.update(tasks => { tasks.push([null, msg, null, false, action]); return tasks });
 }
@@ -37,7 +41,22 @@ function acknowledge(id) {
 	invoke('acknowledge_transaction', { id }).catch(error => console.error(error));
 }
 
+/**
+ * What a job reports to its listeners. Each event has only some of these.
+ * @typedef {{ finished?: boolean, cancelled?: boolean, error?: string, state?: string, progress?: number, msg?: string, stream?: boolean, data?: unknown, warnings?: string[], transportError?: string | null, cancelPending?: boolean, cancelError?: string }} TransactionEvent
+ */
+
 class Transaction {
+	progress = 0;
+	/** @type {string | undefined} */
+	status;
+
+	/**
+	 * @param {number} id
+	 * @param {((transaction: Transaction) => string) | undefined} [TASK_statusTextFn]
+	 * @param {boolean} [cancellable]
+	 * @param {((transaction: Transaction, translate: (key: string) => string) => unknown) | null} [completionAction]
+	 */
 	constructor(id, TASK_statusTextFn, cancellable = true, completionAction = null) {
 		if (id === null || id == undefined) return;
 
@@ -120,6 +139,7 @@ class Transaction {
 		return transactions[id];
 	}
 
+	/** @param {(event: TransactionEvent) => void} callback */
 	listen(callback) {
 		this.callbacks.push(callback);
 

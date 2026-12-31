@@ -2,8 +2,10 @@
 	import { onDestroy, tick } from 'svelte';
 	import { closeDialog, openDialog } from '../modals.js';
 
+	/** @type {string | null} */
 	export let id = null;
 	export let active = false;
+	/** @type {(() => unknown) | null} */
 	export let cancel = null;
 	export let padding = null;
 	export let labelledby = null;

@@ -538,7 +538,10 @@ export const browseRequest = writable(null);
 /** The page a link left for Browse, as `{ name, back }`, until Browse is left again. */
 export const browseOrigin = writable(null);
 
-/** Switches to Browse and opens the item there; without an ID it only switches. */
+/**
+ * Switches to Browse and opens the item there; without an ID it only switches.
+ * @param {string | number | null} [id]
+ */
 export function showInBrowse(id = null) {
 	browseRequest.set({ reference: id == null ? null : String(id) });
 }

@@ -5,7 +5,8 @@
 	import ToolbarSort from '../components/ToolbarSort.svelte';
 	import { tippy } from '../tippy.js';
 	import { writable } from 'svelte/store';
-	import PreparePublish, { remountAddonScroller } from '../components/PreparePublish.svelte';
+	import PreparePublish from '../components/PreparePublish.svelte';
+	import { remountAddonScroller } from '../publish-jobs';
 	import { onDestroy } from 'svelte';
 	import { saveSettings } from '../settings.js';
 	import Filter from '@lucide/svelte/icons/list-filter';

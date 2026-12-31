@@ -30,6 +30,35 @@ export interface Translation {
 /** Texts by Steam language code. */
 export type Translations = Record<string, Translation>;
 
+/** `TranslationFailure` in steam/translations.rs */
+export interface TranslationFailure {
+	language: string;
+	error: string;
+}
+
+/** `AddonJson` in gma/addon_json.rs */
+export interface AddonJson {
+	title: string | null;
+	type: string | null;
+	tags: string[];
+	ignore: string[];
+}
+
+/** `GMAEntry` in gma/mod.rs */
+export interface GmaEntry {
+	path: string;
+	size: number;
+	crc: number;
+}
+
+/** `PublishResult` in steam/publish_jobs.rs, with what publishing.rs adds to it. */
+export interface PublishResult {
+	workshopId: number | null;
+	cleanupWarnings: string[];
+	settingsError?: string | null;
+	translationFailures?: TranslationFailure[];
+}
+
 /** `FileChanges` in steam/upload_records.rs */
 export interface FileChanges {
 	changed: number;

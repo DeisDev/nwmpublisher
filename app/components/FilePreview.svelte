@@ -8,7 +8,9 @@
 	import Loading from './Loading.svelte';
 	import SyntaxText from './SyntaxText.svelte';
 
+	/** @type {string | null} */
 	export let gmaPath = null;
+	/** @type {string | null} */
 	export let contentPath = null;
 	export let entryPath;
 	export let addonIgnore = [];

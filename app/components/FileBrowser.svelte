@@ -25,16 +25,22 @@
 	/** @type {import('svelte/store').Readable<{ path: string, size: number }[]> | null} */
 	export let entriesList = null;
 	export let openEntry;
+	/** @type {((path: string) => void) | null} */
 	export let previewEntry = null;
 	export let entryAction = 'extract';
+	/** @type {string | null} */
 	export let selectedPath = null;
 	export let open;
 	export let background = false;
+	/** @type {((path: string) => void) | null} */
 	export let fileSelect = null;
 	export let dropActive = false;
+	/** @type {string[] | null} */
 	export let rejectedFiles = null;
 	export let folderMissing = false;
+	/** @type {(() => void) | null} */
 	export let editIgnored = null;
+	/** @type {((pattern: string, allAddons?: boolean) => void) | null} */
 	export let ignore = null;
 	export let ignoredCount = 0;
 

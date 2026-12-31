@@ -17,6 +17,7 @@
 	export let addonIgnore = [];
 	// Saved patterns for this addon's folder only.
 	export let folderIgnore = [];
+	/** @type {string | null} */
 	export let contentPath = null;
 
 	const dispatch = createEventDispatcher();

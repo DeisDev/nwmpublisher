@@ -7,12 +7,15 @@
 
 	export let id;
 	export let global = false;
+	/** @type {number | null} */
 	export let addonId = null;
+	/** @type {string | null} */
 	export let contentPath = null;
 	export let active = false;
 	export let disabled = false;
 	export let busy = false;
 	export let currentChangelog = '';
+	/** @type {(() => Promise<unknown>) | null} */
 	export let beforeSave = null;
 
 	const dispatch = createEventDispatcher();

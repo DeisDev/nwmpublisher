@@ -282,7 +282,7 @@ invoke('workshop_item_channel').then(transaction_id => {
 	const transaction = new Transaction(transaction_id);
 	transaction.listen(event => {
 		if (event.stream) {
-			steam.workshopItemReceived(event.data.workshop);
+			steam.workshopItemReceived(/** @type {import('./types').Addon} */ (event.data).workshop);
 		}
 	});
 });

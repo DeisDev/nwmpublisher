@@ -22,6 +22,7 @@
 	export let busy = false;
 	export let dirty = false;
 	export let loading = true;
+	/** @type {(() => Promise<unknown>) | null} */
 	export let beforeDelete = null;
 	const dispatch = createEventDispatcher();
 	const visibilityOptions = ['public', 'friends_only', 'private', 'unlisted'].map(option => [option, ['workshop_visibility_' + option]]);

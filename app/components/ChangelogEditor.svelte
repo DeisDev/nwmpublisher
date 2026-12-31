@@ -8,7 +8,9 @@
 	import BBCodeEditor from './BBCodeEditor.svelte';
 	import InsertCommits from './InsertCommits.svelte';
 
+	/** @type {number | null} */
 	export let addonId = null;
+	/** @type {string | null} */
 	export let contentPath = null;
 	export let addonIgnore = [];
 	export let active = false;
@@ -16,6 +18,7 @@
 	export let disabled = false;
 	export let value = '';
 	export let busy = false;
+	/** @type {string | null} */
 	export let invalid = null;
 	// Whether the text was typed or inserted since loading, rather than filled in from a template or draft.
 	export let edited = false;

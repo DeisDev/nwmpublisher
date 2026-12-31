@@ -10,6 +10,7 @@
 	import WorkshopStatsList from './WorkshopStatsList.svelte';
 
 	export let item;
+	/** @type {number | null} */
 	export let estimatedSize = null;
 	export let refresh;
 	export let refreshing = false;

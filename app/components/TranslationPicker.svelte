@@ -3,16 +3,21 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import { translateError } from '../i18n';
 
+	/** @type {number | null} */
 	export let addonId = null;
+	/** @type {string | null} */
 	export let contentPath = null;
 	export let active = false;
 	export let disabled = false;
 	export let language = '';
 	export let drafts = {};
+	/** @type {import('../types').Translation | null} */
 	export let current = null;
 	export let languageName = '';
+	/** @type {string | null} */
 	export let descriptionError = null;
 	export let busy = false;
+	/** @type {string | null} */
 	export let invalid = null;
 
 	const titleMaxBytes = 128;

@@ -41,12 +41,14 @@
 	export let label;
 	export let value = '';
 	export let disabled = false;
+	/** @type {string | null} */
 	export let error = null;
 	export let help = '';
 	export let size = '';
 	export let active = true;
 	/** @type {string | number} */
 	export let historyKey = 0;
+	/** @type {((text: string) => string | null) | null} */
 	export let convertPaste = null;
 	export let importLabel = '';
 	export let importDisabled = false;
