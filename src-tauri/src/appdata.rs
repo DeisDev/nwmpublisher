@@ -470,6 +470,7 @@ pub struct Settings {
 	pub addon_cleaner_permanent_delete: bool,
 	pub addon_delete_mode: AddonDeleteMode,
 	pub unsubscribe_delete_files: bool,
+	pub bbcode_show_preview: bool,
 	pub bbcode_preview_layout: PreviewLayout,
 	pub bbcode_preview_first: bool,
 	pub bbcode_preview_split: f64,
@@ -578,6 +579,7 @@ impl Default for Settings {
 			addon_cleaner_permanent_delete: false,
 			addon_delete_mode: AddonDeleteMode::Ask,
 			unsubscribe_delete_files: false,
+			bbcode_show_preview: true,
 			bbcode_preview_layout: PreviewLayout::Horizontal,
 			bbcode_preview_first: false,
 			bbcode_preview_split: 0.5,
@@ -1556,6 +1558,17 @@ mod tests {
 			assert!(!loaded.sounds);
 		}
 		assert!(super::patched_settings(&defaults, serde_json::from_value(serde_json::json!({"bbcode_sync_scroll": "yes"})).unwrap()).is_err());
+	}
+
+	#[test]
+	fn show_preview_defaults_on_and_round_trips() {
+		let defaults: Settings = serde_json::from_str(r#"{"sounds":false}"#).unwrap();
+		assert!(defaults.bbcode_show_preview);
+		let patch = serde_json::json!({"bbcode_show_preview": false});
+		let settings = super::patched_settings(&defaults, serde_json::from_value(patch).unwrap()).unwrap();
+		let loaded: Settings = serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
+		assert!(!loaded.bbcode_show_preview);
+		assert!(!loaded.sounds);
 	}
 
 	#[test]

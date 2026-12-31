@@ -299,6 +299,7 @@
 				<section>
 					<h3>{$_('settings.groups.preview')}</h3>
 					<div class="group">
+						<Setting {afterChange} id="bbcode_show_preview" type="bool" value={$settings.bbcode_show_preview}>{$_('bbcode.show_preview')}</Setting>
 						<Setting {afterChange} id="bbcode_preview_layout" type="select" value={$settings.bbcode_preview_layout} choices={layouts}>{$_('bbcode.layout')}</Setting>
 						<Setting {afterChange} id="bbcode_preview_first" type="bool" value={$settings.bbcode_preview_first}>{$_('bbcode.preview_first')}</Setting>
 						<Setting {afterChange} id="bbcode_sync_scroll" type="bool" value={$settings.bbcode_sync_scroll}>{$_('bbcode.sync_scroll')}</Setting>
@@ -308,7 +309,7 @@
 				</section>
 			{:else if activeItem === 'changelog'}
 				<section>
-					<div class="group padded"><ChangelogDefaults id="global-changelog" global active={active}/></div>
+					<ChangelogDefaults id="global-changelog" global active={active}/>
 				</section>
 				<section>
 					<div class="group">
@@ -441,7 +442,6 @@
 	.note { margin: -.25rem 0 .6rem; color: var(--text-muted); font-size: .8rem; }
 	.group { border: 1px solid var(--border); border-radius: 6px; background: var(--bg-panel); }
 	.group > :global(.setting + .setting), .group > :global(.group-action + .setting) { border-top: 1px solid var(--border); }
-	.padded { padding: 1rem; }
 	.group-action { padding: 0 1rem .8rem; }
 	.action {
 		display: inline-flex;

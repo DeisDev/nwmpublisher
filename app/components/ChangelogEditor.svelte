@@ -32,7 +32,6 @@
 	let error = null;
 	let touched = false;
 	let historyKey = 0;
-	let formattingOpen = false;
 	let editor;
 	let importing = false;
 	let history = null;
@@ -78,7 +77,6 @@
 				edited = false;
 			}
 			historyKey++;
-			formattingOpen = false;
 			if (preserveText) remember();
 		} catch (err) {
 			if (request === loadId) error = String(err);
@@ -195,8 +193,7 @@
 	{#if draftError}
 		<div class="error" role="alert">{$_('changelog_defaults.draft_error', { values: { error: draftError } })}<button type="button" disabled={pendingDrafts > 0} on:click={remember}>{$_('changelog_defaults.retry')}</button></div>
 	{/if}
-	<BBCodeEditor bind:this={editor} id="changes" changelog label={$_('changelog_optional')} {value} on:input={onInput} disabled={disabled || loading || !!error || !state} error={invalid} size={$_('workshop_description_size', { values: { bytes, max: changelogMaxBytes } })} bind:formattingOpen active={active && editorActive} {historyKey} {convertPaste} importLabel={$_('addon_document.import', { values: { file: 'CHANGELOG.md' } })} importDisabled={!contentPath || importing} on:import={importChangelog} commitsLabel={history?.commits.length ? $_('git_changelog.insert') : ''} on:commits={chooseCommits}/>
-	{#if state?.mode === 'last_entered'}<p class="draft-status" role="status">{$_(draftError ? 'changelog_defaults.unsaved_draft' : 'changelog_defaults.remember_help')}</p>{/if}
+	<BBCodeEditor bind:this={editor} id="changes" changelog label={$_('changelog_optional')} {value} on:input={onInput} disabled={disabled || loading || !!error || !state} error={invalid} help={state?.mode === 'last_entered' ? $_(draftError ? 'changelog_defaults.unsaved_draft' : 'changelog_defaults.remember_help') : ''} size={$_('workshop_description_size', { values: { bytes, max: changelogMaxBytes } })} active={active && editorActive} {historyKey} {convertPaste} importLabel={$_('addon_document.import', { values: { file: 'CHANGELOG.md' } })} importDisabled={!contentPath || importing} on:import={importChangelog} commitsLabel={history?.commits.length ? $_('git_changelog.insert') : ''} on:commits={chooseCommits}/>
 </div>
 
 {#if pickingCommits && history}<InsertCommits {history} on:insert={insertCommits} on:close={() => pickingCommits = false}/>{/if}
@@ -207,5 +204,4 @@
 	.error button { font: inherit; padding: .5rem; margin-left: .5rem; border: 0; border-radius: 4px; background: var(--control); color: var(--text); cursor: pointer; }
 	.error button:disabled { opacity: .5; cursor: default; }
 	.error button:focus-visible { outline: 2px solid #127cff; outline-offset: 1px; }
-	.draft-status { font-size: .75em; line-height: 1.4; color: var(--text-muted); margin: 0; flex-shrink: 0; }
 </style>

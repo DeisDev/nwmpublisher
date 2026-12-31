@@ -37,7 +37,8 @@
 		};
 	}
 
-	let prevVal = String(value ?? '');
+	let prevVal;
+	$: prevVal = String(value ?? '');
 
 	function browse() {
 		const input = this.parentNode.querySelector(':scope > input');
@@ -93,7 +94,7 @@
 		<Switch {id} {value} {beforeChange} {afterChange} labelledby={id + '-label'} {describedby}/>
 	{:else if type === 'select'}
 		<div class="select">
-			<select {id} {value} aria-describedby={describedby} on:change={beforeChange || afterChange ? change : null}>
+			<select {id} {value} {disabled} aria-describedby={describedby} on:change={beforeChange || afterChange ? change : null}>
 				{#each choices as [key, label]}
 					<option value={key}>
 						{#if Array.isArray(label)}
@@ -199,6 +200,10 @@
 	input:disabled {
 		opacity: .5;
 		cursor: not-allowed;
+	}
+	select:disabled {
+		opacity: .5;
+		cursor: default;
 	}
 	option {
 		background: var(--control);

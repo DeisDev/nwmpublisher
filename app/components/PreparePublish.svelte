@@ -35,7 +35,7 @@
 	import { showInBrowse } from '../browse.js';
 	import { formatSize } from '../format.js';
 	import Loading from './Loading.svelte';
-	import WorkshopStats from './WorkshopStats.svelte';
+	import WorkshopDetails from './WorkshopDetails.svelte';
 	import WorkshopSettings from './WorkshopSettings.svelte';
 	import { translateError } from '../i18n';
 	import { Steam } from '../steam';
@@ -50,6 +50,7 @@
 
 	let settingsBusy = false;
 	let settingsDirty = false;
+	let settingsLoading = false;
 	let workshopInfo = null;
 	let workshopSettings;
 	let changelogEditor;
@@ -129,7 +130,6 @@
 	const descriptionMaxBytes = 7999;
 	const descriptionEncoder = new TextEncoder();
 	let activeTab = 'files';
-	let descriptionFormattingOpen = false;
 	let editorHistoryKey = 0;
 	let ignoreOpen = false;
 	$: patternCount = ignoreGlobs.length + folderIgnore.length + addonIgnore.length;
@@ -757,7 +757,6 @@
 		checkingChanges = false;
 		changesRequest++;
 		publishedIcon = null;
-		descriptionFormattingOpen = false;
 		ignoreOpen = false;
 		description = updatingAddon?.description ?? '';
 		descriptionTouched = false;
@@ -984,6 +983,7 @@
 				{#if patternCount}<span class="ignore-count">{patternCount}</span>{/if}
 			</button>
 			{#if ignoreOpen}<IgnoredPatterns bind:addonIgnore bind:folderIgnore contentPath={pathValue || null} on:close={closeIgnored}/>{/if}
+			{#if $updatingAddon && workshopInfo}<WorkshopDetails item={workshopInfo} estimatedSize={pathValue ? gmaSize : null} refresh={() => workshopSettings.refresh()} refreshing={settingsLoading} disabled={$isPublishing || settingsBusy || changelogSettingsBusy}/>{/if}
 		</div>
 	</div>
 
@@ -1007,7 +1007,7 @@
 		</div>
 		<div id="publish-panel-description" class="workspace-panel" role="tabpanel" aria-labelledby="publish-tab-description" tabindex="0" hidden={activeTab !== 'description'}>
 			<TranslationPicker bind:this={translationPicker} addonId={$updatingAddon?.id ?? null} contentPath={pathValue || null} active={$preparePublish} disabled={$isPublishing} bind:language={translationLanguage} bind:drafts={translationDrafts} bind:current={translation} bind:languageName={translationName} bind:descriptionError={translationDescriptionError} bind:busy={translationsBusy} bind:invalid={translationsInvalid}/>
-			<BBCodeEditor bind:this={descriptionEditor} id="description" label={translationLanguage ? $_('translation_description', { values: { language: translationName } }) : $_('workshop_description')} value={editorText} on:input={onEditorInput} convertPaste={convertDescriptionPaste} importLabel={$_('addon_document.import', { values: { file: 'README.md' } })} importDisabled={!pathValue || importingReadme} on:import={importReadme} disabled={$isPublishing || (!!translationLanguage && !translation)} error={translationLanguage ? translationDescriptionError : descriptionError} help={translationLanguage ? '' : $_('workshop_description_help')} size={$_('workshop_description_size', { values: { bytes: descriptionBytes, max: descriptionMaxBytes } })} bind:formattingOpen={descriptionFormattingOpen} active={$preparePublish && activeTab === 'description'} historyKey={`${editorHistoryKey}:${translationLanguage}`}/>
+			<BBCodeEditor bind:this={descriptionEditor} id="description" label={translationLanguage ? $_('translation_description', { values: { language: translationName } }) : $_('workshop_description')} value={editorText} on:input={onEditorInput} convertPaste={convertDescriptionPaste} importLabel={$_('addon_document.import', { values: { file: 'README.md' } })} importDisabled={!pathValue || importingReadme} on:import={importReadme} disabled={$isPublishing || (!!translationLanguage && !translation)} error={translationLanguage ? translationDescriptionError : descriptionError} help={translationLanguage ? '' : $_('workshop_description_help')} size={$_('workshop_description_size', { values: { bytes: descriptionBytes, max: descriptionMaxBytes } })} active={$preparePublish && activeTab === 'description'} historyKey={`${editorHistoryKey}:${translationLanguage}`}/>
 		</div>
 		<div id="publish-panel-changelog" class="workspace-panel" role="tabpanel" aria-labelledby="publish-tab-changelog" tabindex="0" hidden={activeTab !== 'changelog'}>
 			<ChangelogEditor bind:this={changelogEditor} {addonIgnore} addonId={$updatingAddon?.id ?? null} contentPath={pathValue || null} bind:value={changes} bind:busy={changelogBusy} bind:invalid={changelogInvalid} bind:edited={changelogEdited} disabled={$isPublishing} active={$preparePublish} editorActive={activeTab === 'changelog'}/>
@@ -1019,9 +1019,8 @@
 		</div>
 		<div id="publish-panel-settings" class="workspace-panel workshop-panel" role="tabpanel" aria-labelledby="publish-tab-settings" tabindex="0" hidden={activeTab !== 'settings'}>
 			{#if $updatingAddon}
-				<WorkshopStats item={workshopInfo} estimatedSize={pathValue ? gmaSize : null}/>
-				<WorkshopSettings bind:this={workshopSettings} item={$updatingAddon} active={$preparePublish} disabled={$isPublishing || changelogSettingsBusy} bind:busy={settingsBusy} bind:dirty={settingsDirty} on:details={event => workshopInfo = event.detail} on:saved={workshopSettingsSaved}>
-					<ChangelogDefaults id="addon-changelog" addonId={$updatingAddon.id} addonTitle={$updatingAddon.title} active={$preparePublish} disabled={$isPublishing || settingsBusy} bind:busy={changelogSettingsBusy} currentChangelog={changes} beforeSave={() => changelogEditor.flush()} on:saved={event => changelogEditor.applyDefaults(event.detail)}/>
+				<WorkshopSettings bind:this={workshopSettings} item={$updatingAddon} active={$preparePublish} disabled={$isPublishing || changelogSettingsBusy} bind:busy={settingsBusy} bind:dirty={settingsDirty} bind:loading={settingsLoading} on:details={event => workshopInfo = event.detail} on:saved={workshopSettingsSaved}>
+					<ChangelogDefaults id="addon-changelog" addonId={$updatingAddon.id} active={$preparePublish} disabled={$isPublishing || settingsBusy} bind:busy={changelogSettingsBusy} currentChangelog={changes} beforeSave={() => changelogEditor.flush()} on:saved={event => changelogEditor.applyDefaults(event.detail)}/>
 				</WorkshopSettings>
 			{:else}
 				<div class="local-settings">
@@ -1114,7 +1113,7 @@
 	.workspace-panel[hidden] {
 		display: none;
 	}
-	.local-settings { flex: 1; min-height: 0; overflow: auto; padding: .25rem; }
+	.local-settings { flex: 1; min-height: 0; overflow: auto; }
 	.editor-footer {
 		display: flex;
 		align-items: center;

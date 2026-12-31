@@ -3,7 +3,7 @@ title: How to publish your first Garry's Mod addon
 description: Put your first addon on the Garry's Mod Steam Workshop without the command line. Covers the folder, icon, tags, description, visibility and later updates.
 authors: DeisDev
 published: 2026-12-30
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 [Download nwmpublisher](../../#downloads), click **Publish New**, choose your addon's folder, fill in the details and click **Package & publish**. Only you can see the addon at first, so set it to Public when it's ready.
@@ -74,8 +74,8 @@ If Steam's Workshop legal agreement opens in your browser, accept it. Steam hide
 Check how your addon looks on its Workshop page. When you're happy with it:
 
 1. On the **My Workshop** page, click your addon.
-2. Open the **Settings** tab and scroll down to **Visibility**.
-3. Choose **Public**.
+2. Open the **Settings** tab.
+3. Set **Visibility** to **Public**.
 4. If players need other addons, add them under **Required addons**.
 5. Click **Save Workshop settings**.
 

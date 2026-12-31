@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Show an addon's files faster when you open it.
 - Make the app start faster and respond better, especially on slower computers.
 - Give the Addon Size Analyzer a cleaner look.
+- Give the description and changelog editors a simpler toolbar, and let you hide the preview.
+- Make an addon's Settings tab easier to use, and show its Workshop details on every tab.
 
 ### Fixed
 
