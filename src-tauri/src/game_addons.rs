@@ -1,4 +1,5 @@
 use std::{
+	cmp::Reverse,
 	collections::{BinaryHeap, HashMap, HashSet},
 	fs::DirEntry,
 	path::{Path, PathBuf},
@@ -180,6 +181,16 @@ impl GameAddons {
 		Some(modified.duration_since(SystemTime::UNIX_EPOCH).map(|dur| dur.as_secs()).unwrap_or(0))
 	}
 
+	/// Steam replaces an item's archive with every update but keeps its folder. Not every Linux file system stores creation times.
+	fn installed_at(path: &Path) -> Option<u64> {
+		let created_path = if GameAddons::workshop_content_id(path).is_some() { path.parent()? } else { path };
+		let created = created_path.metadata().and_then(|metadata| metadata.created());
+		match created {
+			Ok(created) => Some(created.duration_since(SystemTime::UNIX_EPOCH).map(|dur| dur.as_secs()).unwrap_or(0)),
+			Err(_) => GameAddons::modified(path),
+		}
+	}
+
 	/// Adds or replaces an item Steam finished installing, without rescanning the game folders.
 	pub fn item_installed(&'static self, id: PublishedFileId) {
 		if matches!(Discovered::from(self.discovered.load(Ordering::Acquire)), Discovered::No) {
@@ -200,6 +211,7 @@ impl GameAddons {
 			gma.set_ws_id(id);
 			ignore! { gma.metadata() };
 			gma.modified = GameAddons::modified(&path);
+			gma.installed = GameAddons::installed_at(&path);
 			let addon: Arc<Addon> = Arc::new(gma.into());
 			{
 				let mut pages = self.pages.write();
@@ -334,6 +346,7 @@ impl GameAddons {
 
 			while let Ok(mut gma) = rx.recv() {
 				gma.modified = GameAddons::modified(&gma.path);
+				gma.installed = GameAddons::installed_at(&gma.path);
 
 				if let Some(id) = gma.id {
 					ids.push(id);
@@ -442,7 +455,14 @@ fn pending_removal(addon: &Addon, unsubscribed: &HashSet<PublishedFileId>) -> bo
 	GameAddons::workshop_content_id(&addon.installed().path).is_some_and(|id| unsubscribed.contains(&id))
 }
 
-/// Keeps the newest-first discovery order, grouping by type when sorting by type.
+/// The title its card shows: the current Workshop title once Steam has sent it, then the archive's own.
+fn sort_name(gma: &GMAFile, workshop_titles: &HashMap<PublishedFileId, String>) -> String {
+	let workshop = gma.id.and_then(|id| workshop_titles.get(&id)).map(String::as_str);
+	let archive = gma.metadata.as_ref().map(|metadata| metadata.title());
+	workshop.into_iter().chain(archive).map(str::trim).find(|title| !title.is_empty()).unwrap_or(&gma.extracted_name).to_lowercase()
+}
+
+/// Addons that sort the same keep the newest-first discovery order.
 fn select_installed_addons(
 	addons: &[Arc<Addon>],
 	sort: InstalledAddonsSort,
@@ -460,8 +480,12 @@ fn select_installed_addons(
 		.filter(|addon| only.is_none_or(|only| addon.installed().id.is_some_and(|id| only.contains(&id))))
 		.cloned()
 		.collect();
-	if sort == InstalledAddonsSort::Type {
-		selected.sort_by_key(addon_type);
+	match sort {
+		InstalledAddonsSort::Modified => {}
+		InstalledAddonsSort::Installed => selected.sort_by_key(|addon| Reverse(addon.installed().installed)),
+		InstalledAddonsSort::Name => selected.sort_by_cached_key(|addon| sort_name(addon.installed(), workshop_titles)),
+		InstalledAddonsSort::Size => selected.sort_by_key(|addon| Reverse(addon.installed().size)),
+		InstalledAddonsSort::Type => selected.sort_by_key(addon_type),
 	}
 	selected
 }
@@ -1140,6 +1164,7 @@ mod tests {
 				version: 3,
 				extracted_name: name.into(),
 				modified: None,
+				installed: None,
 				membuffer: None,
 				spool: None,
 			}))
@@ -1162,6 +1187,37 @@ mod tests {
 	}
 
 	#[test]
+	fn installed_addons_sort_by_name_size_and_install_date() {
+		let addon = |title: &str, id: u64, size: u64, installed: Option<u64>| -> Arc<Addon> {
+			Arc::new(Addon::Installed(GMAFile {
+				path: PathBuf::from(format!("{id}.gma")),
+				size,
+				id: Some(PublishedFileId(id)),
+				metadata: Some(crate::gma::GMAMetadata::Standard { title: title.into(), addon_type: "map".into(), tags: Vec::new(), ignore: Vec::new() }),
+				entries: None,
+				pointers: Default::default(),
+				version: 3,
+				extracted_name: "extracted".into(),
+				modified: None,
+				installed,
+				membuffer: None,
+				spool: None,
+			}))
+		};
+		let addons = [addon("banana", 1, 5, Some(10)), addon("Zebra", 2, 9, None), addon(" ", 3, 5, Some(30)), addon("Cherry", 4, 1, Some(20))];
+		let workshop_titles = HashMap::from([(PublishedFileId(2), "Apple".to_owned())]);
+		let ids = |sort| {
+			select_installed_addons(&addons, sort, &AddonType::ALL, &HashSet::new(), &workshop_titles, "", None)
+				.iter()
+				.map(|addon| addon.installed().id.unwrap().0)
+				.collect::<Vec<_>>()
+		};
+		assert_eq!(ids(InstalledAddonsSort::Name), [2, 1, 4, 3]);
+		assert_eq!(ids(InstalledAddonsSort::Size), [2, 1, 3, 4]);
+		assert_eq!(ids(InstalledAddonsSort::Installed), [3, 4, 1, 2]);
+	}
+
+	#[test]
 	fn installed_addons_search_matches_every_word_against_names_titles_and_ids() {
 		let addon = |title: &str, path: &str, id: Option<u64>| -> Arc<Addon> {
 			Arc::new(Addon::Installed(GMAFile {
@@ -1174,6 +1230,7 @@ mod tests {
 				version: 3,
 				extracted_name: title.to_lowercase().replace(' ', "_"),
 				modified: None,
+				installed: None,
 				membuffer: None,
 				spool: None,
 			}))

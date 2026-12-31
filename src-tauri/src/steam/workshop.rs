@@ -16,7 +16,7 @@ use parking_lot::Mutex;
 
 use super::{collections::ItemKind, users::SteamUser, Steam};
 
-use crate::{webview::Addon, GMOD_APP_ID};
+use crate::{appdata::InstalledAddonsSort, webview::Addon, GMOD_APP_ID};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -204,6 +204,7 @@ impl Ord for WorkshopItem {
 struct FetcherBacklog(RefCell<VecDeque<PublishedFileId>>);
 unsafe impl Sync for FetcherBacklog {}
 static FETCHER_BACKLOG: std::sync::LazyLock<FetcherBacklog> = std::sync::LazyLock::new(|| FetcherBacklog(RefCell::new(VecDeque::new())));
+static TITLES_CHANGED: AtomicBool = AtomicBool::new(false);
 static FETCHER_NEXT: std::sync::LazyLock<AtomicBool> = std::sync::LazyLock::new(|| AtomicBool::new(false));
 impl Steam {
 	pub fn workshop_fetcher() {
@@ -247,7 +248,10 @@ impl Steam {
 										let mut item: WorkshopItem = item.into();
 										item.preview_url = results.preview_url(i as u32);
 										item.read_statistics(&results, i as u32);
-										steam!().workshop_titles.write().insert(item.id, item.title.clone());
+										let previous = steam!().workshop_titles.write().insert(item.id, item.title.clone());
+										if previous.as_ref() != Some(&item.title) {
+											TITLES_CHANGED.store(true, Ordering::Release);
+										}
 										item
 									} else {
 										WorkshopItem::from(queue[i])
@@ -272,6 +276,11 @@ impl Steam {
 
 				FETCHER_NEXT.store(true, Ordering::Release);
 			});
+
+			// The list may have been sorted before Steam sent these titles.
+			if TITLES_CHANGED.swap(false, Ordering::AcqRel) && app_data!().settings.read().installed_addons_sort == InstalledAddonsSort::Name {
+				webview_emit!("InstalledAddonsRefreshed");
+			}
 
 			sleep_ms!(50);
 			while !FETCHER_NEXT.load(Ordering::Acquire) {

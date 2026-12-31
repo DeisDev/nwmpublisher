@@ -346,6 +346,9 @@ pub enum CollectionsSort {
 #[serde(rename_all = "snake_case")]
 pub enum InstalledAddonsSort {
 	Modified,
+	Installed,
+	Name,
+	Size,
 	Type,
 }
 
@@ -1329,6 +1332,10 @@ mod tests {
 		let settings = super::patched_settings(&defaults, serde_json::from_value(patch).unwrap()).unwrap();
 		let loaded: Settings = serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
 		assert_eq!(loaded.installed_addons_sort, InstalledAddonsSort::Type);
+		for (value, sort) in [("installed", InstalledAddonsSort::Installed), ("name", InstalledAddonsSort::Name), ("size", InstalledAddonsSort::Size)] {
+			let settings = super::patched_settings(&defaults, serde_json::from_value(serde_json::json!({ "installed_addons_sort": value })).unwrap()).unwrap();
+			assert_eq!(settings.installed_addons_sort, sort);
+		}
 		assert_eq!(loaded.installed_addons_types, [AddonType::Map, AddonType::ServerContent, AddonType::Other]);
 		assert!(loaded.extract_workshop_icon && !loaded.sounds);
 		for patch in [serde_json::json!({"installed_addons_sort": "invalid"}), serde_json::json!({"installed_addons_types": ["Map"]})] {

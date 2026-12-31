@@ -230,6 +230,10 @@ pub struct GMAFile {
 	#[serde(skip)]
 	pub modified: Option<u64>,
 
+	/// Set for installed addons only.
+	#[serde(skip)]
+	pub installed: Option<u64>,
+
 	#[serde(skip)]
 	pub membuffer: Option<ArcBytes>,
 
@@ -280,6 +284,7 @@ impl GMAFile {
 			version: 0,
 			extracted_name: String::new(),
 			modified: None,
+			installed: None,
 			membuffer: None,
 			spool: None,
 		};

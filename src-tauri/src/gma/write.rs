@@ -98,6 +98,7 @@ impl GMAFile {
 			version: 3,
 			extracted_name: String::new(),
 			modified: None,
+			installed: None,
 			membuffer: None,
 			spool: None,
 		}
@@ -477,6 +478,7 @@ mod tests {
 			version: 3,
 			extracted_name: "test".into(),
 			modified: None,
+			installed: None,
 			membuffer: None,
 			spool: None,
 		};
