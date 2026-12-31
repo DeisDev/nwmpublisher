@@ -59,7 +59,7 @@ impl PublishJob {
 		for previous in records()? {
 			let same_source = source.is_some() && previous.source == source;
 			let same_item = id.is_some() && previous.workshop_id == id;
-			if (same_source || same_item) && matches!(previous.outcome.as_str(), "pending" | "unknown") && !previous.reviewed {
+			if (same_source || same_item) && is_unresolved(&previous) {
 				return Err(format!("ERR_PUBLISH_UNRESOLVED:{}", previous.workshop_id.map_or(previous.key, |id| id.0.to_string())));
 			}
 			if let (None, true, Some(existing)) = (id, same_source, previous.workshop_id) {
@@ -126,6 +126,41 @@ impl PublishJob {
 		let record = self.0.lock().clone();
 		CURRENT_JOBS.lock().remove(&record.key);
 		record
+	}
+}
+
+/// Whether this run of the app may still be uploading to the addon.
+pub fn is_running(id: PublishedFileId) -> Result<bool, String> {
+	let _guard = JOBS_LOCK.lock();
+	let current = CURRENT_JOBS.lock();
+	Ok(records()?.iter().any(|record| record.workshop_id == Some(id) && is_unresolved(record) && current.contains(&record.key)))
+}
+
+fn is_unresolved(record: &PublishResult) -> bool {
+	matches!(record.outcome.as_str(), "pending" | "unknown") && !record.reviewed
+}
+
+/// Without this, the addon's folder could not be published again as a new addon.
+pub fn forget_addon(id: PublishedFileId) -> Result<(), String> {
+	let _guard = JOBS_LOCK.lock();
+	for mut record in records()?.into_iter().filter(|record| record.workshop_id == Some(id)) {
+		if record.staging.is_none() {
+			let path = directory().join(format!("{}.json", record.key));
+			fs::remove_file(&path).map_err(|error| format!("{}: {}", path.display(), error))?;
+			continue;
+		}
+		// The janitor still needs the record to remove the temporary files.
+		detach(&mut record);
+		save(&record)?;
+	}
+	Ok(())
+}
+
+fn detach(record: &mut PublishResult) {
+	record.workshop_id = None;
+	record.source = None;
+	if is_unresolved(record) {
+		record.outcome = "cancelled".into();
 	}
 }
 

@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sort Installed Addons by name, size, or most recently installed.
 - Press `?` to see the keyboard shortcuts.
 - Press Ctrl+Enter to publish or update an addon.
+- Change the title of a published addon.
+- Add, replace, and remove a published addon's screenshots and videos.
+- Set a published addon's content labels.
+- Delete an addon from the Workshop.
 
 ### Changed
 
@@ -38,6 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fix Space not opening the quick look for the addon under your mouse in Browse.
 - Fix author names in Browse sometimes taking 10 seconds to appear.
 - Fix the Addon Size Analyzer shifting and showing scrollbars when you hover over addons near the window edge.
+- Fix the app freezing after you save an addon's Workshop settings.
+- Fix the publish window closing when you cancel choosing an icon.
+- Fix the app forgetting a published addon's folder if you didn't upload or the folder was missing.
 
 ## [3.10.1] - 2026-12-29
 

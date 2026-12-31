@@ -548,6 +548,7 @@ fn publish(folder: &Path, matches: &ArgMatches) -> Result<(), String> {
 		content_path_src: folder,
 		icon_path: matches.get_one::<PathBuf>("icon").cloned().map(IconInput::Path),
 		title,
+		rename: false,
 		description,
 		tags,
 		addon_type,

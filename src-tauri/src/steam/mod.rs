@@ -20,6 +20,7 @@ use crate::{
 pub mod browse;
 pub mod collections;
 pub mod default_icon;
+pub mod delete_addon;
 pub mod downloads;
 pub mod item_info;
 pub mod publishing;
@@ -30,6 +31,7 @@ pub mod upload_records;
 pub mod users;
 pub mod workshop;
 pub mod workshop_management;
+pub mod workshop_media;
 
 pub use downloads::DOWNLOADS;
 

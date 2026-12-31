@@ -39,7 +39,7 @@
 	import WorkshopSettings from './WorkshopSettings.svelte';
 	import { translateError } from '../i18n';
 	import { Steam } from '../steam';
-	import { onMount, onDestroy } from 'svelte';
+	import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
 	import { publisherPresence } from '../discord.js';
 
 	$: publisherPresence.set($preparePublish ? ($updatingAddon ? 'editing_addon' : 'preparing_addon') : null);
@@ -47,9 +47,11 @@
 
 	export let updatingAddon = null;
 	export let preparePublish;
+	const dispatch = createEventDispatcher();
 
 	let settingsBusy = false;
 	let settingsDirty = false;
+	$: if (!$updatingAddon) settingsDirty = false;
 	let settingsLoading = false;
 	let workshopInfo = null;
 	let workshopSettings;
@@ -70,7 +72,7 @@
 
 	async function togglePreparePublish() {
 		if (settingsBusy || changelogSettingsBusy) return false;
-		if ($preparePublish && settingsDirty && !await showPrompt({ title: $_('workshop_settings'), message: $_('workshop_discard_confirm'), confirmLabel: $_('workshop_discard'), danger: true })) return false;
+		if ($preparePublish && settingsDirty && !await showPrompt({ title: $_('workshop_settings'), message: $_('workshop_discard_unsaved'), confirmLabel: $_('workshop_discard'), danger: true })) return false;
 		try {
 			await changelogEditor.flush();
 			await translationPicker.flush();
@@ -93,6 +95,16 @@
 		$remountAddonScroller = true;
 	}
 
+	// Drafts still being written would otherwise be saved again after the cleanup.
+	const settleDrafts = () => Promise.allSettled([changelogEditor.flush(), translationPicker.flush()]);
+
+	async function addonDeleted(event) {
+		$preparePublish = false;
+		await tick();
+		$updatingAddon = null;
+		dispatch('deleted', event.detail);
+	}
+
 	let picker;
 	let selectedIcon = null;
 	let iconBusy = false;
@@ -113,6 +125,8 @@
 	let filledDetails = noDetails;
 
 	let titleInput;
+	let title = '';
+	let savedTitle = '';
 	let addonTypeInput;
 	let changes = '';
 	let gmaNameInput;
@@ -127,6 +141,7 @@
 	let publishModeOpen = false;
 	let publishActions;
 	let publishModeButton;
+	const titleMaxBytes = 128;
 	const descriptionMaxBytes = 7999;
 	const descriptionEncoder = new TextEncoder();
 	let activeTab = 'files';
@@ -136,6 +151,10 @@
 	const tabs = ['files', 'description', 'changelog', 'settings'];
 	$: editorText = translationLanguage ? translation?.description ?? '' : description;
 	$: descriptionBytes = descriptionEncoder.encode(editorText).length;
+	$: titleError = descriptionEncoder.encode(title.trim()).length > titleMaxBytes ? 'ERR_TITLE_TOO_LONG'
+		: title.includes('\0') ? 'ERR_TITLE_CONTAINS_NUL'
+		: $updatingAddon && !title.trim() ? 'ERR_TITLE_EMPTY' : null;
+	$: canUpdateTitle = !!$updatingAddon && titleError === null && title.trim() !== savedTitle.trim();
 	$: canUpdateDescription = !!$updatingAddon && descriptionTouched && descriptionError === null
 		&& description !== ($updatingAddon.description ?? '');
 	$: hasTranslations = Object.keys(translationDrafts).length > 0;
@@ -153,23 +172,25 @@
 	$: filesChanged = !!uploadChanges && uploadChanges.changed + uploadChanges.added + uploadChanges.removed > 0;
 	$: needsPackage = filesChanged || iconBusy || (selectedIcon && selectedIcon !== publishedIcon)
 		|| (changelogEdited && changes.trim().length > 0) || tagKey(addonType, chosenAddonTags) !== originalTags;
-	$: smartMode = !uploadChanges ? null : needsPackage ? 'package'
-		: canUpdateDescription || hasTranslations || descriptionError !== null || translationsInvalid !== null ? 'description' : 'none';
+	$: detailsChanged = canUpdateTitle || canUpdateDescription || hasTranslations || titleError !== null || descriptionError !== null || translationsInvalid !== null;
+	// Without a folder there are no files to upload, so changed details are sent by themselves.
+	$: smartMode = !uploadChanges ? ((!pathValue || pathMissing) && detailsChanged ? 'description' : null) : needsPackage ? 'package'
+		: detailsChanged ? 'description' : 'none';
 	$: updateMode = manualMode ?? smartMode ?? publishMode;
 	$: waitingForChanges = !packageOnly && !!$updatingAddon && checkingChanges && !manualMode;
 	$: nothingToUpdate = !packageOnly && !!$updatingAddon && updateMode === 'none';
 	$: descriptionOnly = !packageOnly && !!$updatingAddon && updateMode === 'description';
 	$: canSubmit = !savingPublishMode && !changelogSettingsBusy && !waitingForChanges && !nothingToUpdate && (descriptionOnly
-		? descriptionError === null && !translationsBusy && (canUpdateDescription || hasTranslations)
-		: readyForPublish && (packageOnly || (!iconBusy && !changelogBusy && descriptionError === null && !translationsBusy)));
+		? titleError === null && descriptionError === null && !translationsBusy && (canUpdateTitle || canUpdateDescription || hasTranslations)
+		: readyForPublish && (packageOnly || (titleError === null && !iconBusy && !changelogBusy && descriptionError === null && !translationsBusy)));
 	$: publishEnabled = canSubmit && !$isPublishing && !settingsBusy;
-	$: publishLabel = packageOnly ? $_('package_only') : nothingToUpdate ? $_('no_changes') : descriptionOnly ? $_('update_description') : $_($updatingAddon ? 'package_update' : 'package_publish');
+	$: publishLabel = packageOnly ? $_('package_only') : nothingToUpdate ? $_('no_changes') : descriptionOnly ? $_(!canUpdateTitle && titleError === null ? 'update_description' : canUpdateDescription || hasTranslations ? 'update_addon_title_description' : 'update_addon_title') : $_($updatingAddon ? 'package_update' : 'package_publish');
 	$: publishReason = packageOnly || !$updatingAddon ? null
 		: waitingForChanges ? $_('checking_changes')
 		: !uploadChanges ? null
 		: filesChanged ? $_('files_changed', { values: uploadChanges })
 		: $_('files_unchanged');
-	$: publishHelp = packageOnly ? $_('package_only_help') : nothingToUpdate ? $_('no_changes_help') : descriptionOnly ? $_('update_description_help') : $_($updatingAddon ? 'package_update_help' : 'package_publish_help');
+	$: publishHelp = packageOnly ? $_('package_only_help') : nothingToUpdate ? $_('no_changes_help') : descriptionOnly ? $_('update_details_help') : $_($updatingAddon ? 'package_update_help' : 'package_publish_help');
 	$: if (!$preparePublish || $isPublishing) publishModeOpen = false;
 	$: if ($preparePublish) publishMode = AppSettings.workshop_update_mode;
 
@@ -216,6 +237,7 @@
 	// Files are often edited in another program while the publisher is open.
 	function onWindowFocus() {
 		if (!$preparePublish || $isPublishing) return;
+		findMissingFolder();
 		checkChanges(true);
 		changelogEditor?.refreshHistory();
 	}
@@ -296,6 +318,7 @@
 	let pathValue = '';
 	let pathFailMessage = null;
 	let rejectedFiles = null;
+	let pathMissing = false;
 	let addonSession = 0;
 	let pathRequest = 0;
 	let pathPending = false;
@@ -361,7 +384,7 @@
 
 		const details = { title: json?.title ?? '', addonType: json?.type ?? 'default', tags: (json?.tags ?? []).join() };
 		if ([noDetails.title, filledDetails.title].includes(titleInput.value.trim())) {
-			titleInput.value = details.title;
+			titleInput.value = title = details.title;
 			if (!gmaNameTouched) gmaNameInput.value = gmaNameFromTitle(details.title);
 		}
 		if ([noDetails.addonType, filledDetails.addonType].includes(addonTypeInput.value)) addonTypeInput.value = details.addonType;
@@ -371,12 +394,24 @@
 		filledDetails = details;
 	}
 
+	// The folder is kept as soon as it is chosen, not only after an upload.
+	function rememberPath(path) {
+		if (!$updatingAddon) return;
+		const { id } = $updatingAddon;
+		const paths = AppSettings.my_workshop_local_paths;
+		if ((paths[id] ?? '') === path) return;
+		if (path) paths[id] = path;
+		else delete paths[id];
+		invoke('remember_addon_path', { addonId: id, path: path || null }).catch(error => taskError($_('settings_save_failed') + ': ' + translateError(String(error))));
+	}
+
 	async function checkPath(path, successSound, reread = false) {
 		const session = addonSession;
 		const request = ++pathRequest;
 		const current = () => session === addonSession && request === pathRequest && pathValue === path;
 		pathValue = path;
 		pathPending = true;
+		pathMissing = false;
 		validatedPath = null;
 		pathFailMessage = null;
 		rejectedFiles = null;
@@ -395,6 +430,7 @@
 			if (!current()) return;
 			pathPending = false;
 			validatedPath = path;
+			rememberPath(path);
 			checkChanges();
 
 			$gmaEntries = entries;
@@ -424,10 +460,11 @@
 			$gmaEntries = [];
 			pathValue = pathInput.value;
 			pathFailMessage = translateError(err);
+			pathMissing = err === 'ERR_INVALID_CONTENT_PATH';
 			rejectedFiles = String(err).match(/^ERR_WHITELIST:([\s\S]+)$/)?.[1].split('\n') ?? null;
 
-			// The file browser shows rejected files itself.
-			tippyFollow(pathInputContainer, rejectedFiles ? null : pathFailMessage);
+			// The file browser shows rejected files and missing folders itself.
+			tippyFollow(pathInputContainer, rejectedFiles || pathMissing ? null : pathFailMessage);
 			playSound('error');
 
 			pathValue = path;
@@ -435,6 +472,15 @@
 			checkForm();
 
 		});
+	}
+
+	$: if ($preparePublish) findMissingFolder();
+
+	// Loads a missing folder once it is back, for example after connecting its drive.
+	async function findMissingFolder() {
+		const path = pathValue;
+		if (!pathMissing || !await invoke('check_dir', { path })) return;
+		if (pathMissing && path === pathValue) checkPath(path, false, true);
 	}
 
 	async function onPathChanged(path, playSound) {
@@ -452,6 +498,8 @@
 			rejectedFiles = null;
 			tippyFollow(pathInputContainer, pathFailMessage);
 			pathValue = '';
+			pathMissing = false;
+			rememberPath('');
 			checkForm(false);
 		}
 	}
@@ -467,6 +515,7 @@
 	}
 
 	function onTitleChanged() {
+		title = titleInput.value;
 		if (!gmaNameTouched && gmaNameInput) {
 			gmaNameInput.value = gmaNameFromTitle(titleInput.value);
 		}
@@ -553,9 +602,10 @@
 	async function publish() {
 		if (savingPublishMode || settingsBusy || changelogSettingsBusy) return;
 		if (packageOnly) return packageAddon();
-		if (descriptionOnly) return publishDescription();
-		if (iconBusy || !readyForPublish || descriptionError || $isPublishing || changelogBusy) return;
+		if (descriptionOnly) return publishDetails();
+		if (iconBusy || !readyForPublish || titleError || descriptionError || $isPublishing || changelogBusy) return;
 		const publishingAddon = $updatingAddon;
+		const titleUpdate = canUpdateTitle ? title.trim() : null;
 		const descriptionUpdate = descriptionTouched ? description : null;
 		const translations = translationDrafts;
 		const icon = selectedIcon;
@@ -565,6 +615,7 @@
 		const request = {
 			contentPathSrc: pathValue,
 			title: titleInput.value.trim(),
+			rename: titleUpdate !== null,
 			description: descriptionUpdate,
 			tags: chosenAddonTags.filter(tag => !!tag),
 			addonType: addonTypeInput.value,
@@ -590,6 +641,7 @@
 
 			transaction.listen(event => {
 				if (event.finished) {
+					if (titleUpdate !== null) titlePublished(publishingAddon, titleUpdate);
 					if (descriptionUpdate !== null) {
 						if (publishingAddon) publishingAddon.description = descriptionUpdate;
 						if (publishingAddon && $updatingAddon === publishingAddon && description === descriptionUpdate) descriptionTouched = false;
@@ -665,9 +717,15 @@
 		}
 	}
 
-	async function publishDescription() {
+	function titlePublished(addon, published) {
+		addon.title = published;
+		if ($updatingAddon === addon) savedTitle = published;
+	}
+
+	async function publishDetails() {
 		if (!canSubmit || $isPublishing || settingsBusy || changelogSettingsBusy) return;
 		const publishingAddon = $updatingAddon;
+		const titleUpdate = canUpdateTitle ? title.trim() : null;
 		const descriptionUpdate = canUpdateDescription ? description : null;
 		const translations = translationDrafts;
 		const historyKey = editorHistoryKey;
@@ -675,14 +733,16 @@
 
 		try {
 			await translationPicker.flush();
-			const transactionId = await invoke('publish_description', {
+			const transactionId = await invoke('publish_details', {
 				addonId: publishingAddon.id,
+				title: titleUpdate,
 				description: descriptionUpdate,
 				translations,
 			});
-			const transaction = new Transaction(transactionId, transaction => $_(transaction.status ?? (descriptionUpdate === null ? 'PUBLISH_UPDATING_TRANSLATIONS' : 'PUBLISH_UPDATING_DESCRIPTION'), { values: { pct: transaction.progress } }));
+			const transaction = new Transaction(transactionId, transaction => $_(transaction.status ?? (descriptionUpdate !== null ? 'PUBLISH_UPDATING_DESCRIPTION' : titleUpdate !== null ? 'PUBLISH_UPDATING_TITLE' : 'PUBLISH_UPDATING_TRANSLATIONS'), { values: { pct: transaction.progress } }));
 			transaction.listen(event => {
 				if (event.finished) {
+					if (titleUpdate !== null) titlePublished(publishingAddon, titleUpdate);
 					if (descriptionUpdate !== null) {
 						publishingAddon.description = descriptionUpdate;
 						if ($updatingAddon === publishingAddon && editorHistoryKey === historyKey && description === descriptionUpdate) descriptionTouched = false;
@@ -741,6 +801,7 @@
 		const session = ++addonSession;
 		pathRequest++;
 		pathPending = false;
+		pathMissing = false;
 		validatedPath = null;
 		forgetAddonJson();
 		filledDetails = noDetails;
@@ -767,7 +828,7 @@
 			$gmaEntries = [];
 			gmaSize = null;
 			readyForPublish = false;
-			titleInput.value = '';
+			titleInput.value = title = savedTitle = '';
 			addonTypeInput.value = 'default';
 			pathInput.value = '';
 			pathValue = '';
@@ -806,7 +867,7 @@
 		addonType = addonTypeInput.value;
 		originalTags = tagKey(addonType, chosenAddonTags);
 
-		titleInput.value = updatingAddon.title;
+		titleInput.value = title = savedTitle = updatingAddon.title;
 		titleInput = titleInput;
 
 		trackAddonTitle(updatingAddon.title);
@@ -898,9 +959,10 @@
 		<IconOptimizer bind:this={picker} bind:result={selectedIcon} bind:busy={iconBusy}
 			upscale={AppSettings.upscale_addon_icon} disabled={$isPublishing}/>
 
-		<span use:tippy={$updatingAddon ? $_('update_addon_title_via_steam') : null}>
-			<input type="text" id="title" placeholder={$_('addon_title')} disabled={$updatingAddon} bind:this={titleInput} on:input={onTitleChanged} on:change={onTitleChanged}/>
-		</span>
+		<div>
+			<input type="text" id="title" aria-label={$_('addon_title')} placeholder={$_('addon_title')} disabled={$isPublishing} class:error={titleError} aria-invalid={!!titleError} aria-describedby={titleError ? 'title-error' : null} bind:this={titleInput} on:input={onTitleChanged} on:change={onTitleChanged}/>
+			{#if titleError}<p id="title-error" role="alert">{$_(titleError)}</p>{/if}
+		</div>
 
 		<select id="addon-type" bind:this={addonTypeInput} on:blur={checkForm} on:change={checkForm}>
 			<option value="default" selected hidden disabled>{$_('addon_type')}</option>
@@ -958,7 +1020,7 @@
 			</button>
 			<div id="publish-modes" role="group" aria-label={$_('choose_publish_action')} hidden={!publishModeOpen}>
 				{#if $updatingAddon}
-					<button type="button" aria-pressed={descriptionOnly} on:click={() => selectPublishMode('description')} disabled={$isPublishing || savingPublishMode}>{$_('description_only')}</button>
+					<button type="button" aria-pressed={descriptionOnly} on:click={() => selectPublishMode('description')} disabled={$isPublishing || savingPublishMode}>{$_('details_only')}</button>
 				{/if}
 				<button type="button" aria-pressed={!packageOnly && !descriptionOnly && !nothingToUpdate} on:click={() => selectPublishMode('package')} disabled={$isPublishing || savingPublishMode}>{$_($updatingAddon ? 'package_update' : 'package_publish')}</button>
 				<button type="button" aria-pressed={packageOnly} on:click={() => selectPublishMode('local')} disabled={$isPublishing || savingPublishMode}>{$_('package_only')}</button>
@@ -999,7 +1061,7 @@
 				<button type="button" class="browse icon-button" aria-label={$_('browse')} on:click={browseAddon}><Folder class="icon" size="1rem"/></button>
 			</div>
 			<div class="file-layout" class:has-preview={selectedEntry !== null}>
-				<div class="file-list"><FileBrowser fileSelect={path => onPathChanged(path)} dropActive={$preparePublish && activeTab === 'files' && !$isPublishing} background={true} browsePath={pathValue.length > 0 ? pathValue : null} entriesList={gmaEntries} {rejectedFiles} ignore={ignoreFromList} ignoredCount={gmaSize === null ? 0 : ignoredCount} editIgnored={() => ignoreOpen = true} previewEntry={path => selectedEntry = path} selectedPath={selectedEntry} entryAction="open" {openEntry} open={openAddon}/></div>
+				<div class="file-list"><FileBrowser fileSelect={path => onPathChanged(path)} dropActive={$preparePublish && activeTab === 'files' && !$isPublishing} background={true} browsePath={pathValue.length > 0 ? pathValue : null} entriesList={gmaEntries} {rejectedFiles} folderMissing={pathMissing} ignore={ignoreFromList} ignoredCount={gmaSize === null ? 0 : ignoredCount} editIgnored={() => ignoreOpen = true} previewEntry={path => selectedEntry = path} selectedPath={selectedEntry} entryAction="open" {openEntry} open={openAddon}/></div>
 				{#if $preparePublish && activeTab === 'files' && selectedEntry && validatedPath && !pathPending}
 					<FilePreview contentPath={validatedPath} {addonIgnore} entryPath={selectedEntry} close={() => selectedEntry = null} {openEntry}/>
 				{/if}
@@ -1019,7 +1081,7 @@
 		</div>
 		<div id="publish-panel-settings" class="workspace-panel workshop-panel" role="tabpanel" aria-labelledby="publish-tab-settings" tabindex="0" hidden={activeTab !== 'settings'}>
 			{#if $updatingAddon}
-				<WorkshopSettings bind:this={workshopSettings} item={$updatingAddon} active={$preparePublish} disabled={$isPublishing || changelogSettingsBusy} bind:busy={settingsBusy} bind:dirty={settingsDirty} bind:loading={settingsLoading} on:details={event => workshopInfo = event.detail} on:saved={workshopSettingsSaved}>
+				<WorkshopSettings bind:this={workshopSettings} item={$updatingAddon} active={$preparePublish} visible={activeTab === 'settings'} beforeDelete={settleDrafts} disabled={$isPublishing || changelogSettingsBusy} bind:busy={settingsBusy} bind:dirty={settingsDirty} bind:loading={settingsLoading} on:details={event => workshopInfo = event.detail} on:saved={workshopSettingsSaved} on:deleted={addonDeleted}>
 					<ChangelogDefaults id="addon-changelog" addonId={$updatingAddon.id} active={$preparePublish} disabled={$isPublishing || settingsBusy} bind:busy={changelogSettingsBusy} currentChangelog={changes} beforeSave={() => changelogEditor.flush()} on:saved={event => changelogEditor.applyDefaults(event.detail)}/>
 				</WorkshopSettings>
 			{:else}
@@ -1483,6 +1545,13 @@
 	#publish-reason {
 		margin-bottom: 0;
 		font-size: .8em;
+		text-align: left;
+	}
+	#title-error {
+		margin: .4rem 0 0;
+		color: var(--text-error);
+		font-size: .8em;
+		line-height: 1.4;
 		text-align: left;
 	}
 	#publish-help {

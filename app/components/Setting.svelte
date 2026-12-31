@@ -91,7 +91,7 @@
 		{#if help}<p id={id + '-help'}>{help}</p>{/if}
 	</div>
 	{#if type === 'bool'}
-		<Switch {id} {value} {beforeChange} {afterChange} labelledby={id + '-label'} {describedby}/>
+		<Switch {id} {value} {beforeChange} {afterChange} labelledby={id + '-label'} {describedby} {disabled}/>
 	{:else if type === 'select'}
 		<div class="select">
 			<select {id} {value} {disabled} aria-describedby={describedby} on:change={beforeChange || afterChange ? change : null}>

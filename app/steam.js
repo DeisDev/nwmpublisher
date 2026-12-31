@@ -31,6 +31,9 @@ class DeferredPromise {
 	}
 }
 
+/** Steam's own lists can still include an addon for a while after it is deleted. */
+export const deletedAddons = new Set();
+
 class Steam {
 	constructor() {
 		this.Addons = {};

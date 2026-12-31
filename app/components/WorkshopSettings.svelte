@@ -7,18 +7,25 @@
 	import X from '@lucide/svelte/icons/x';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Loading from './Loading.svelte';
+	import DeleteWorkshopAddon from './DeleteWorkshopAddon.svelte';
 	import Setting from './Setting.svelte';
+	import WorkshopMedia from './WorkshopMedia.svelte';
 	import { playSound } from '../sounds';
 	import { taskError, taskMessage } from '../transactions.js';
+	import { existingItems, mediaChanges, pendingCount, rebaseItems } from '../workshop-media.js';
 
 	export let item;
 	export let active = false;
+	/** Whether the tab itself is showing. */
+	export let visible = false;
 	export let disabled = false;
 	export let busy = false;
 	export let dirty = false;
 	export let loading = true;
+	export let beforeDelete = null;
 	const dispatch = createEventDispatcher();
 	const visibilityOptions = ['public', 'friends_only', 'private', 'unlisted'].map(option => [option, ['workshop_visibility_' + option]]);
+	const labelOptions = ['nudity', 'violence', 'adult_only', 'gratuitous', 'mature'];
 	let sessionId = null;
 	let wasActive = false;
 	let loadId = 0;
@@ -29,6 +36,15 @@
 	let dependencies = [];
 	let originalVisibility = null;
 	let visibility = null;
+	let details = null;
+	let originalMedia = [];
+	let media = [];
+	let preparingMedia = false;
+	let saving = false;
+	let deleting = false;
+	$: busy = saving || deleting;
+	let originalLabels = [];
+	let labels = [];
 	let error = null;
 	let needsReload = false;
 	let query = '';
@@ -43,7 +59,15 @@
 	$: syncSession(active, item.id);
 	$: additions = dependencies.filter(entry => !original.some(old => old.id === entry.id));
 	$: removals = original.filter(entry => !dependencies.some(current => current.id === entry.id));
-	$: dirty = loaded && (additions.length > 0 || removals.length > 0 || visibility !== originalVisibility);
+	$: changedMedia = pendingCount(media);
+	$: changedLabels = labelOptions.filter(label => labels.includes(label) !== originalLabels.includes(label));
+	$: dirty = loaded && (additions.length > 0 || removals.length > 0 || visibility !== originalVisibility || changedMedia > 0 || changedLabels.length > 0 || preparingMedia);
+	$: summary = [
+		visibility !== originalVisibility && $_('workshop_visibility_changed'),
+		changedMedia > 0 && $_('workshop_media_changed', { values: { count: changedMedia } }),
+		changedLabels.length > 0 && $_('workshop_labels_changed', { values: { count: changedLabels.length } }),
+		additions.length + removals.length > 0 && $_('workshop_requirements_changed', { values: { added: additions.length, removed: removals.length } }),
+	].filter(Boolean).join(' · ');
 	$: locked = disabled || busy || loading || !loaded || !canEdit;
 	$: numberLocale = $locale === 'kr' ? 'ko' : ($locale ?? 'en');
 
@@ -61,14 +85,15 @@
 		wasActive = open;
 	}
 
-	async function load(preserveDraft) {
+	async function load(preserveDraft, saved = false) {
 		const requestId = ++loadId;
 		const id = sessionId;
 		loading = true;
 		error = null;
 		try {
-			const details = await invoke('workshop_details', { addonId: id });
+			const loadedDetails = await invoke('workshop_details', { addonId: id });
 			if (requestId !== loadId) return;
+			details = loadedDetails;
 			const pendingAdditions = dependencies.filter(entry => !original.some(old => old.id === entry.id));
 			const pendingRemovals = original.filter(entry => !dependencies.some(current => current.id === entry.id));
 			const visibilityChanged = visibility !== originalVisibility;
@@ -84,6 +109,12 @@
 				];
 				if (!visibilityChanged) visibility = originalVisibility;
 			}
+			const keepExtras = preserveDraft && loaded && !saved;
+			const toggled = keepExtras ? changedLabels : [];
+			originalMedia = details.media;
+			media = keepExtras ? rebaseItems(media, originalMedia) : existingItems(originalMedia);
+			originalLabels = details.labels;
+			labels = labelOptions.filter(label => originalLabels.includes(label) !== toggled.includes(label));
 			canEdit = details.canEdit;
 			loaded = true;
 			needsReload = false;
@@ -92,6 +123,7 @@
 			if (requestId === loadId) {
 				error = String(err);
 				needsReload = true;
+				if (saved) discardExtras();
 			}
 		} finally {
 			if (requestId === loadId) loading = false;
@@ -108,9 +140,19 @@
 		visibility = this.value;
 	}
 
+	function discardExtras() {
+		media = existingItems(originalMedia);
+		labels = [...originalLabels];
+	}
+
 	function discard() {
 		dependencies = [...original];
 		visibility = originalVisibility;
+		discardExtras();
+	}
+
+	function toggleLabel(label) {
+		labels = labels.includes(label) ? labels.filter(other => other !== label) : [...labels, label];
 	}
 
 	function add(entry) {
@@ -154,8 +196,8 @@
 	}
 
 	async function save() {
-		if (locked || !dirty || needsReload) return;
-		busy = true;
+		if (locked || !dirty || needsReload || preparingMedia) return;
+		saving = true;
 		error = null;
 		try {
 			const result = await invoke('save_workshop_settings', { request: {
@@ -164,6 +206,9 @@
 				dependencies: dependencies.map(entry => entry.id),
 				originalVisibility,
 				visibility,
+				media: mediaChanges(media, originalMedia),
+				originalLabels,
+				labels,
 			} });
 			const known = [...dependencies, ...original];
 			original = result.dependencies.map(id => known.find(entry => entry.id === id) ?? { id, title: null, previewUrl: null, banned: null });
@@ -177,13 +222,13 @@
 				visibility = originalVisibility;
 				taskMessage($_('workshop_settings_saved'));
 				playSound('success');
-				await load(true);
+				await load(true, true);
 			}
 		} catch (err) {
 			error = String(err);
 			needsReload = true;
 		} finally {
-			busy = false;
+			saving = false;
 		}
 	}
 
@@ -191,7 +236,7 @@
 </script>
 
 <div class="settings">
-	<header><h3>{$_('workshop_settings')}</h3><p>{$_('workshop_settings_help')}</p></header>
+	<header><h3>{$_('workshop_settings')}</h3><p>{$_('workshop_settings_intro')}</p></header>
 	{#if loading}<p class="notice" role="status"><Loading inline size="1rem"/> {$_('workshop_details_loading')}</p>{/if}
 	{#if error}
 		<div class="error" role="alert"><p>{error}</p><button type="button" disabled={loading || busy || disabled} on:click={() => load(true)}>{$_('workshop_reload_review')}</button></div>
@@ -201,6 +246,18 @@
 		<div class="group">
 			<Setting id="workshop-visibility" type="select" value={visibility} choices={visibilityOptions} help={$_('workshop_visibility_help_' + visibility)} disabled={locked} afterChange={changeVisibility}>{$_('workshop_settings_visibility')}</Setting>
 		</div>
+		{#if canEdit}
+			{#key sessionId}<WorkshopMedia bind:items={media} bind:busy={preparingMedia} active={active && visible} disabled={locked}/>{/key}
+			<section>
+				<h3>{$_('workshop_labels')}</h3>
+				<p>{$_('workshop_labels_help')}</p>
+				<div class="group rows">
+					{#each labelOptions as label}
+						<Setting id={'workshop-label-' + label} type="bool" value={labels.includes(label)} help={$_('workshop_label_help_' + label)} disabled={locked} afterChange={() => toggleLabel(label)}>{$_('workshop_label_' + label)}</Setting>
+					{/each}
+				</div>
+			</section>
+		{/if}
 		<section class="dependencies">
 			<h3>{$_('workshop_required_addons')} <span class="count">{dependencies.length}</span></h3>
 			<p>{$_('workshop_dependencies_help')}</p>
@@ -243,10 +300,11 @@
 		</section>
 	{/if}
 	<slot></slot>
+	{#if loaded && canEdit}<DeleteWorkshopAddon item={details.item} disabled={disabled || busy || loading || preparingMedia} {beforeDelete} bind:busy={deleting} on:deleted/>{/if}
 </div>
 <footer>
-	<div class="save-status" aria-live="polite">{#if dirty}{$_('workshop_pending_summary', { values: { added: additions.length, removed: removals.length } })}{#if visibility !== originalVisibility}{' · '}{$_('workshop_visibility_changed')}{/if}{:else}{$_('workshop_no_pending_changes')}{/if}</div>
-	<div class="save-actions"><button type="button" disabled={locked || !dirty} on:click={discard}>{$_('workshop_discard')}</button><button type="button" class="primary" disabled={locked || !dirty || needsReload} on:click={save}>{#if busy}<Loading inline size="1rem"/>{/if}{$_(busy ? 'workshop_saving' : 'workshop_save_settings')}</button></div>
+	<div class="save-status" aria-live="polite">{#if preparingMedia}{$_('workshop_media_preparing')}{:else if dirty}{summary}{:else}{$_('workshop_no_pending_changes')}{/if}</div>
+	<div class="save-actions"><button type="button" disabled={locked || !dirty || preparingMedia} on:click={discard}>{$_('workshop_discard')}</button><button type="button" class="primary" disabled={locked || !dirty || needsReload || preparingMedia} on:click={save}>{#if saving}<Loading inline size="1rem"/>{/if}{$_(saving ? 'workshop_saving' : 'workshop_save_settings')}</button></div>
 </footer>
 <span class="sr-only" role="status">{announcement}</span>
 
@@ -258,6 +316,7 @@
 	p { margin: 0 0 .6rem; color: var(--text-muted); line-height: 1.4; font-size: .8rem; }
 	header p { margin: 0; }
 	.group { border: 1px solid var(--border); border-radius: 6px; background: var(--bg-panel); }
+	.rows > :global(* + *) { border-top: 1px solid var(--border); }
 	button, input { font: inherit; font-size: .85rem; border: 0; border-radius: 4px; color: var(--text); padding: .55rem .8rem; }
 	button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; cursor: pointer; flex-shrink: 0; background: var(--control); line-height: 1.2; transition: background-color .1s; }
 	button:hover:enabled { background: var(--control-hover); }

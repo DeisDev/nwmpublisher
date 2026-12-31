@@ -284,6 +284,17 @@ impl ChangelogSettings {
 	}
 }
 
+impl Settings {
+	/// Drops what was saved for a Workshop addon. Preferences saved for its folder stay with the folder.
+	pub fn forget_addon(&mut self, id: PublishedFileId) {
+		let key = format!("workshop:{}", id.0);
+		self.changelogs.addons.remove(&key);
+		self.changelogs.drafts.remove(&key);
+		self.translations.remove(&key);
+		self.my_workshop_local_paths.remove(&id);
+	}
+}
+
 pub fn changelog_key(addon_id: Option<PublishedFileId>, content_path: Option<PathBuf>) -> Result<String, String> {
 	if let Some(id) = addon_id {
 		if id.0 == 0 {
@@ -695,6 +706,15 @@ impl Settings {
 		ignore
 	}
 
+	fn remember_addon_path(&mut self, id: PublishedFileId, path: Option<PathBuf>) -> Result<(), String> {
+		match path {
+			Some(path) if path.is_absolute() && path.is_dir() => { self.my_workshop_local_paths.insert(id, path); }
+			Some(_) => return Err("ERR_INVALID_CONTENT_PATH".into()),
+			None => { self.my_workshop_local_paths.remove(&id); }
+		}
+		Ok(())
+	}
+
 	/// Returns the folder's patterns, and whether they changed.
 	fn change_folder_ignore(&mut self, key: String, pattern: String, ignored: bool) -> (Vec<String>, bool) {
 		let mut patterns = self.folder_ignore_globs.remove(&key).unwrap_or_default();
@@ -716,7 +736,8 @@ impl Settings {
 
 	pub fn sanitize(&mut self) {
 		self.destinations.retain(|dir| dir.is_absolute() && dir.is_dir());
-		self.my_workshop_local_paths.retain(|_, dir| dir.is_absolute() && dir.is_dir());
+		// Missing folders are kept: the drive may be unplugged, and the publisher says when one can't be found.
+		self.my_workshop_local_paths.retain(|_, dir| dir.is_absolute());
 		let mut mirrors = HashSet::new();
 		self.collections_mirrors.retain(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()) && mirrors.insert(id.clone()));
 		let mut hosts = HashSet::new();
@@ -994,9 +1015,7 @@ pub fn update_settings(patch: serde_json::Map<String, serde_json::Value>) -> Res
 		let old_gmod = settings.gmod.clone();
 		let old_logs = settings.logs_dir();
 		*settings = patched_settings(settings, patch)?;
-		let source_paths = settings.my_workshop_local_paths.clone();
 		settings.sanitize();
-		settings.my_workshop_local_paths = source_paths;
 		let logs = settings.logs_dir();
 		if logs != old_logs {
 			crate::logging::relocate(logs).map_err(|error| format!("ERR_LOG_MOVE:{}", error))?;
@@ -1060,6 +1079,11 @@ pub fn get_folder_ignore(content_path: PathBuf) -> Result<Vec<String>, String> {
 pub fn change_folder_ignore(content_path: PathBuf, pattern: String, ignored: bool) -> Result<(Vec<String>, bool), String> {
 	let key = changelog_key(None, Some(content_path))?;
 	change_settings(|next| Ok(next.change_folder_ignore(key, pattern, ignored)))
+}
+
+#[tauri::command]
+pub fn remember_addon_path(addon_id: PublishedFileId, path: Option<PathBuf>) -> Result<(), String> {
+	change_settings(|next| next.remember_addon_path(addon_id, path))
 }
 
 #[tauri::command]
@@ -1916,6 +1940,45 @@ mod tests {
 			assert_eq!(loaded.changelogs.preferences(&key).template, "[h1]Changes[/h1]\n");
 		}
 		assert!(loaded.changelogs.editor("workshop:456".into()).text.is_empty());
+	}
+
+	#[test]
+	fn forgetting_an_addon_keeps_its_folder_preferences_and_other_addons() {
+		let id = PublishedFileId(123);
+		let mut settings = Settings::default();
+		for key in ["workshop:123", "workshop:456", "path:source"] {
+			settings.changelogs.addons.insert(key.into(), ChangelogDefaults::default());
+			settings.changelogs.drafts.insert(key.into(), "Draft".into());
+			settings.translations.insert(key.into(), Default::default());
+		}
+		settings.folder_ignore_globs.insert("path:source".into(), vec!["*.psd".into()]);
+		settings.my_workshop_local_paths.insert(id, "source".into());
+		settings.my_workshop_local_paths.insert(PublishedFileId(456), "other".into());
+
+		settings.forget_addon(id);
+		assert!(!settings.changelogs.addons.contains_key("workshop:123"));
+		assert!(!settings.changelogs.drafts.contains_key("workshop:123"));
+		assert!(!settings.translations.contains_key("workshop:123"));
+		assert_eq!(settings.my_workshop_local_paths.into_keys().collect::<Vec<_>>(), [PublishedFileId(456)]);
+		assert_eq!((settings.changelogs.addons.len(), settings.changelogs.drafts.len(), settings.translations.len()), (2, 2, 2));
+		assert_eq!(settings.folder_ignore_globs.len(), 1);
+	}
+
+	#[test]
+	fn addon_paths_are_remembered_replaced_and_cleared() {
+		let id = PublishedFileId(123);
+		let (first, second) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+		let mut settings = Settings::default();
+		settings.remember_addon_path(id, Some(first.path().into())).unwrap();
+		settings.remember_addon_path(id, Some(second.path().into())).unwrap();
+		assert!(settings.remember_addon_path(id, Some("relative".into())).is_err());
+		assert!(settings.remember_addon_path(id, Some(second.path().join("missing"))).is_err());
+		assert_eq!(settings.my_workshop_local_paths[&id], second.path());
+		drop(second);
+		settings.sanitize();
+		assert!(settings.my_workshop_local_paths.contains_key(&id));
+		settings.remember_addon_path(id, None).unwrap();
+		assert!(settings.my_workshop_local_paths.is_empty());
 	}
 
 	#[test]

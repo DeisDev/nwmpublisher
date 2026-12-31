@@ -10,11 +10,14 @@ use std::{
 use serde::{Deserialize, Serialize};
 use steamworks::{AppIDs, FileType, PublishedFileId, QueryResult, QueryResults, SteamError, SteamId, UGCQueryType, UGCType};
 
-use super::workshop::{WorkshopItem, WorkshopVisibility};
+use super::{
+	workshop::{WorkshopItem, WorkshopVisibility},
+	workshop_media::{label_changes, page_extras, same_labels, update_page, ContentLabel, Media, MediaChanges, PageExtras, PageUpdate},
+};
 use crate::GMOD_APP_ID;
 
 pub(super) const STEAM_TIMEOUT: Duration = Duration::from_secs(30);
-static SAVE_LOCK: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+pub(super) static SAVE_LOCK: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
 
 // Steamworks publishes no rate limits for Workshop writes, so the pace is ours. The gap also lets other
 // Steam callbacks run between writes. Backoff follows EResult: RateLimitExceeded (84), Busy (10) and
@@ -165,6 +168,8 @@ pub struct RequiredAddon {
 pub struct WorkshopDetails {
 	item: WorkshopItem,
 	dependencies: Vec<RequiredAddon>,
+	media: Vec<Media>,
+	labels: Vec<ContentLabel>,
 	can_edit: bool,
 }
 
@@ -182,6 +187,9 @@ pub struct WorkshopSettingsRequest {
 	dependencies: Vec<String>,
 	original_visibility: WorkshopVisibility,
 	visibility: WorkshopVisibility,
+	media: Option<MediaChanges>,
+	original_labels: Vec<ContentLabel>,
+	labels: Vec<ContentLabel>,
 }
 
 #[derive(Serialize)]
@@ -294,34 +302,13 @@ pub(super) fn change_dependency(parent: PublishedFileId, child: PublishedFileId,
 	Ok(())
 }
 
-fn change_visibility(id: PublishedFileId, visibility: WorkshopVisibility) -> Result<(), String> {
-	connected()?;
-	let (sender, receiver) = mpsc::sync_channel(1);
-	steam!()
-		.client()
-		.ugc()
-		.start_item_update(GMOD_APP_ID, id)
-		.visibility(visibility.into())
-		.submit(None, move |result| {
-			let _ = sender.send(result);
-		});
-	let (_, agreement) = receiver
-		.recv_timeout(STEAM_TIMEOUT)
-		.map_err(|error| format!("Could not confirm visibility: {error}. Reload Workshop settings before retrying."))?
-		.map_err(|error| format!("Could not change visibility: {error}"))?;
-	if agreement {
-		crate::path::open("https://steamcommunity.com/workshop/workshoplegalagreement");
-	}
-	Ok(())
-}
-
 fn apply_settings_changes(
 	mut result: WorkshopSaveResult,
 	added: &[PublishedFileId],
 	removed: &[PublishedFileId],
 	visibility: Option<WorkshopVisibility>,
 	mut dependency: impl FnMut(PublishedFileId, bool) -> Result<(), String>,
-	mut set_visibility: impl FnMut(WorkshopVisibility) -> Result<(), String>,
+	update_page: Option<impl FnOnce() -> Result<(), String>>,
 ) -> WorkshopSaveResult {
 	for (children, add) in [(added, true), (removed, false)] {
 		for child in children {
@@ -340,10 +327,13 @@ fn apply_settings_changes(
 			}
 		}
 	}
-	if let Some(visibility) = visibility {
-		match set_visibility(visibility) {
-			Ok(()) => result.visibility = visibility,
-			Err(error) => result.error = Some(format!("{error}. Required-addon changes already confirmed by Steam have been saved.")),
+	if let Some(update_page) = update_page {
+		match update_page() {
+			Ok(()) => result.visibility = visibility.unwrap_or(result.visibility),
+			Err(error) if added.is_empty() && removed.is_empty() => result.error = Some(format!("Could not save the Workshop settings: {error}")),
+			Err(error) => {
+				result.error = Some(format!("Required addons were saved, but the other Workshop settings were not: {error}"));
+			}
 		}
 	}
 	result
@@ -364,6 +354,15 @@ fn check_settings_conflict(request: &WorkshopSettingsRequest, current: &[Publish
 	Ok(())
 }
 
+fn check_extras_conflict(request: &WorkshopSettingsRequest, current: &PageExtras) -> Result<(), String> {
+	if request.media.as_ref().is_some_and(|media| media.conflicts_with(&current.media))
+		|| (!same_labels(&request.original_labels, &request.labels) && !same_labels(&request.original_labels, &current.labels))
+	{
+		return Err("Screenshots, videos, or content labels changed on Steam while you were editing. Reload them and review your pending changes before saving.".into());
+	}
+	Ok(())
+}
+
 fn save_settings(request: WorkshopSettingsRequest) -> Result<WorkshopSaveResult, String> {
 	let _saving = SAVE_LOCK.try_lock().ok_or("Another Workshop settings save is still running.")?;
 	let id = parse_id(&request.addon_id)?;
@@ -374,6 +373,10 @@ fn save_settings(request: WorkshopSettingsRequest) -> Result<WorkshopSaveResult,
 	}
 	let visibility = current.item.visibility.ok_or("Steam did not return the addon's visibility.")?;
 	check_settings_conflict(&request, &current.children, visibility)?;
+	let labels = label_changes(&request.original_labels, &request.labels);
+	if request.media.is_some() || !labels.is_empty() {
+		check_extras_conflict(&request, &page_extras(id)?)?;
+	}
 	// Validate every addition before making any changes. Unavailable existing
 	// dependencies remain removable even when their details cannot be queried.
 	for ids in added.chunks(steamworks::RESULTS_PER_PAGE as usize) {
@@ -395,6 +398,15 @@ fn save_settings(request: WorkshopSettingsRequest) -> Result<WorkshopSaveResult,
 			}
 		}
 	}
+	let media = request
+		.media
+		.map(|media| media.validate().and_then(|()| media.stage(&app_data!().temp_dir().to_owned())))
+		.transpose()?;
+	let update = PageUpdate {
+		visibility: (request.visibility != request.original_visibility).then_some(request.visibility),
+		media,
+		labels,
+	};
 	let result = WorkshopSaveResult {
 		dependencies: current.children.iter().map(|id| id.0.to_string()).collect(),
 		visibility,
@@ -404,16 +416,16 @@ fn save_settings(request: WorkshopSettingsRequest) -> Result<WorkshopSaveResult,
 		result,
 		&added,
 		&removed,
-		(request.visibility != request.original_visibility).then_some(request.visibility),
+		update.visibility,
 		|child, add| change_dependency(id, child, add).map_err(|error| error.to_string()),
-		|visibility| change_visibility(id, visibility),
+		(!update.is_empty()).then_some(|| update_page(id, update)),
 	))
 }
 
 pub(super) struct ItemDetails {
 	pub(super) item: WorkshopItem,
 	pub(super) owner: SteamId,
-	is_addon: bool,
+	pub(super) is_addon: bool,
 	pub(super) gmod_item: bool,
 	pub(super) gmod_collection: bool,
 	pub(super) children: Vec<PublishedFileId>,
@@ -510,6 +522,7 @@ fn load_details(id: PublishedFileId) -> Result<WorkshopDetails, String> {
 		return Err("This item is not a Garry's Mod addon.".into());
 	}
 	let can_edit = parent.owner == steam!().client().steam_id;
+	let extras = if can_edit { page_extras(id)? } else { PageExtras::default() };
 	let mut dependencies = Vec::with_capacity(parent.children.len());
 	for ids in parent.children.chunks(steamworks::RESULTS_PER_PAGE as usize) {
 		let results = query_items(ids.to_vec(), false)?;
@@ -532,6 +545,8 @@ fn load_details(id: PublishedFileId) -> Result<WorkshopDetails, String> {
 	Ok(WorkshopDetails {
 		item: parent.item,
 		dependencies,
+		media: extras.media,
+		labels: extras.labels,
 		can_edit,
 	})
 }
@@ -744,7 +759,7 @@ mod tests {
 					Ok(())
 				}
 			},
-			|_| panic!("Visibility must not be changed after a dependency failure"),
+			Some(|| panic!("The page must not be changed after a dependency failure")),
 		);
 		assert_eq!(calls, vec![(3, true), (4, true)]);
 		assert_eq!(result.dependencies, vec!["2", "3"]);
@@ -768,7 +783,7 @@ mod tests {
 			&[PublishedFileId(2)],
 			Some(WorkshopVisibility::Unlisted),
 			|_, _| Ok(()),
-			|_| Err("Visibility rejected".into()),
+			Some(|| Err("Visibility rejected".into())),
 		);
 		assert_eq!(result.dependencies, vec!["3"]);
 		assert_eq!(result.visibility, WorkshopVisibility::Private);
@@ -788,7 +803,7 @@ mod tests {
 			&[],
 			Some(WorkshopVisibility::Unlisted),
 			|_, _| panic!("Unchanged dependencies must not be written"),
-			|_| Ok(()),
+			Some(|| Ok(())),
 		);
 		assert_eq!(result.dependencies, vec!["2"]);
 		assert_eq!(result.visibility, WorkshopVisibility::Unlisted);
@@ -803,7 +818,17 @@ mod tests {
 			dependencies: vec!["2".into(), "3".into()],
 			original_visibility: WorkshopVisibility::Private,
 			visibility: WorkshopVisibility::Private,
+			media: None,
+			original_labels: vec![ContentLabel::Violence],
+			labels: vec![ContentLabel::Violence],
 		};
+		let relabelled = PageExtras {
+			media: Vec::new(),
+			labels: vec![ContentLabel::Mature],
+		};
+		assert!(check_extras_conflict(&request, &relabelled).is_ok());
+		request.labels = Vec::new();
+		assert!(check_extras_conflict(&request, &relabelled).is_err());
 		assert!(check_settings_conflict(&request, &[PublishedFileId(2), PublishedFileId(4)], WorkshopVisibility::Private).is_err());
 		assert!(check_settings_conflict(&request, &[PublishedFileId(2)], WorkshopVisibility::Public).is_ok());
 		request.dependencies = request.original_dependencies.clone();

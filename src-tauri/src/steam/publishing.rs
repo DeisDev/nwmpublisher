@@ -205,6 +205,10 @@ pub enum IconInput {
 
 impl IconInput {
 	pub(super) fn stage(self, root: &Path) -> Result<PathBuf, String> {
+		self.stage_as(root, "workshop-icon")
+	}
+
+	pub(super) fn stage_as(self, root: &Path, name: &str) -> Result<PathBuf, String> {
 		let data = match self {
 			Self::Path(path) => return Ok(path),
 			Self::Preview { data } => data,
@@ -223,7 +227,7 @@ impl IconInput {
 		if bytes.len() as u64 > WORKSHOP_ICON_MAX_SIZE {
 			return Err(PublishError::IconTooLarge.to_string());
 		}
-		let path = root.join(format!("workshop-icon{suffix}"));
+		let path = root.join(format!("{name}{suffix}"));
 		std::fs::write(&path, bytes).map_err(|e| PublishError::io("stage icon", &path, e).to_string())?;
 		Ok(path)
 	}
@@ -347,6 +351,18 @@ pub(super) fn validate_description(description: Option<&str>) -> Result<(), Publ
 	Ok(())
 }
 
+fn validate_title(title: Option<&str>) -> Result<(), PublishError> {
+	if let Some(title) = title {
+		if title.len() > translations::TITLE_MAX_BYTES {
+			return Err(PublishError::TitleTooLong);
+		}
+		if title.contains('\0') {
+			return Err(PublishError::TitleContainsNul);
+		}
+	}
+	Ok(())
+}
+
 fn validate_changelog(changes: Option<&str>) -> Result<(), PublishError> {
 	if let Some(changes) = changes {
 		if changes.len() > WORKSHOP_CHANGELOG_MAX_BYTES {
@@ -360,8 +376,9 @@ fn validate_changelog(changes: Option<&str>) -> Result<(), PublishError> {
 }
 
 pub enum WorkshopUpdateType {
-	Description {
-		description: String,
+	Details {
+		title: Option<String>,
+		description: Option<String>,
 	},
 	Creation {
 		title: String,
@@ -373,6 +390,8 @@ pub enum WorkshopUpdateType {
 		changes: Option<String>,
 	},
 	Update {
+		// None keeps the current title.
+		title: Option<String>,
 		// None preserves the current description; Some("") explicitly clears it.
 		description: Option<String>,
 		path: ContentPath,
@@ -381,6 +400,16 @@ pub enum WorkshopUpdateType {
 		preview: Option<PathBuf>,
 		changes: Option<String>,
 	},
+}
+
+fn with_text(mut update: steamworks::UpdateHandle, title: Option<&str>, description: Option<&str>) -> steamworks::UpdateHandle {
+	if let Some(title) = title {
+		update = update.title(title);
+	}
+	if let Some(description) = description {
+		update = update.description(description);
+	}
+	update
 }
 
 impl Steam {
@@ -394,8 +423,8 @@ impl Steam {
 		let result = Arc::new(Mutex::new(None));
 		let result_ref = result.clone();
 		let update_handle = match details {
-			Description { description } => {
-				let update = self.client().ugc().start_item_update(GMOD_APP_ID, id).description(&description);
+			Details { title, description } => {
+				let update = with_text(self.client().ugc().start_item_update(GMOD_APP_ID, id), title.as_deref(), description.as_deref());
 				if !transaction.begin_submission() {
 					return Err(PublishError::Cancelled);
 				}
@@ -437,6 +466,7 @@ impl Steam {
 			}
 
 			Update {
+				title,
 				description,
 				path,
 				tags,
@@ -451,11 +481,7 @@ impl Steam {
 
 				let preview_path = preview;
 
-				let update = self.client().ugc().start_item_update(GMOD_APP_ID, id);
-				let update = match description {
-					Some(description) => update.description(&description),
-					None => update,
-				};
+				let update = with_text(self.client().ugc().start_item_update(GMOD_APP_ID, id), title.as_deref(), description.as_deref());
 				let update = match preview_path {
 					Some(preview_path) => update.preview_path(&preview_path),
 					None => update,
@@ -614,6 +640,9 @@ impl Steam {
 /// `addon_ignore` holds the patterns from addon.json, on top of the ones in Settings.
 /// Returns the files to pack and their size.
 pub fn verify_whitelist(path: PathBuf, addon_ignore: Vec<String>) -> Result<(Vec<GMAEntry>, u64), GMAError> {
+	if matches!(path.try_exists(), Ok(false)) {
+		return Err(GMAError::InvalidContentPath);
+	}
 	let mut ignore = app_data!().settings.read().ignore_for(&path);
 	ignore.extend(addon_ignore);
 	Ok(ContentManifest::build(&path, &ignore, || false)?.into_preview())
@@ -729,7 +758,8 @@ pub fn publish_icon(icon_path: IconInput, upscale: bool, addon_id: PublishedFile
 }
 
 #[tauri::command]
-pub fn publish_description(addon_id: PublishedFileId, description: Option<String>, translations: Translations) -> Result<u32, PublishError> {
+pub fn publish_details(addon_id: PublishedFileId, title: Option<String>, description: Option<String>, translations: Translations) -> Result<u32, PublishError> {
+	validate_title(title.as_deref())?;
 	validate_description(description.as_deref())?;
 	translations::validate(&translations)?;
 	let transaction = crate::transactions::new_publish();
@@ -737,15 +767,13 @@ pub fn publish_description(addon_id: PublishedFileId, description: Option<String
 
 	std::thread::spawn(move || {
 		let job = match PublishJob::new(&transaction, Some(addon_id), None) { Ok(job) => job, Err(error) => return transaction.error(error, turbonone!()) };
-		let published = match description {
-			Some(description) => {
-				transaction.status("PUBLISH_UPDATING_DESCRIPTION");
-				steam!().update(addon_id, WorkshopUpdateType::Description { description }, &transaction, &job)
-			}
-			None => job
-				.submitting()
+		let published = if title.is_some() || description.is_some() {
+			transaction.status(if description.is_some() { "PUBLISH_UPDATING_DESCRIPTION" } else { "PUBLISH_UPDATING_TITLE" });
+			steam!().update(addon_id, WorkshopUpdateType::Details { title, description }, &transaction, &job)
+		} else {
+			job.submitting()
 				.map_err(PublishError::Journal)
-				.and_then(|_| if transaction.begin_submission() { Ok(false) } else { Err(PublishError::Cancelled) }),
+				.and_then(|_| if transaction.begin_submission() { Ok(false) } else { Err(PublishError::Cancelled) })
 		};
 		match published {
 			Ok(legal_agreement) => {
@@ -778,6 +806,9 @@ pub struct PublishRequest {
 	pub(crate) content_path_src: PathBuf,
 	pub(crate) icon_path: Option<IconInput>,
 	pub(crate) title: String,
+	/// Whether an update also changes the title on Steam. New addons always get it.
+	#[serde(default)]
+	pub(crate) rename: bool,
 	pub(crate) description: Option<String>,
 	pub(crate) tags: Vec<String>,
 	pub(crate) addon_type: String,
@@ -835,6 +866,7 @@ pub(crate) fn run_publish(request: PublishRequest, transaction: &Transaction) ->
 		content_path_src,
 		icon_path,
 		title,
+		rename,
 		description,
 		tags,
 		addon_type,
@@ -859,6 +891,7 @@ pub(crate) fn run_publish(request: PublishRequest, transaction: &Transaction) ->
 	let temp_dir = app_data!().temp_dir().to_owned();
 	let result = with_publish_staging(&temp_dir, |root, content| {
 		job.staging(root)?;
+		validate_title((rename || !is_updating).then_some(title.as_str())).map_err(|error| error.to_string())?;
 		validate_description(description.as_deref()).map_err(|error| error.to_string())?;
 		validate_changelog(changes.as_deref()).map_err(|error| error.to_string())?;
 		translations::validate(&translations).map_err(|error| error.to_string())?;
@@ -926,6 +959,7 @@ pub(crate) fn run_publish(request: PublishRequest, transaction: &Transaction) ->
 				steam!().update(
 					id,
 					WorkshopUpdateType::Update {
+						title: rename.then_some(title),
 						description,
 						path: content_path,
 						tags,
@@ -1283,18 +1317,22 @@ mod tests {
 	use steamworks::PublishedFileId;
 
 	#[test]
-	fn description_update_rejects_invalid_input_before_starting() {
+	fn details_update_rejects_invalid_input_before_starting() {
 		assert!(matches!(
-			publish_description(PublishedFileId(0), Some("a".repeat(WORKSHOP_DESCRIPTION_MAX_BYTES + 1)), Translations::new()),
+			publish_details(PublishedFileId(0), None, Some("a".repeat(WORKSHOP_DESCRIPTION_MAX_BYTES + 1)), Translations::new()),
 			Err(PublishError::DescriptionTooLong)
 		));
 		assert!(matches!(
-			publish_description(PublishedFileId(0), Some("before\0after".to_owned()), Translations::new()),
+			publish_details(PublishedFileId(0), None, Some("before\0after".to_owned()), Translations::new()),
 			Err(PublishError::DescriptionContainsNul)
 		));
 		assert!(matches!(
-			publish_description(PublishedFileId(0), None, Translations::from([("english".to_owned(), Default::default())])),
+			publish_details(PublishedFileId(0), None, None, Translations::from([("english".to_owned(), Default::default())])),
 			Err(PublishError::TranslationLanguage)
+		));
+		assert!(matches!(
+			publish_details(PublishedFileId(0), Some("a".repeat(translations::TITLE_MAX_BYTES + 1)), None, Translations::new()),
+			Err(PublishError::TitleTooLong)
 		));
 	}
 

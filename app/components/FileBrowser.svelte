@@ -10,6 +10,7 @@
 	import Folder from '@lucide/svelte/icons/folder';
 	import Search from '@lucide/svelte/icons/search';
 	import FolderAdd from '@lucide/svelte/icons/folder-plus';
+	import FolderX from '@lucide/svelte/icons/folder-x';
 	import { afterUpdate, onDestroy } from 'svelte';
 	import Dead from './Dead.svelte';
 	import RejectedFiles from './RejectedFiles.svelte';
@@ -31,6 +32,7 @@
 	export let fileSelect = null;
 	export let dropActive = false;
 	export let rejectedFiles = null;
+	export let folderMissing = false;
 	export let editIgnored = null;
 	export let ignore = null;
 	export let ignoredCount = 0;
@@ -281,10 +283,16 @@
 	{/if}
 
 	<div id="entries" class="hide-scroll" class:background={background}>
-		{#if !browsePath && fileSelect}
-			<button type="button" id="file-select" on:click={selectFile}>
+		{#if (!browsePath || folderMissing) && fileSelect}
+			<button type="button" id="file-select" class:missing={folderMissing} on:click={selectFile}>
 				<span>
-					<FolderAdd class="icon" size="4rem" stroke-width="1"/>
+					{#if folderMissing}
+						<FolderX class="icon" size="4rem" stroke-width="1"/>
+						<strong>{$_('file_browser_missing')}</strong>
+						<small>{$_('file_browser_missing_help')}</small>
+					{:else}
+						<FolderAdd class="icon" size="4rem" stroke-width="1"/>
+					{/if}
 					<span>{$_('file_browser_select')}</span>
 				</span>
 			</button>
@@ -508,8 +516,23 @@
 		color: inherit;
 		font: inherit;
 	}
-	#file-select:hover, #file-select:focus-visible {
+	#file-select:hover, #file-select:focus-visible, #file-select.missing {
 		opacity: 1;
+	}
+	#file-select strong, #file-select small {
+		display: block;
+	}
+	#file-select strong {
+		font-size: 1.3em;
+	}
+	#file-select small {
+		margin: .4rem 0 1.25rem;
+		font-size: .95em;
+		color: var(--text-muted);
+	}
+	#file-select.missing > span > span {
+		font-size: 1em;
+		color: var(--link);
 	}
 	#file-select > span, #no-files > div {
 		text-align: center;

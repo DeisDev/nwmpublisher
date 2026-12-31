@@ -164,7 +164,7 @@
 		</div>
 		<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 		<div class="stage" class:zoomed={zoom !== null} class:dragging tabindex="-1" bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}
-			use:imageMenu={src}
+			use:imageMenu={src.startsWith('data:') ? null : src}
 			on:wheel|nonpassive|preventDefault={onWheel}
 			on:pointerdown={onPointerdown}
 			on:pointermove={onPointermove}
