@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Search the files inside an addon by name or path.
 - Sort Installed Addons by name, size, or most recently installed.
 - Press `?` to see the keyboard shortcuts.
+- Press Ctrl+Enter to publish or update an addon.
 
 ### Fixed
 

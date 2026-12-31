@@ -27,6 +27,9 @@
 			['quick_look', [['space']]],
 			['back', [['alt', '←']]],
 		]],
+		['publisher', [
+			['publish', [['ctrl', 'enter']]],
+		]],
 		['editor', [
 			['format', [['ctrl', 'B'], ['ctrl', 'I'], ['ctrl', 'U']]],
 			['link', [['ctrl', 'K']]],

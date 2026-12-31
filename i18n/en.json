@@ -1297,6 +1297,10 @@
 			"quick_look": "Quick look",
 			"back": "Go back"
 		},
+		"publisher": {
+			"title": "Publisher",
+			"publish": "Publish, update, or package"
+		},
 		"editor": {
 			"title": "Description and changelog",
 			"format": "Bold, italic, underline",

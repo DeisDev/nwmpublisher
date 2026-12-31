@@ -157,6 +157,7 @@
 	$: canSubmit = !savingPublishMode && !changelogSettingsBusy && !waitingForChanges && !nothingToUpdate && (descriptionOnly
 		? descriptionError === null && !translationsBusy && (canUpdateDescription || hasTranslations)
 		: readyForPublish && (packageOnly || (!iconBusy && !changelogBusy && descriptionError === null && !translationsBusy)));
+	$: publishEnabled = canSubmit && !$isPublishing && !settingsBusy;
 	$: publishLabel = packageOnly ? $_('package_only') : nothingToUpdate ? $_('no_changes') : descriptionOnly ? $_('update_description') : $_($updatingAddon ? 'package_update' : 'package_publish');
 	$: publishReason = packageOnly || !$updatingAddon ? null
 		: waitingForChanges ? $_('checking_changes')
@@ -218,7 +219,18 @@
 		if (publishModeOpen && !publishActions.contains(event.target)) publishModeOpen = false;
 	}
 
-	function onPublishModeKeydown(event) {
+	function onKeydown(event) {
+		if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && $preparePublish) {
+			// Only while the publisher is on top, not the full-screen editor or a dialog opened from it.
+			if (document.querySelectorAll('dialog:modal').length !== 1) return;
+			event.preventDefault();
+			event.stopPropagation();
+			if (event.repeat) return;
+			// A folder typed but not left yet has to be checked before it can be published.
+			if (pathInput.value !== pathValue) onPathChanged(pathInput.value, true);
+			else if (publishEnabled) publish();
+			return;
+		}
 		if (publishModeOpen && event.key === 'Escape') {
 			event.preventDefault();
 			event.stopPropagation();
@@ -829,7 +841,7 @@
 	}
 </script>
 
-<svelte:window on:focus={onWindowFocus} on:click={dismissPublishMode} on:focusin={dismissPublishMode} on:keydown|capture={onPublishModeKeydown}/>
+<svelte:window on:focus={onWindowFocus} on:click={dismissPublishMode} on:focusin={dismissPublishMode} on:keydown|capture={onKeydown}/>
 
 <Modal id="prepare-publish" active={$preparePublish} cancel={togglePreparePublish}>
 	<div id="details-container" class="hide-scroll">
@@ -906,7 +918,7 @@
 		</div>
 
 		<div id="publish-actions" bind:this={publishActions}>
-			<button type="button" id="publish-btn" on:click={publish} disabled={!canSubmit || $isPublishing || settingsBusy} aria-describedby={publishReason ? 'publish-reason publish-help' : 'publish-help'}>
+			<button type="button" id="publish-btn" on:click={publish} disabled={!publishEnabled} aria-keyshortcuts="Control+Enter Meta+Enter" use:tippy={`${$_('shortcuts.keys.ctrl')}+${$_('shortcuts.keys.enter')}`} aria-describedby={publishReason ? 'publish-reason publish-help' : 'publish-help'}>
 				{#if $isPublishing}
 					<Loading size="1.1rem"/>
 				{:else if packageOnly}
