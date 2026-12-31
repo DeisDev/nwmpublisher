@@ -2,7 +2,7 @@
 	import { _ } from 'svelte-i18n';
 	import { invoke } from '@tauri-apps/api/core';
 	import { createEventDispatcher, onDestroy } from 'svelte';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Copy from '@lucide/svelte/icons/copy';
 	import { copyWorkshopIds } from '../collections.js';
 	import { tippy } from '../tippy.js';
@@ -43,10 +43,11 @@
 </script>
 
 <section class="compare">
-	<header>
-		<button type="button" class="icon-button" on:click={() => dispatch('close')} aria-label={$_('collections_back')} title={$_('collections_back')}><ArrowLeft size="1rem"/></button>
+	<div class="page-toolbar"><header class="page-crumbs">
+		<button type="button" on:click={() => dispatch('close')}>{$_('collections')}</button>
+		<ChevronRight size="1rem" aria-hidden="true"/>
 		<h2>{$_('collections_compare_title', { values: { left: left.fields.title, right: right.fields.title } })}</h2>
-	</header>
+	</header></div>
 	{#if loading}<p class="message" role="status"><Loading inline size="1rem"/> {$_('collections_loading_items')}</p>{/if}
 	{#if error}<div class="message error" role="alert"><p>{error}</p><button type="button" on:click={load}>{$_('workshop_retry')}</button></div>{/if}
 	<div class="columns scrollbar">
@@ -71,10 +72,8 @@
 
 <style>
 	.compare { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-	header { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.5rem .75rem; }
-	h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
-	button { display: inline-flex; align-items: center; gap: .5rem; font: inherit; font-size: .9em; border: 1px solid var(--border-strong); border-radius: 4px; color: var(--text); background: var(--control); padding: .55rem .75rem; cursor: pointer; }
-	button:hover { background: var(--control-hover); }
+	.group-heading button, .message button { display: inline-flex; align-items: center; gap: .5rem; font: inherit; font-size: .9em; border: 1px solid var(--border-strong); border-radius: 4px; color: var(--text); background: var(--control); padding: .55rem .75rem; cursor: pointer; }
+	.group-heading button:hover, .message button:hover { background: var(--control-hover); }
 	button:focus-visible { outline: 2px solid #127cff; outline-offset: 1px; }
 	.icon-button { padding: .55rem; }
 	.message { display: flex; align-items: center; gap: .5rem; margin: 0 1.5rem .5rem; color: var(--text-soft); }

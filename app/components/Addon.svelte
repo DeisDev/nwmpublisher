@@ -150,7 +150,7 @@
 				{/await}
 			{:then workshop}
 				<div id="title" class="select">{workshop.title}</div>
-				{#if details}<div class="details">{[workshop.fileSize == null ? null : $formatSize(workshop.fileSize), workshop.timeUpdated ? formatDate(workshop.timeUpdated) : null].filter(Boolean).join(' · ')}</div>{/if}
+				{#if details}<div class="details">{#if workshop.fileSize != null}<span>{$formatSize(workshop.fileSize)}</span>{/if}{#if workshop.timeUpdated}<span>{formatDate(workshop.timeUpdated)}</span>{/if}</div>{/if}
 			{:catch}
 				{#await installed}
 					<div id="title" class="select">{fallbackName ?? '¯\\_(ツ)_/¯'}</div>
@@ -188,10 +188,14 @@
 		text-align: center;
 	}
 	.addon .details {
-		margin-top: .3rem;
-		text-align: center;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: .1rem .5rem;
+		margin-top: .5rem;
 		color: var(--text-muted);
-		font-size: .8rem;
+		font-size: .75rem;
+		white-space: nowrap;
 	}
 	.addon .badge {
 		position: absolute;

@@ -5,7 +5,9 @@
 	import { createEventDispatcher, onDestroy } from 'svelte';
 	import { on } from 'svelte/events';
 	import { collectionUpdateBlocked } from '../update-check.js';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import SquareCheck from '@lucide/svelte/icons/square-check';
+	import Check from '@lucide/svelte/icons/check';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Eye from '@lucide/svelte/icons/eye';
 	import BellPlus from '@lucide/svelte/icons/bell-plus';
@@ -25,6 +27,7 @@
 	import CircleStop from '@lucide/svelte/icons/circle-stop';
 	import Loading from './Loading.svelte';
 	import Modal from './Modal.svelte';
+	import ToolbarSort from './ToolbarSort.svelte';
 	import Timestamp from './Timestamp.svelte';
 	import BBCodeEditor from './BBCodeEditor.svelte';
 	import CollectionItemRow from './CollectionItemRow.svelte';
@@ -152,6 +155,8 @@
 	let itemSort = 'order';
 	let selectedItems = new Set();
 	let selectionAnchor = null;
+	let selectMode = false;
+	$: selecting = selectMode || selectedItems.size > 0;
 	$: shownItems = sortItems(items, entries, itemQuery, itemSort);
 
 	function sortItems(items, entries, query, sort) {
@@ -174,6 +179,11 @@
 	function replaceSelection(list) {
 		selectedItems = new Set(list);
 		selectionAnchor = null;
+	}
+
+	function toggleSelecting() {
+		selectMode = !selecting;
+		replaceSelection([]);
 	}
 
 	function selectRange(item, fallback = item) {
@@ -202,7 +212,7 @@
 			if (event.shiftKey && checkboxForRowClick(event)) event.preventDefault();
 		});
 		const stopClick = on(list, 'click', event => {
-			if (!event.shiftKey && !event.ctrlKey && !event.metaKey) return;
+			if (!selecting && !event.shiftKey && !event.ctrlKey && !event.metaKey) return;
 			const checkbox = checkboxForRowClick(event);
 			if (!checkbox) return;
 			event.preventDefault();
@@ -321,7 +331,7 @@
 		}
 	}
 
-	let pasteInput;
+	let addingItems = false;
 	let pasteText = '';
 	let pasting = false;
 
@@ -657,30 +667,18 @@
 
 <section class="editor-view">
 	<header class="page-toolbar">
-		<button type="button" class="toolbar-button" on:click={back} aria-label={$_('collections_back')} title={$_('collections_back')}><ArrowLeft size="1rem"/></button>
-		{#if preview || previewUrl}<img src={preview?.dataUrl ?? previewUrl} alt=""/>{:else}<div class="image-placeholder" aria-hidden="true">?</div>{/if}
-		<div class="heading">
+		<div class="page-crumbs">
+			<button type="button" on:click={back} disabled={saving}>{$_('collections')}</button>
+			<ChevronRight size="1rem" aria-hidden="true"/>
 			<h2 use:tippy={creating ? $_('collections_new') : original.title}>{creating ? $_('collections_new') : original.title}</h2>
-			{#if !creating}
-				<p>
-					{$_('workshop_visibility_' + original.visibility)} · {$_('collections_item_count', { values: { count: original.items.length } })}{#if totalSize}{' · '}{$formatSize(totalSize)}{/if}
-					{#if collection.views != null}{' · '}{$_('collections_visitors', { values: { count: collection.views.toLocaleString(numberLocale) } })}{/if}
-					{#if collection.timeUpdated}{' · '}{$_('collections_updated')} <Timestamp unix={collection.timeUpdated}/>{/if}
-					{#if drift}{' · '}<span class="nowrap">{$_('collections_sync_differences', { values: { count: drift } })}</span>{/if}
-				</p>
-			{/if}
 		</div>
 		{#if !creating}
-			<div class="header-actions toolbar-actions">
-				<label class="toggle mirror-toggle" use:tippy={$_('collections_sync_mirror_help')}>
-					<input type="checkbox" checked={mirrored} disabled={mirrorSaving} aria-label={$_('collections_sync_mirror')} on:change={event => toggleMirror(event.currentTarget.checked)}/>
-					<FolderSync size="1rem"/><span class="toolbar-label">{$_('collections_sync_mirror')}</span>
-				</label>
+			<div class="toolbar-actions">
 				<a class="button toolbar-button" href={workshopUrl(id)} target="_blank" rel="noreferrer" aria-label={$_('steam_workshop')} use:tippy={$_('steam_workshop')}><svelte:component this={$settings.open_workshop_pages_in_app ? Eye : ExternalLink} size="1rem"/><span class="toolbar-label">{$_('steam_workshop')}</span></a>
 				<button type="button" class="toolbar-button" disabled={!!subscribing || saving || !!reverseRun || !original.items.length} aria-label={$_('collections_subscribe_all')} use:tippy={$_('collections_subscribe_all')} on:click={subscribeAll}>{#if subscribing}<Loading inline size="1rem"/>{:else}<BellPlus size="1rem"/>{/if}<span class="toolbar-label">{$_('collections_subscribe_all')}</span></button>
 				<button type="button" class="toolbar-button" disabled={!original.items.length} aria-label={$_('collections_download_all')} use:tippy={$_('collections_download_all')} on:click={downloadAll}><CloudDownload size="1rem"/><span class="toolbar-label">{$_('collections_download_all')}</span></button>
-				<button type="button" class="toolbar-button" disabled={saving || reloading} on:click={reload} aria-label={$_('collections_reload')} title={$_('collections_reload')}><RefreshCw size="1rem"/></button>
-				<button type="button" class="toolbar-button danger" disabled={saving} on:click={() => dispatch('delete', id)} aria-label={$_('collections_delete_one')} title={$_('collections_delete_one')}><Trash2 size="1rem"/></button>
+				<button type="button" class="toolbar-button" disabled={saving || reloading} on:click={reload} aria-label={$_('collections_reload')} use:tippy={$_('collections_reload')}><RefreshCw size="1rem"/></button>
+				<button type="button" class="toolbar-button delete" disabled={saving} on:click={() => dispatch('delete', id)} aria-label={$_('collections_delete_one')} use:tippy={$_('collections_delete_one')}><Trash2 size="1rem"/></button>
 			</div>
 		{/if}
 	</header>
@@ -704,27 +702,52 @@
 			<button type="button" role="tab" aria-selected={tab === 'details'} class:active={tab === 'details'} on:click={() => tab = 'details'}>{$_('collections_tab_details')}</button>
 			<button type="button" role="tab" aria-selected={tab === 'problems'} class:active={tab === 'problems'} on:click={() => tab = 'problems'}>{$_('collections_tab_problems', { values: { count: problemCount } })}</button>
 			<button type="button" role="tab" aria-selected={tab === 'sync'} class:active={tab === 'sync'} on:click={() => tab = 'sync'}>{drift == null ? $_('collections_tab_sync') : $_('collections_tab_sync_count', { values: { count: drift } })}</button>
+			<p class="meta">
+				{$_('workshop_visibility_' + original.visibility)}{#if totalSize}{' · '}{$formatSize(totalSize)}{/if}
+				{#if collection.views != null}{' · '}{$_('collections_visitors', { values: { count: collection.views.toLocaleString(numberLocale) } })}{/if}
+				{#if collection.timeUpdated}{' · '}{$_('collections_updated')} <Timestamp unix={collection.timeUpdated}/>{/if}
+			</p>
 		</div>
 	{/if}
 
-	<div class="body">
+	<div class="body scrollbar">
+		{#if removals.length && tab !== 'details'}
+			<div class="removed scrollbar"><span>{$_('workshop_pending_removals')}</span>{#each removals as item (item)}<button type="button" disabled={locked} on:click={() => restoreItem(item)}>{entries.get(item)?.title ?? item} · {$_('workshop_undo')}</button>{/each}</div>
+		{/if}
 		{#if tab === 'items'}
-			<div class="list-toolbar">
-				<label class="item-filter">
+			<div class="page-toolbar list-toolbar">
+				<div class="toolbar-search">
 					<Search size="1rem"/>
 					<input type="search" bind:value={itemQuery} placeholder={$_('collections_filter_items')} aria-label={$_('collections_filter_items')}/>
-				</label>
-				<select class="item-sort" bind:value={itemSort} aria-label={$_('workshop_sort')} use:tippy={$_('collections_items_sort_' + itemSort)}>
-					{#each itemSortOptions as value}<option {value}>{$_('collections_items_sort_' + value)}</option>{/each}
-				</select>
-				<div class="item-selection" role="group" aria-label={$_('collections_item_selection')}>
-					<button type="button" class="icon-button" disabled={locked || !shownItems.length} aria-label={$_('collections_select_shown')} use:tippy={$_('collections_select_shown')} on:click={() => replaceSelection(shownItems)}><ListChecks size="1rem"/></button>
-					<button type="button" class="icon-button" disabled={!selectedItems.size} aria-label={$_('clear_selection_label')} use:tippy={$_('clear_selection_label')} on:click={() => replaceSelection([])}><Square size="1rem"/></button>
-					<button type="button" class="toolbar-action" disabled={!selectedItems.size} aria-label={$_('copy_workshop_ids')} use:tippy={$_('copy_workshop_ids')} on:click={() => copyWorkshopIds(items.filter(item => selectedItems.has(item)))}><Copy size="1rem"/><span>{$_('copy_workshop_ids')}</span></button>
-					<button type="button" class="icon-button" disabled={locked || !selectedItems.size} aria-label={$_('collections_remove_selected', { values: { count: selectedItems.size } })} use:tippy={$_('collections_remove_selected', { values: { count: selectedItems.size } })} on:click={() => removeItems([...selectedItems])}><ListX size="1rem"/></button>
 				</div>
-				<button type="button" class="toolbar-action" disabled={locked || pasting} aria-label={$_('collections_paste_label')} use:tippy={$_('collections_paste_label')} on:click={() => pasteInput.focus()}><Plus size="1rem"/><span>{$_('collections_paste_label')}</span></button>
+				<div class="toolbar-options">
+					<ToolbarSort id="collection-item-sort">
+						<select class="toolbar-select" bind:value={itemSort} aria-label={$_('workshop_sort')} use:tippy={$_('collections_items_sort_' + itemSort)}>
+							{#each itemSortOptions as value}<option {value}>{$_('collections_items_sort_' + value)}</option>{/each}
+						</select>
+					</ToolbarSort>
+				</div>
+				<div class="toolbar-actions">
+					<button type="button" class="toolbar-button" class:active={selecting} aria-label={$_(selecting ? 'done' : 'select')} use:tippy={$_(selecting ? 'done' : 'select')} disabled={!items.length} on:click={toggleSelecting}>
+						{#if selecting}<Check size="1rem"/>{:else}<SquareCheck size="1rem"/>{/if}
+						<span class="toolbar-label">{$_(selecting ? 'done' : 'select')}</span>
+					</button>
+					<button type="button" class="toolbar-button primary" disabled={locked} aria-label={$_('collections_find_items')} use:tippy={$_('collections_find_items')} on:click={() => addingItems = true}><Plus size="1rem"/><span class="toolbar-label">{$_('collections_find_items')}</span></button>
+				</div>
 			</div>
+			{#if selecting}
+				<div class="panel page-selection" role="group" aria-label={$_('collections_item_selection')}>
+					<div class="selection-summary">
+						<span class="count">{$_('browse_selection_count', { values: { count: selectedItems.size } })}</span>
+						<button type="button" class="selection-button plain" disabled={locked || !shownItems.length} aria-label={$_('collections_select_shown')} use:tippy={$_('collections_select_shown')} on:click={() => replaceSelection(shownItems)}><ListChecks size="1rem"/><span class="toolbar-label">{$_('collections_select_shown')}</span></button>
+						<button type="button" class="selection-button plain" disabled={!selectedItems.size} aria-label={$_('clear_selection_label')} use:tippy={$_('clear_selection_label')} on:click={() => replaceSelection([])}><Square size="1rem"/><span class="toolbar-label">{$_('clear_selection')}</span></button>
+					</div>
+					<div class="selection-actions">
+						<button type="button" class="selection-button" disabled={!selectedItems.size} aria-label={$_('copy_workshop_ids')} use:tippy={$_('copy_workshop_ids')} on:click={() => copyWorkshopIds(items.filter(item => selectedItems.has(item)))}><Copy size="1rem"/><span class="toolbar-label">{$_('copy_workshop_ids')}</span></button>
+						<button type="button" class="selection-button" disabled={locked || !selectedItems.size} aria-label={$_('collections_remove_selected', { values: { count: selectedItems.size } })} use:tippy={$_('collections_remove_selected', { values: { count: selectedItems.size } })} on:click={() => removeItems([...selectedItems])}><ListX size="1rem"/><span class="toolbar-label">{$_('collections_remove_selected', { values: { count: selectedItems.size } })}</span></button>
+					</div>
+				</div>
+			{/if}
 			{#if entriesLoading}<p class="message status" role="status"><Loading inline size="1rem"/> {$_('collections_loading_items')}</p>{/if}
 			{#if entriesError}<div class="message error" role="alert"><p>{entriesError}</p><button type="button" on:click={() => loadEntries(items)}>{$_('workshop_retry')}</button></div>{/if}
 			{#if !items.length}
@@ -732,42 +755,14 @@
 			{:else if !shownItems.length}
 				<div class="empty">{$_('collections_no_item_matches')}</div>
 			{/if}
-			<ul class="items" use:selectWithModifiers>
+			<ul class="items item-grid" class:selecting use:selectWithModifiers>
 				{#each shownItems as item (item)}
 					<CollectionItemRow id={item} entry={entries.get(item)} selected={selectedItems.has(item)} pending={!originalSet.has(item)} willSubscribe={toSubscribe.has(item)} note={duplicates.has(item) ? $_('collections_also_in', { values: { names: otherNames(item) } }) : ''}>
-						<input slot="start" type="checkbox" value={item} checked={selectedItems.has(item)} disabled={locked} on:keydown={extendSelection} on:click={selectCheckbox} aria-label={$_('collections_select_item', { values: { title: entries.get(item)?.title ?? item } })}/>
+						<input slot="start" class="item-check" type="checkbox" value={item} checked={selectedItems.has(item)} disabled={locked} on:keydown={extendSelection} on:click={selectCheckbox} aria-label={$_('collections_select_item', { values: { title: entries.get(item)?.title ?? item } })}/>
 						<button type="button" class="icon-button" disabled={locked} on:click={() => removeItems([item])} aria-label={$_('collections_remove_item', { values: { title: entries.get(item)?.title ?? item } })}><X size="1rem"/></button>
 					</CollectionItemRow>
 				{/each}
 			</ul>
-			{#if removals.length}
-				<div class="removed"><span>{$_('workshop_pending_removals')}</span>{#each removals as item (item)}<button type="button" disabled={locked} on:click={() => restoreItem(item)}>{entries.get(item)?.title ?? item} · {$_('workshop_undo')}</button>{/each}</div>
-			{/if}
-
-			<section class="add">
-				<form on:submit|preventDefault={() => search()}>
-					<label for="collection-search">{$_('collections_find_items')}</label>
-					<div class="search-input"><input id="collection-search" type="search" bind:value={query} on:input={onSearchInput} disabled={locked} maxlength="512" placeholder={$_('workshop_search_placeholder')}/><button type="submit" disabled={locked || searching || !query.trim()}><Search size="1rem"/>{$_('workshop_search')}</button></div>
-				</form>
-				{#if searching}<p class="message status" role="status"><Loading inline size="1rem"/> {$_('workshop_searching')}</p>{/if}
-				{#if searched}
-					<p class="hint" role="status">{results.length ? $_('workshop_search_results', { values: { count: total.toLocaleString(numberLocale) } }) : $_('workshop_search_empty')}</p>
-					<ul class="items">
-						{#each results as result (result.id)}
-							{@const present = itemSet.has(result.id)}
-							<CollectionItemRow id={result.id} entry={{ ...result, status: result.banned ? 'banned' : 'available' }}>
-								<button type="button" disabled={locked || present || result.banned || adding.has(result.id)} on:click={() => addResult(result)}>{#if present}{$_('workshop_added')}{:else if adding.has(result.id)}<Loading inline size=".85rem"/>{:else}<Plus size=".85rem"/>{$_('workshop_add')}{/if}</button>
-							</CollectionItemRow>
-						{/each}
-					</ul>
-					{#if page * 50 < total}<button type="button" disabled={locked || searching} on:click={() => search(true)}>{$_('workshop_load_more')}</button>{/if}
-				{/if}
-				<form class="paste" on:submit|preventDefault={addPasted}>
-					<label for="collection-paste">{$_('collections_paste_label')}</label>
-					<textarea id="collection-paste" rows="3" bind:this={pasteInput} bind:value={pasteText} disabled={locked || pasting} placeholder={$_('collections_paste_placeholder')}></textarea>
-					<button type="submit" disabled={locked || pasting || !pasteText.trim()}>{#if pasting}<Loading inline size="1rem"/>{:else}<Plus size="1rem"/>{/if}{$_('collections_paste_add')}</button>
-				</form>
-			</section>
 		{:else if tab === 'details'}
 			<div class="details">
 				<div class="details-fields">
@@ -810,7 +805,7 @@
 						<section>
 							<div class="group-heading"><h3>{$_('collections_problem_' + kind)} <span class="count">{list.length}</span></h3><button type="button" disabled={locked} on:click={() => removeItems(list)}><ListX size="1rem"/>{$_('collections_remove_all', { values: { count: list.length } })}</button></div>
 							<p class="hint">{$_('collections_problem_' + kind + '_help')}</p>
-							<ul class="items">
+							<ul class="items item-grid">
 								{#each list as item (item)}
 									<CollectionItemRow id={item} entry={entries.get(item)}>
 										<button type="button" disabled={locked} on:click={() => removeItems([item])}>{$_('remove')}</button>
@@ -831,7 +826,7 @@
 							</div>
 						</div>
 						<p class="hint">{$_('collections_problem_missing_help')}</p>
-						<ul class="items">
+						<ul class="items item-grid">
 							{#each [...missingRequirements] as [item, neededBy] (item)}
 								{@const entry = entries.get(item)}
 								<CollectionItemRow id={item} {entry}>
@@ -849,22 +844,19 @@
 						</ul>
 					</section>
 				{/if}
-				{#if removals.length}
-					<div class="removed"><span>{$_('workshop_pending_removals')}</span>{#each removals as item (item)}<button type="button" disabled={locked} on:click={() => restoreItem(item)}>{entries.get(item)?.title ?? item} · {$_('workshop_undo')}</button>{/each}</div>
-				{/if}
 				{#if duplicates.size}
-					<section>
-						<div class="group-heading"><h3>{$_('collections_problem_duplicates')} <span class="count">{duplicates.size}</span></h3></div>
+					<details>
+						<summary><h3>{$_('collections_problem_duplicates')} <span class="count">{duplicates.size}</span></h3></summary>
 						<p class="hint">{$_('collections_problem_duplicates_help')}</p>
-						<ul class="items">
+						<ul class="items item-grid">
 							{#each [...duplicates.keys()] as item (item)}
 								<CollectionItemRow id={item} entry={entries.get(item)} note={$_('collections_also_in', { values: { names: otherNames(item) } })}>
-									<button type="button" disabled={locked} on:click={() => removeItems([item])}>{$_('collections_remove_here')}</button>
-									<button type="button" disabled={locked} on:click={() => dispatch('removeEverywhere', item)}>{$_('collections_remove_everywhere')}</button>
+									<button type="button" class="icon-button" disabled={locked} aria-label={$_('collections_remove_everywhere')} use:tippy={$_('collections_remove_everywhere')} on:click={() => dispatch('removeEverywhere', item)}><ListX size="1rem"/></button>
+									<button type="button" class="icon-button" disabled={locked} aria-label={$_('collections_remove_here')} use:tippy={$_('collections_remove_here')} on:click={() => removeItems([item])}><X size="1rem"/></button>
 								</CollectionItemRow>
 							{/each}
 						</ul>
-					</section>
+					</details>
 				{/if}
 			</div>
 		{:else}
@@ -881,6 +873,7 @@
 						{/if}
 						<button type="button" class="icon-button" disabled={saving || $subscriptionSnapshot.loading} on:click={() => loadSnapshot(true)} aria-label={$_('collections_sync_refresh')} title={$_('collections_sync_refresh')}><RefreshCw size="1rem"/></button>
 					</div>
+					<label class="inline" use:tippy={$_('collections_sync_mirror_help')}><input type="checkbox" checked={mirrored} disabled={mirrorSaving} on:change={event => toggleMirror(event.currentTarget.checked)}/>{$_('collections_sync_mirror')}</label>
 					<label class="inline"><input type="checkbox" checked={$includeExtras} disabled={locked} on:change={event => toggleExtras(event.currentTarget.checked)}/>{$_('collections_sync_include_extras')}</label>
 				</div>
 				{#if $subscriptionSnapshot.error}<div class="message error" role="alert"><p>{$subscriptionSnapshot.error}</p><button type="button" disabled={saving} on:click={() => loadSnapshot(true)}>{$_('workshop_retry')}</button></div>{/if}
@@ -920,28 +913,28 @@
 						<div class="columns">
 							<section>
 								<div class="column-heading">
-									<h3>{$_('collections_sync_group_add')} <span class="count">{workingPlan.add.length}</span></h3>
-									{#if workingPlan.add.length}<button type="button" class="plain" disabled={locked} on:click={() => skipAdd = chosenAdd.length === workingPlan.add.length ? new Set(workingPlan.add) : new Set()}>{$_(chosenAdd.length === workingPlan.add.length ? 'collections_sync_select_none' : 'collections_sync_select_all')}</button>{/if}
+									<h3>{$_('collections_sync_group_remove')} <span class="count">{workingPlan.remove.length}</span></h3>
+									{#if workingPlan.remove.length}<button type="button" class="plain" disabled={locked} on:click={() => skipRemove = chosenRemove.length === workingPlan.remove.length ? new Set(workingPlan.remove) : new Set()}>{$_(chosenRemove.length === workingPlan.remove.length ? 'collections_sync_select_none' : 'collections_sync_select_all')}</button>{/if}
 								</div>
-								{#if !workingPlan.add.length}<div class="empty">{$_('collections_compare_empty')}</div>{/if}
-								<ul class="items">
-									{#each workingPlan.add as item (item)}
-										<CollectionItemRow id={item} entry={entryOf(item)}>
-											<input slot="start" type="checkbox" checked={!skipAdd.has(item)} disabled={locked} on:change={event => skipAdd = toggled(skipAdd, item, event.currentTarget.checked)} aria-label={$_('collections_select_item', { values: { title: entryOf(item)?.title ?? item } })}/>
+								{#if !workingPlan.remove.length}<div class="empty">{$_('collections_compare_empty')}</div>{/if}
+								<ul class="items item-grid">
+									{#each workingPlan.remove as item (item)}
+										<CollectionItemRow id={item} entry={entryOf(item)} pending={!originalSet.has(item)} note={duplicates.has(item) ? $_('collections_also_in', { values: { names: otherNames(item) } }) : ''}>
+											<input slot="start" type="checkbox" checked={!skipRemove.has(item)} disabled={locked} on:change={event => skipRemove = toggled(skipRemove, item, event.currentTarget.checked)} aria-label={$_('collections_select_item', { values: { title: entryOf(item)?.title ?? item } })}/>
 										</CollectionItemRow>
 									{/each}
 								</ul>
 							</section>
 							<section>
 								<div class="column-heading">
-									<h3>{$_('collections_sync_group_remove')} <span class="count">{workingPlan.remove.length}</span></h3>
-									{#if workingPlan.remove.length}<button type="button" class="plain" disabled={locked} on:click={() => skipRemove = chosenRemove.length === workingPlan.remove.length ? new Set(workingPlan.remove) : new Set()}>{$_(chosenRemove.length === workingPlan.remove.length ? 'collections_sync_select_none' : 'collections_sync_select_all')}</button>{/if}
+									<h3>{$_('collections_sync_group_add')} <span class="count">{workingPlan.add.length}</span></h3>
+									{#if workingPlan.add.length}<button type="button" class="plain" disabled={locked} on:click={() => skipAdd = chosenAdd.length === workingPlan.add.length ? new Set(workingPlan.add) : new Set()}>{$_(chosenAdd.length === workingPlan.add.length ? 'collections_sync_select_none' : 'collections_sync_select_all')}</button>{/if}
 								</div>
-								{#if !workingPlan.remove.length}<div class="empty">{$_('collections_compare_empty')}</div>{/if}
-								<ul class="items">
-									{#each workingPlan.remove as item (item)}
-										<CollectionItemRow id={item} entry={entryOf(item)} pending={!originalSet.has(item)} note={duplicates.has(item) ? $_('collections_also_in', { values: { names: otherNames(item) } }) : ''}>
-											<input slot="start" type="checkbox" checked={!skipRemove.has(item)} disabled={locked} on:change={event => skipRemove = toggled(skipRemove, item, event.currentTarget.checked)} aria-label={$_('collections_select_item', { values: { title: entryOf(item)?.title ?? item } })}/>
+								{#if !workingPlan.add.length}<div class="empty">{$_('collections_compare_empty')}</div>{/if}
+								<ul class="items item-grid">
+									{#each workingPlan.add as item (item)}
+										<CollectionItemRow id={item} entry={entryOf(item)}>
+											<input slot="start" type="checkbox" checked={!skipAdd.has(item)} disabled={locked} on:change={event => skipAdd = toggled(skipAdd, item, event.currentTarget.checked)} aria-label={$_('collections_select_item', { values: { title: entryOf(item)?.title ?? item } })}/>
 										</CollectionItemRow>
 									{/each}
 								</ul>
@@ -951,7 +944,7 @@
 					{#if workingPlan.both.length}
 						<details>
 							<summary><h3>{$_('collections_sync_group_both')} <span class="count">{workingPlan.both.length}</span></h3></summary>
-							<ul class="items">
+							<ul class="items item-grid">
 								{#each workingPlan.both as item (item)}
 									<CollectionItemRow id={item} entry={entryOf(item)} pending={!originalSet.has(item)}/>
 								{/each}
@@ -984,6 +977,36 @@
 		</div>
 	</footer>
 </section>
+
+{#if addingItems}
+	<Modal active={true} cancel={() => addingItems = false} padding="1.5rem" labelledby="add-items-title">
+		<div class="dialog wide">
+			<h2 id="add-items-title">{$_('collections_find_items')}</h2>
+			<form on:submit|preventDefault={() => search()}>
+				<div class="search-input"><input type="search" aria-label={$_('collections_find_items')} bind:value={query} on:input={onSearchInput} disabled={locked} maxlength="512" placeholder={$_('workshop_search_placeholder')}/><button type="submit" disabled={locked || searching || !query.trim()}><Search size="1rem"/>{$_('workshop_search')}</button></div>
+			</form>
+			{#if searching}<p class="message status" role="status"><Loading inline size="1rem"/> {$_('workshop_searching')}</p>{/if}
+			{#if searched}
+				<p class="hint" role="status">{results.length ? $_('workshop_search_results', { values: { count: total.toLocaleString(numberLocale) } }) : $_('workshop_search_empty')}</p>
+				<ul class="items results scrollbar">
+					{#each results as result (result.id)}
+						{@const present = itemSet.has(result.id)}
+						<CollectionItemRow id={result.id} entry={{ ...result, status: result.banned ? 'banned' : 'available' }}>
+							<button type="button" disabled={locked || present || result.banned || adding.has(result.id)} on:click={() => addResult(result)}>{#if present}{$_('workshop_added')}{:else if adding.has(result.id)}<Loading inline size=".85rem"/>{:else}<Plus size=".85rem"/>{$_('workshop_add')}{/if}</button>
+						</CollectionItemRow>
+					{/each}
+				</ul>
+				{#if page * 50 < total}<button type="button" disabled={locked || searching} on:click={() => search(true)}>{$_('workshop_load_more')}</button>{/if}
+			{/if}
+			<form class="paste" on:submit|preventDefault={addPasted}>
+				<label for="collection-paste">{$_('collections_paste_label')}</label>
+				<textarea id="collection-paste" rows="3" bind:value={pasteText} disabled={locked || pasting} placeholder={$_('collections_paste_placeholder')}></textarea>
+				<button type="submit" disabled={locked || pasting || !pasteText.trim()}>{#if pasting}<Loading inline size="1rem"/>{:else}<Plus size="1rem"/>{/if}{$_('collections_paste_add')}</button>
+			</form>
+			<div class="actions"><button type="button" on:click={() => addingItems = false}>{$_('done')}</button></div>
+		</div>
+	</Modal>
+{/if}
 
 {#if reverse}
 	<Modal active={true} cancel={() => reverse = null} padding="1.5rem" labelledby="reverse-sync-title">
@@ -1023,23 +1046,16 @@
 
 <style>
 	.editor-view { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-	header { padding-block-end: .75rem; }
-	header > img, header > .image-placeholder { width: 3.5rem; height: 3.5rem; border-radius: 4px; object-fit: cover; flex-shrink: 0; background: var(--control); }
 	.image-placeholder { display: grid; place-items: center; color: var(--text-muted); background: var(--control); }
-	.heading { flex: 1; min-inline-size: 0; }
-	.heading h2, .heading p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
-	.heading p { margin: .3rem 0 0; color: var(--text-soft); font-size: .85rem; line-height: 1.6; }
-	.header-actions .toolbar-label { max-inline-size: 8rem; }
-	.mirror-toggle { flex: none; }
-	.mirror-toggle .toolbar-label { max-inline-size: none; }
 	button, select, input, textarea, .button { font: inherit; font-size: .9em; border: 1px solid var(--border-strong); border-radius: 4px; color: var(--text); background: var(--control); padding: .55rem .75rem; }
 	button, .button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; cursor: pointer; flex-shrink: 0; text-decoration: none; line-height: 1.2; }
 	button:hover:not(:disabled), .button:hover, select:hover:not(:disabled) { background: var(--control-hover); }
 	button:disabled { opacity: .45; cursor: default; }
+	button.active { border-color: var(--neutral); background: var(--neutral-dark); color: #fff; }
+	button.active:hover:not(:disabled) { background: var(--neutral); }
 	button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, .button:focus-visible, .tabs button:focus-visible { outline: 2px solid #127cff; outline-offset: 1px; }
 	.icon-button { padding: .55rem; }
-	.toolbar-button.danger:hover:not(:disabled) { background: var(--error); color: #fff; }
+	.toolbar-button.delete:hover:not(:disabled) { border-color: var(--error); background: var(--error); color: #fff; }
 	button.plain { border-color: transparent; background: none; color: var(--link); }
 	button.plain:hover:not(:disabled) { background: var(--control); }
 	input, textarea, select { background: var(--fill); }
@@ -1055,32 +1071,28 @@
 	.message.error p:last-child { margin: 0; }
 	.message.status { display: flex; align-items: center; gap: .5rem; color: var(--text-soft); }
 	.error-text { color: var(--text-error-soft); margin: .35rem 0 0; font-size: .85rem; }
-	.tabs { display: flex; gap: .25rem; padding: 0 1.5rem; border-bottom: 1px solid var(--border); }
-	.tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--text-muted); padding: .6rem .9rem; }
-	.tabs button:hover { background: var(--bg-hover); color: var(--text); }
-	.tabs button.active { border-bottom-color: var(--neutral); color: var(--text); }
+	.meta { margin: 0; margin-inline-start: auto; overflow: hidden; color: var(--text-muted); font-size: .85em; text-overflow: ellipsis; white-space: nowrap; }
+	.tabs { display: flex; align-items: center; gap: 1rem; padding: 0 1.5rem; border-bottom: 1px solid var(--border); }
+	.tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--text-soft); font-size: 1em; padding: .5rem .1rem; }
+	.tabs button:hover:not(:disabled) { background: none; color: var(--text); }
+	.tabs button.active { border-bottom-color: var(--neutral); color: var(--text); font-weight: 600; }
 	.body { flex: 1; min-height: 0; overflow: auto; padding: 1rem 1.5rem; container: collection-body / inline-size; }
-	.list-toolbar { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; container-type: inline-size; }
-	.list-toolbar > select, .list-toolbar button, .item-filter { block-size: 2.25rem; }
-	.item-filter { flex: 1; min-inline-size: 0; display: flex; align-items: center; gap: .4rem; padding-inline: .55rem; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--control); color: var(--text-muted); }
-	.item-filter :global(svg) { flex: none; }
-	.item-filter:focus-within { outline: 2px solid #127cff; outline-offset: 1px; }
-	.item-filter input { min-inline-size: 0; inline-size: 100%; padding: 0; border: 0; outline: none; background: none; }
-	.item-sort { min-inline-size: 0; max-inline-size: 14rem; }
-	.item-selection { display: flex; align-items: center; gap: .35rem; padding-inline: .5rem; border-inline: 1px solid var(--border); }
-	.toolbar-action span { max-inline-size: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	@container (max-width: 56rem) {
-		.item-sort { max-inline-size: 10rem; }
-		.toolbar-action { padding: .55rem; }
-		.toolbar-action span { display: none; }
-	}
+	.list-toolbar { padding: 0 0 .75rem; }
+	.body .page-selection { margin: 0 0 .75rem; padding-inline-end: .5rem; }
+	.selection-summary, .selection-actions { display: flex; align-items: center; gap: .5rem; }
+	.page-selection .count { margin: 0; padding: 0; background: none; color: var(--text); font-size: 1em; font-weight: 600; }
+	/* Like the addon cards, the checkbox covers the image and shows on hover, focus, or while selecting. */
+	.item-grid .item-check { position: absolute; inset-block-start: .85rem; inset-inline-start: 1rem; z-index: 1; width: 1.1rem; height: 1.1rem; margin: 0; color-scheme: light; opacity: 0; transition: opacity .1s; }
+	.item-grid.selecting { cursor: pointer; }
+	.item-grid.selecting .item-check, .item-grid .item-check:focus-visible, .item-grid > :global(li:hover > .item-check) { opacity: 1; }
 	.inline { display: flex; align-items: center; gap: .5rem; color: var(--text-soft); }
 	.items { list-style: none; margin: 0 0 1rem; padding: 0; }
 	.items :global(li > button) { padding: .45rem .7rem; }
 	.empty { margin-bottom: 1rem; border-radius: 4px; padding: 1.25rem; background: var(--bg-preview); color: var(--text-muted); text-align: center; font-size: .9em; }
-	.removed { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1rem; color: var(--text-muted); font-size: .85em; }
-	.add { border-top: 1px solid var(--border); padding-top: 1rem; }
-	.add label, .field label, .label { display: block; font-weight: 600; font-size: .9em; margin-bottom: .5rem; }
+	.removed { max-height: 7rem; overflow-y: auto; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1rem; color: var(--text-muted); font-size: .85em; }
+	.dialog.wide { width: min(44rem, 80vw); }
+	.results { max-height: min(24rem, 40vh); overflow-y: auto; }
+	.paste label, .field label, .label { display: block; font-weight: 600; font-size: .9em; margin-bottom: .5rem; }
 	.search-input { display: flex; gap: .5rem; margin-bottom: .75rem; }
 	.search-input input { flex: 1; min-width: 0; }
 	.paste { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
@@ -1119,7 +1131,6 @@
 		.image-field { grid-column: 2; grid-row: 1 / span 2; }
 	}
 	.problems section, .sync details { margin-bottom: 1.5rem; }
-	.nowrap { white-space: nowrap; }
 	.sync-bar { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1.5rem; margin-bottom: 1rem; }
 	.sync-summary { flex: 1; min-width: 16rem; display: flex; align-items: center; gap: .6rem; color: var(--text-soft); font-size: .9em; }
 	.sync-summary progress { flex: 0 1 14rem; }
@@ -1129,7 +1140,7 @@
 	.card .figures { margin: .35rem 0 .5rem; color: var(--text); font-weight: 600; }
 	.card > button { margin-top: auto; }
 	.card .panel.inset { width: 100%; margin: 0; }
-	.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 1rem 1.5rem; align-items: start; margin-bottom: .5rem; }
+	.columns > section { margin-bottom: 1rem; }
 	.column-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 2rem; margin-bottom: .5rem; }
 	.column-heading button { padding: .3rem .5rem; }
 	.toggle { display: inline-flex; align-items: center; gap: .5rem; color: var(--text-soft); font-size: .9em; cursor: pointer; }

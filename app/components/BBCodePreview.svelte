@@ -70,16 +70,17 @@
 	}
 	h1.formatted, h2.formatted, h3.formatted {
 		margin: .4rem 0;
+		font-weight: 600;
 		line-height: 1.3;
 	}
 	h1.formatted {
-		font-size: 1.6em;
+		font-size: 1.45em;
 	}
 	h2.formatted {
-		font-size: 1.35em;
+		font-size: 1.25em;
 	}
 	h3.formatted {
-		font-size: 1.15em;
+		font-size: 1.1em;
 	}
 	.list {
 		padding-inline-start: 1.5rem;

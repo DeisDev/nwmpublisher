@@ -460,7 +460,7 @@
 	"collections_remove_selected": "Remove selected ({count})",
 	"collections_remove_item": "Remove {title}",
 	"collections_loading_items": "Loading item details…",
-	"collections_no_items": "This collection is empty. Add items below.",
+	"collections_no_items": "This collection is empty.",
 	"collections_no_item_matches": "No items match the filter.",
 	"collections_also_in": "Also in: {names}",
 	"collections_unavailable_item": "Unavailable item",

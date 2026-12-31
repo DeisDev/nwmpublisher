@@ -38,7 +38,7 @@ If you skip this, your Steam avatar becomes the icon.
 
 ## 3. Add a title, type and tags
 
-- **Title:** Use the name people would search for. After publishing, you can only change it on Steam.
+- **Title:** Use the name people would search for. You can change it later.
 - **Type:** Pick the closest match, such as Weapon, Map or Tool. This is required.
 - **Tags:** Pick up to three. These are optional.
 
@@ -79,7 +79,7 @@ Check how your addon looks on its Workshop page. When you're happy with it:
 4. If players need other addons, add them under **Required addons**.
 5. Click **Save Workshop settings**.
 
-![The Settings tab of a published addon, with Visibility set to Public and a list for required addons.](../screenshots/publish-visibility.webp)
+![The Settings tab of a published addon, with Visibility set to Public and the addon's screenshots below it.](../screenshots/publish-visibility.webp)
 
 If you want testers to try it first, choose **Unlisted** and send them the link. It won't appear in searches.
 
@@ -87,7 +87,9 @@ If you want testers to try it first, choose **Unlisted** and send them the link.
 
 1. On the **My Workshop** page, click your addon and check its folder on the **Files** tab.
 2. Say what changed on the **Changelog** tab.
-3. Click the arrow beside the blue button and choose **Package & update**. **Description only** doesn't upload your files.
+3. Click the arrow beside the blue button and choose **Package & update**. **Title and description only** doesn't upload your files.
 4. Click **Package & update**.
+
+To change only the title or description, edit it, choose **Title and description only** from the same arrow, then click the blue button.
 
 Don't use **Publish New** for an update. It creates a second addon, and your subscribers won't get the new files.

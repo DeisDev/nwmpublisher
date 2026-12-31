@@ -408,6 +408,7 @@
 		overflow: auto;
 		position: relative;
 		padding: 1.5rem;
+		padding-top: var(--scroller-top, 1.5rem);
 		height: 100%;
 	}
 	#amount {
@@ -435,7 +436,7 @@
 	}
 	.list-head {
 		position: sticky;
-		top: -1.5rem;
+		top: calc(-1 * var(--scroller-top, 1.5rem));
 		z-index: 1;
 		display: grid;
 		gap: .75rem;

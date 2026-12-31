@@ -83,7 +83,7 @@
 			</span>
 		</div>
 		<h3>{$_('browse_items')} <span class="count">{ids.length}</span></h3>
-		<ul>
+		<ul class="item-grid">
 			{#each ids as id (id)}
 				{@const entry = entries.get(id)}
 				<CollectionItemRow {id} {entry}>

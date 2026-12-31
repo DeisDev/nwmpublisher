@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Give the Addon Size Analyzer a cleaner look.
 - Give the description and changelog editors a simpler toolbar, and let you hide the preview.
 - Make an addon's Settings tab easier to use, and show its Workshop details on every tab.
+- Give Browse, Collections, and addon details a cleaner layout.
 
 ### Fixed
 
@@ -48,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fix language names not being translated in Korean when you translate a description.
 - Fix the publish window closing when you cancel choosing an icon.
 - Fix the app forgetting a published addon's folder if you didn't upload or the folder was missing.
+- Fix some images not showing in addon descriptions, and extra gaps after headings and lists.
 
 ## [3.10.1] - 2026-12-29
 

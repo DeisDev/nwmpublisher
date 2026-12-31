@@ -1,5 +1,6 @@
 const supportedTags = new Set(['b', 'i', 'u', 'strike', 'h1', 'h2', 'h3', 'spoiler', 'url', 'list', 'olist', 'quote', 'code', 'noparse', 'img', 'hr', 'table', 'tr', 'th', 'td']);
 const literalTags = new Set(['code', 'noparse', 'img']);
+const blockTags = new Set(['h1', 'h2', 'h3', 'list', 'olist']);
 const argumentTags = new Set(['url', 'quote']);
 const toggleTags = new Set(['b', 'i', 'u', 'strike', 'h1', 'h2', 'h3', 'spoiler', 'url', 'quote', 'code', 'noparse']);
 const listItem = /^([ \t]*)\[\*\]/;
@@ -217,7 +218,7 @@ export function parseBBCode(source) {
 		}
 
 		if (!supportedTags.has(tag)
-			|| (argument !== undefined && (closing || !['url', 'quote'].includes(tag)))
+			|| (argument !== undefined && (closing || !['url', 'quote', 'img'].includes(tag)))
 			|| (attributes !== undefined && (closing || tag !== 'table' || options.some(option => !['noborder=1', 'equalcells=1'].includes(option))))) {
 			append(opening, match.index);
 			continue;
@@ -231,8 +232,11 @@ export function parseBBCode(source) {
 
 		if (closing) {
 			if (['list', 'olist'].includes(tag) && stack[stack.length - 1].tag === 'item' && stack[stack.length - 2]?.tag === tag) preserveUnclosed();
-			if (stack.length > 1 && stack[stack.length - 1].tag === tag) stack.pop();
-			else append(opening, match.index);
+			if (stack.length > 1 && stack[stack.length - 1].tag === tag) {
+				stack.pop();
+				// Steam drops one line break after a heading or list.
+				if (blockTags.has(tag)) position = tokens.lastIndex += /^\r?\n/.exec(source.slice(position, position + 2))?.[0].length ?? 0;
+			} else append(opening, match.index);
 			continue;
 		}
 
@@ -245,7 +249,9 @@ export function parseBBCode(source) {
 				position = source.length;
 				break;
 			}
-			stack[stack.length - 1].children.push({ tag, text: source.slice(position, end.index), start: match.index, contentStart: position });
+			const text = source.slice(position, end.index);
+			// Steam also accepts [img=address][/img].
+			stack[stack.length - 1].children.push({ tag, text: tag === 'img' && !text.trim() ? argument ?? text : text, start: match.index, contentStart: position });
 			position = tokens.lastIndex = endTag.lastIndex;
 			continue;
 		}

@@ -18,9 +18,10 @@
 	import WorkshopStats from './WorkshopStats.svelte';
 	import CollectionItemRow from './CollectionItemRow.svelte';
 	import BrowseCollection from './BrowseCollection.svelte';
-	import { formatDate, formatPercent, formatSize } from '../format.js';
+	import { formatPercent, formatSize } from '../format.js';
 	import { taskError, taskMessage } from '../transactions.js';
 	import { playSound } from '../sounds.js';
+	import { imageMenu, viewImages } from '../image-viewer.js';
 	import { chooseCollections, collections, ensureCollections, workshopUrl } from '../collections.js';
 	import { KIND_TAGS, authors, browseJob, downloadItems, favoriteIds, loadFavorites, quickBusy, requestAuthor, requiredBy, setFavorite, setVote, subscribeItems, subscribedIds, tagLabel, toggleSubscription, unsubscribeItems } from '../browse.js';
 
@@ -57,7 +58,6 @@
 	$: workshop = details?.workshop;
 	$: id = workshop ? String(workshop.id) : null;
 	$: collection = workshop?.kind === 'collection';
-	$: media = workshop ? [...(workshop.previewUrl ? [{ type: 'image', value: workshop.previewUrl }] : []), ...details.previews] : [];
 	$: author = workshop && $authors.get(workshop.steamid64);
 	$: tags = workshop ? workshop.tags.filter(tag => !KIND_TAGS.has(tag.toLowerCase())) : [];
 	$: subscribed = id && $subscribedIds.has(id);
@@ -127,7 +127,7 @@
 
 <svelte:window on:keydown={onKeydown}/>
 
-<div class="detail scrollbar" tabindex="-1" bind:this={detail}>
+<div class="detail item-page scrollbar" tabindex="-1" bind:this={detail}>
 	{#if loading}
 		<p class="status" role="status"><Loading inline size="1rem"/> {$_('browse_loading_item')}</p>
 	{:else if error}
@@ -136,111 +136,117 @@
 			<button type="button" on:click={() => load(reference)}>{$_('workshop_retry')}</button>
 		</div>
 	{:else if workshop}
-		<div class="top">
-			<BrowseGallery {media}/>
-			<div class="summary">
-				<h2 class="select">{workshop.title}</h2>
-				<p class="author">
-					{$_('browse_by', { values: { name: author?.name ?? workshop.steamid64 } })}
-					{#if workshop.steamid64}<button type="button" class="plain" on:click={() => onAuthor({ id: workshop.steamid64, name: author?.name ?? null })}>{$_('browse_more_by_author')}</button>{/if}
-					{#if !collection}<button type="button" class="plain" on:click={() => onRequiring(workshop)}>{$_('browse_find_requiring')}</button>{/if}
-				</p>
-				{#if tags.length}
-					<div class="tags">{#each tags as tag}<span class="tag-chip" data-tag={tag.toLowerCase()}>{tagLabel(tag)}</span>{/each}</div>
+		<div class="item-layout">
+			<header class="item-header">
+				{#if workshop.previewUrl}
+					<button type="button" class="preview" aria-label={$_('image_enlarge')} use:imageMenu={workshop.previewUrl} on:click={() => viewImages([workshop.previewUrl], 0)}><img src={workshop.previewUrl} alt=""/></button>
 				{/if}
-				<dl class="facts">
-					{#if collection}
-						<div><dt>{$_('browse_items')}</dt><dd>{(workshop.numChildren ?? 0).toLocaleString($locale === 'kr' ? 'ko' : $locale)}</dd></div>
-						{#if details.totalSize != null}<div><dt>{$_('browse_total_size')}</dt><dd>{$formatSize(details.totalSize)}</dd></div>{/if}
-					{:else if workshop.fileSize != null}
-						<div><dt>{$_('browse_column_size')}</dt><dd>{$formatSize(workshop.fileSize)}</dd></div>
+				<div class="summary">
+					<h2 class="select">{workshop.title}</h2>
+					<p class="author">
+						{$_('browse_by', { values: { name: author?.name ?? workshop.steamid64 } })}
+						{#if workshop.steamid64}<button type="button" class="plain" on:click={() => onAuthor({ id: workshop.steamid64, name: author?.name ?? null })}>{$_('browse_more_by_author')}</button>{/if}
+					</p>
+					{#if tags.length}
+						<div class="tags">{#each tags as tag}<span class="tag-chip" data-tag={tag.toLowerCase()}>{tagLabel(tag)}</span>{/each}</div>
 					{/if}
-					<div><dt>{$_('browse_column_rating')}</dt><dd>{formatPercent(workshop.score ?? 0, $locale)}</dd></div>
-					{#if workshop.timeCreated}<div><dt>{$_('browse_column_created')}</dt><dd>{formatDate(workshop.timeCreated, $locale)}</dd></div>{/if}
-					{#if workshop.timeUpdated}<div><dt>{$_('browse_column_updated')}</dt><dd>{formatDate(workshop.timeUpdated, $locale)}</dd></div>{/if}
-				</dl>
+				</div>
+			</header>
+
+			<aside class="item-side">
 				<div class="actions">
 					{#if !collection}
 						{#if subscribed}
-							<button type="button" disabled={!!$browseJob} on:click={() => unsubscribeItems([{ id, title: workshop.title }])}><CircleMinus size="1rem"/>{$_('unsubscribe')}</button>
+							<button type="button" class="wide" disabled={!!$browseJob} on:click={() => unsubscribeItems([{ id, title: workshop.title }])}><CircleMinus size="1rem"/>{$_('unsubscribe')}</button>
 						{:else}
-							<button type="button" class="primary" disabled={!!$browseJob} on:click={() => subscribeItems([id])}><CirclePlus size="1rem"/>{$_('browse_subscribe')}</button>
+							<button type="button" class="wide primary" disabled={!!$browseJob} on:click={() => subscribeItems([id])}><CirclePlus size="1rem"/>{$_('browse_subscribe')}</button>
 						{/if}
 						{#if workshop.kind === 'addon'}
 							<button type="button" on:click={() => downloadItems([id])}><CloudDownload size="1rem"/>{$_('download')}</button>
 						{/if}
 						<button type="button" on:click={() => chooseCollections([id])}><ListPlus size="1rem"/>{$_('collections_menu')}</button>
 					{/if}
-					<button type="button" class="icon" class:active={details.vote === 'up'} aria-pressed={details.vote === 'up'} disabled={voting} title={$_('browse_vote_up')} aria-label={$_('browse_vote_up')} on:click={() => vote(true)}><ThumbsUp size="1rem"/></button>
-					<button type="button" class="icon" class:active={details.vote === 'down'} aria-pressed={details.vote === 'down'} disabled={voting} title={$_('browse_vote_down')} aria-label={$_('browse_vote_down')} on:click={() => vote(false)}><ThumbsDown size="1rem"/></button>
-					<button type="button" class="icon" class:active={favorite} aria-pressed={favorite} disabled={favoriting || !$favoriteIds} title={$_(favorite ? 'browse_unfavorite' : 'browse_favorite')} aria-label={$_(favorite ? 'browse_unfavorite' : 'browse_favorite')} on:click={toggleFavorite}><Star size="1rem"/></button>
-					<button type="button" class="icon" title={$_('copy_link')} aria-label={$_('copy_link')} on:click={copyLink}><LinkChain size="1rem"/></button>
+					<div class="icons">
+						<button type="button" class:active={details.vote === 'up'} aria-pressed={details.vote === 'up'} disabled={voting} title={$_('browse_vote_up')} aria-label={$_('browse_vote_up')} on:click={() => vote(true)}><ThumbsUp size="1rem"/></button>
+						<button type="button" class:active={details.vote === 'down'} aria-pressed={details.vote === 'down'} disabled={voting} title={$_('browse_vote_down')} aria-label={$_('browse_vote_down')} on:click={() => vote(false)}><ThumbsDown size="1rem"/></button>
+						<button type="button" class:active={favorite} aria-pressed={favorite} disabled={favoriting || !$favoriteIds} title={$_(favorite ? 'browse_unfavorite' : 'browse_favorite')} aria-label={$_(favorite ? 'browse_unfavorite' : 'browse_favorite')} on:click={toggleFavorite}><Star size="1rem"/></button>
+						<button type="button" title={$_('copy_link')} aria-label={$_('copy_link')} on:click={copyLink}><LinkChain size="1rem"/></button>
+					</div>
 				</div>
-				<p class="links">
+
+				<WorkshopStats item={workshop}>
+					{#if collection}
+						<div><dt>{$_('browse_items')}</dt><dd>{(workshop.numChildren ?? 0).toLocaleString($locale === 'kr' ? 'ko' : $locale)}</dd></div>
+						{#if details.totalSize != null}<div><dt>{$_('browse_total_size')}</dt><dd>{$formatSize(details.totalSize)}</dd></div>{/if}
+					{/if}
+					<div><dt>{$_('browse_column_rating')}</dt><dd>{formatPercent(workshop.score ?? 0, $locale)}</dd></div>
+				</WorkshopStats>
+
+				<div class="links">
+					{#if !collection}<button type="button" class="plain" on:click={() => onRequiring(workshop)}>{$_('browse_find_requiring')}</button>{/if}
 					<a href={workshopUrl(id)} target="_blank" rel="noreferrer" data-external>{$_('steam_workshop')}<LinkOut size=".8rem"/></a>
 					<a href={'https://steamcommunity.com/sharedfiles/filedetails/comments/' + id} target="_blank" rel="noreferrer">{$_('browse_comments')}<LinkOut size=".8rem"/></a>
 					{#if !collection}<a href={'https://steamcommunity.com/sharedfiles/filedetails/changelog/' + id} target="_blank" rel="noreferrer">{$_('browse_change_notes')}<LinkOut size=".8rem"/></a>{/if}
-				</p>
+				</div>
+			</aside>
+
+			<div class="item-body">
+				{#if details.previews.length}<BrowseGallery media={details.previews} fitSingle/>{/if}
+
+				{#if collection}
+					<BrowseCollection {workshop} children={details.children} {onOpen}/>
+				{/if}
+
+				{#if workshop.description}
+					<section class="description" aria-label={$_('browse_description')}><BBCode value={workshop.description}/></section>
+				{/if}
+
+				{#if details.dependencies.length}
+					<section>
+						<div class="section-head">
+							<h3>{$_('browse_required_addons')} <span class="count">{details.dependencies.length}</span></h3>
+							{#if missingRequired.length}
+								<button type="button" disabled={changing} on:click={() => subscribeItems(missingRequired)}><CirclePlus size="1rem"/>{$_('browse_subscribe_count', { values: { count: missingRequired.length } })}</button>
+							{/if}
+						</div>
+						<ul>
+							{#each details.dependencies as entry (entry.id)}
+								<CollectionItemRow id={entry.id} {entry}>
+									{#if entry.status === 'available'}
+										{#if $subscribedIds.has(entry.id)}
+											<button type="button" disabled={changing} on:click={() => toggleSubscription(entry)}><CircleMinus size="1rem"/>{$_('unsubscribe')}</button>
+										{:else}
+											<button type="button" class="primary" disabled={changing} on:click={() => toggleSubscription(entry)}><CirclePlus size="1rem"/>{$_('browse_subscribe')}</button>
+										{/if}
+										<button type="button" on:click={() => onOpen(entry.id)}>{$_('open')}</button>
+									{/if}
+								</CollectionItemRow>
+							{/each}
+						</ul>
+					</section>
+				{/if}
+
+				{#if neededBy.length}
+					<section>
+						<h3>{$_('browse_required_by')} <span class="count">{neededBy.length}</span></h3>
+						<ul>
+							{#each neededBy as entry (entry.id)}
+								<CollectionItemRow id={entry.id} {entry}>
+									<button type="button" on:click={() => onOpen(entry.id)}>{$_('open')}</button>
+								</CollectionItemRow>
+							{/each}
+						</ul>
+					</section>
+				{/if}
+
+				{#if memberOf.length}
+					<section>
+						<h3>{$_('browse_in_your_collections')} <span class="count">{memberOf.length}</span></h3>
+						<p class="members">{memberOf.map(item => item.fields.title).join(', ')}</p>
+					</section>
+				{/if}
 			</div>
 		</div>
-
-		<WorkshopStats item={workshop}/>
-
-		{#if collection}
-			<BrowseCollection {workshop} children={details.children} {onOpen}/>
-		{/if}
-
-		{#if workshop.description}
-			<section>
-				<h3>{$_('browse_description')}</h3>
-				<div class="description"><BBCode value={workshop.description}/></div>
-			</section>
-		{/if}
-
-		{#if details.dependencies.length}
-			<section>
-				<div class="section-head">
-					<h3>{$_('browse_required_addons')} <span class="count">{details.dependencies.length}</span></h3>
-					{#if missingRequired.length}
-						<button type="button" disabled={changing} on:click={() => subscribeItems(missingRequired)}><CirclePlus size="1rem"/>{$_('browse_subscribe_count', { values: { count: missingRequired.length } })}</button>
-					{/if}
-				</div>
-				<ul>
-					{#each details.dependencies as entry (entry.id)}
-						<CollectionItemRow id={entry.id} {entry}>
-							{#if entry.status === 'available'}
-								{#if $subscribedIds.has(entry.id)}
-									<button type="button" disabled={changing} on:click={() => toggleSubscription(entry)}><CircleMinus size="1rem"/>{$_('unsubscribe')}</button>
-								{:else}
-									<button type="button" class="primary" disabled={changing} on:click={() => toggleSubscription(entry)}><CirclePlus size="1rem"/>{$_('browse_subscribe')}</button>
-								{/if}
-								<button type="button" on:click={() => onOpen(entry.id)}>{$_('open')}</button>
-							{/if}
-						</CollectionItemRow>
-					{/each}
-				</ul>
-			</section>
-		{/if}
-
-		{#if neededBy.length}
-			<section>
-				<h3>{$_('browse_required_by')} <span class="count">{neededBy.length}</span></h3>
-				<ul>
-					{#each neededBy as entry (entry.id)}
-						<CollectionItemRow id={entry.id} {entry}>
-							<button type="button" on:click={() => onOpen(entry.id)}>{$_('open')}</button>
-						</CollectionItemRow>
-					{/each}
-				</ul>
-			</section>
-		{/if}
-
-		{#if memberOf.length}
-			<section>
-				<h3>{$_('browse_in_your_collections')} <span class="count">{memberOf.length}</span></h3>
-				<p class="members">{memberOf.map(item => item.fields.title).join(', ')}</p>
-			</section>
-		{/if}
 	{/if}
 </div>
 
@@ -248,7 +254,7 @@
 	.detail {
 		height: 100%;
 		overflow-y: auto;
-		padding: 1rem 1.5rem 1.5rem;
+		padding: 1.25rem 1.5rem 2rem;
 	}
 	.detail:focus {
 		outline: none;
@@ -268,20 +274,32 @@
 	.status p {
 		margin: 0;
 	}
-	.top {
-		display: grid;
-		grid-template-columns: minmax(16rem, 2fr) minmax(16rem, 3fr);
-		gap: 1.5rem;
-		margin-bottom: 1rem;
+	.item-header {
+		display: flex;
+		align-items: flex-start;
+		gap: 1.25rem;
 	}
-	@media (max-width: 900px) {
-		.top {
-			grid-template-columns: minmax(0, 1fr);
-		}
+	.preview {
+		flex: 0 0 7rem;
+		height: 7rem;
+		padding: 0;
+		border: 0;
+		overflow: hidden;
+		background: var(--bg-sunken-2);
+		cursor: zoom-in;
+	}
+	.preview img {
+		width: 100%;
+		height: 100%;
+		object-fit: contain;
+	}
+	.summary {
+		min-width: 0;
 	}
 	h2 {
-		margin: 0 0 .4rem;
-		font-size: 1.5rem;
+		margin: 0 0 .35rem;
+		font-size: 1.65rem;
+		font-weight: 600;
 		line-height: 1.25;
 		overflow-wrap: anywhere;
 	}
@@ -297,27 +315,26 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: .35rem;
-		margin-bottom: .75rem;
-	}
-	.facts {
-		display: flex;
-		flex-wrap: wrap;
-		gap: .5rem 1.5rem;
-		margin: 0 0 1rem;
-	}
-	.facts dt {
-		color: var(--text-muted);
-		font-size: .8rem;
-	}
-	.facts dd {
-		margin: 0;
-		font-weight: 600;
 	}
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
 		gap: .5rem;
-		margin-bottom: .75rem;
+		max-width: 24rem;
+		margin-bottom: 1rem;
+	}
+	.actions button {
+		flex: 1 1 auto;
+		justify-content: center;
+	}
+	.actions .wide {
+		flex-basis: 100%;
+		padding-block: .65rem;
+	}
+	.icons {
+		display: flex;
+		flex: 1 1 100%;
+		gap: .5rem;
 	}
 	button {
 		display: inline-flex;
@@ -331,7 +348,7 @@
 		font: inherit;
 		cursor: pointer;
 	}
-	button:hover:not(:disabled) {
+	button:hover:not(:disabled, .plain, .preview) {
 		background: var(--control-hover);
 	}
 	button:disabled {
@@ -347,17 +364,14 @@
 		background: var(--neutral);
 		filter: brightness(1.15);
 	}
-	button.icon {
-		padding: .5rem;
-	}
-	button.icon.active {
+	button.active {
 		border-color: var(--neutral);
 		background: var(--neutral-dark);
 		color: #fff;
 	}
 	button.plain {
-		padding: .2rem .4rem;
-		border-color: transparent;
+		padding: 0;
+		border: 0;
 		background: none;
 		color: var(--link);
 	}
@@ -367,18 +381,33 @@
 	}
 	.links {
 		display: flex;
-		flex-wrap: wrap;
-		gap: .5rem 1.25rem;
-		margin: 0;
+		flex-flow: column wrap;
+		align-items: flex-start;
+		gap: .6rem;
+		margin-top: 1rem;
+		font-size: .9em;
+	}
+	@container item-page (max-width: 50rem) {
+		.links {
+			flex-flow: row wrap;
+			gap: .6rem 1.25rem;
+		}
 	}
 	.links a {
 		display: inline-flex;
 		align-items: center;
 		gap: .3rem;
 		color: var(--link);
+		text-decoration: none;
+	}
+	.links a:hover, button.plain:hover {
+		text-decoration: underline;
 	}
 	section {
-		margin-top: 1.25rem;
+		margin-top: 1.75rem;
+	}
+	.item-body > :global(:first-child) {
+		margin-top: 0;
 	}
 	h3 {
 		margin: 0 0 .6rem;
@@ -400,7 +429,7 @@
 		font-weight: normal;
 	}
 	.description {
-		line-height: 1.5;
+		line-height: 1.6;
 	}
 	ul {
 		list-style: none;
