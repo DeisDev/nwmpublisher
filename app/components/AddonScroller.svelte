@@ -16,6 +16,7 @@
 	export let onNewAddonClick = null;
 	export let selection = null;
 	export let label = null;
+	/** @type {((addon: import('../types').Addon) => import('../types').MenuItem[]) | null} */
 	export let contextItems = null;
 	export let onSelectAll = null;
 	export let onDelete = null;
@@ -23,7 +24,9 @@
 	export let total = 0;
 	export let view = 'grid';
 	export let columns = [];
+	/** @type {((column: string) => string) | null} */
 	export let columnLabel = null;
+	/** @type {((addon: import('../types').Addon) => Record<string, unknown>) | null} */
 	export let extra = null;
 	export let more = null;
 	export let quickSubscribe = false;
@@ -160,7 +163,8 @@
 		const index = path == null ? -1 : addons.findIndex(addon => key(addon) === path);
 		return index < 0 ? -1 : index + lead;
 	}
-	$: focusIndex = (addons, lead, Math.max(indexOf(focusKey), 0));
+	let focusIndex = 0;
+	$: addons, lead, (focusIndex = Math.max(indexOf(focusKey), 0));
 	$: selecting = !!$selection?.active;
 	$: selected = $selection?.items;
 	$: if (!selecting) anchorKey = null;
@@ -274,6 +278,31 @@
 		move(event, index);
 	}
 
+	// The mouse and the keyboard can point at different cards, so whichever was used last decides.
+	let pointing = false;
+
+	function onPointermove(event) {
+		if (event.movementX || event.movementY) pointing = true;
+	}
+
+	// Captured, because a button clicked earlier keeps the focus and would take Space for itself.
+	function quickLookHovered(event) {
+		if (event.key !== ' ') {
+			if (event.key === 'Tab' || event.key.startsWith('Arrow') || ['Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) pointing = false;
+			return;
+		}
+		if (!onQuickLook || !pointing || selecting || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+		if (event.target.closest?.('select, textarea, [contenteditable], [role="menu"], input:not([type="checkbox"], [type="radio"], [type="range"])') || document.querySelector('dialog:modal')) return;
+		const index = options().findIndex(option => option.matches(':hover'));
+		const addon = index < 0 ? null : addonAt(index);
+		if (!addon) return;
+		event.preventDefault();
+		event.stopPropagation();
+		if (event.repeat) return;
+		focusKey = keyAt(index);
+		onQuickLook(addon);
+	}
+
 	// Keys pressed outside the list show the highlight first: arrows on the starting card, other keys one move away from it.
 	function onWindowKeydown(event) {
 		if (!count || !takesNavigationKey(event, listbox)) return;
@@ -313,7 +342,7 @@
 	}
 </script>
 
-<svelte:window on:keydown={onWindowKeydown}/>
+<svelte:window on:keydown={onWindowKeydown} on:keydown|capture={quickLookHovered} on:pointermove={onPointermove}/>
 
 <main class="scrollbar" on:scroll={infiniScroll} bind:this={scroller}>
 	{#if more == null && addons.length !== 0 && total !== 0 && addons.length !== total}
@@ -379,6 +408,7 @@
 		overflow: auto;
 		position: relative;
 		padding: 1.5rem;
+		padding-top: var(--scroller-top, 1.5rem);
 		height: 100%;
 	}
 	#amount {
@@ -406,7 +436,7 @@
 	}
 	.list-head {
 		position: sticky;
-		top: -1.5rem;
+		top: calc(-1 * var(--scroller-top, 1.5rem));
 		z-index: 1;
 		display: grid;
 		gap: .75rem;

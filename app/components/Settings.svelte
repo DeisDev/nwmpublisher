@@ -96,7 +96,7 @@
 	];
 	for (let lang in window.APP_LANGUAGES) {
 		if (lang === 'en') continue;
-		languages.push([lang, window.APP_LANGUAGES[lang]?.LANGUAGE_NAME ?? lang]);
+		languages.push([lang, window.APP_LANGUAGES[lang]]);
 	}
 	function chooseLanguage() {
 		if (this.value === 'default') {
@@ -129,7 +129,7 @@
 
 	const startPages = [['last', ['settings.general.start_page_last']], ...$pages.map(page => [page.name, [page.name]])];
 	function chooseStartPage() {
-		AppSettings.start_page = this.value;
+		AppSettings.start_page = /** @type {import('../types').StartPage} */ (this.value);
 		AppSettings.last_page = $pages[$currentPage].name;
 		saveSettings({ start_page: AppSettings.start_page, last_page: AppSettings.last_page }).catch(() => {});
 	}
@@ -166,12 +166,19 @@
 		saveSettings({ extract_metadata_filename: name }).then(() => AppSettings.extract_metadata_filename = name, () => {});
 	}
 
+	/** @this {HTMLInputElement} */
 	function changeOpenedExtensions() {
 		const extensions = this.value.toLowerCase().split(/[\s,;]+/).map(extension => extension.replace(/^\*?\./, '')).filter(Boolean);
 		AppSettings.open_extracted_extensions = [...new Set(extensions)];
 		this.value = AppSettings.open_extracted_extensions.join(', ');
 		saveSettings({ open_extracted_extensions: AppSettings.open_extracted_extensions }).catch(() => {});
 	}
+
+	const commitStyles = [
+		['subjects', ['git_changelog.style_subjects']],
+		['hashes', ['git_changelog.style_hashes']],
+		['messages', ['git_changelog.style_messages']],
+	];
 
 	const addonDeleteModes = [
 		['ask', ['settings.installed.delete_ask']],
@@ -234,11 +241,17 @@
 					</div>
 				</section>
 				<section>
+					<h3>{$_('settings.groups.publishing')}</h3>
+					<div class="group">
+						<Setting {afterChange} id="read_addon_json" type="bool" value={AppSettings.read_addon_json} help={$_('settings.general.read_addon_json_help')}>{$_('settings.general.read_addon_json')}</Setting>
+					</div>
+				</section>
+				<section>
 					<h3>{$_('settings.groups.notifications')}</h3>
 					<div class="group">
 						<Setting {afterChange} id="notify_jobs" type="bool" value={AppSettings.notify_jobs} help={$_('settings.general.notify_jobs_help')}>{$_('settings.general.notify_jobs')}</Setting>
 						<Setting {afterChange} id="sounds" type="bool" value={AppSettings.sounds}>{$_('settings.general.sounds')}</Setting>
-						<Setting afterChange={changeVolume} id="sound_volume" type="range" value={AppSettings.sound_volume} min="0" max="100" step="5" format={volume => formatPercent(volume / 100, $locale)} disabled={!$settings.sounds}>{$_('settings.general.sound_volume')}</Setting>
+						<Setting afterChange={changeVolume} id="sound_volume" type="range" value={AppSettings.sound_volume} min={0} max={100} step={5} format={volume => formatPercent(volume / 100, $locale)} disabled={!$settings.sounds}>{$_('settings.general.sound_volume')}</Setting>
 					</div>
 				</section>
 				<section>
@@ -287,6 +300,7 @@
 				<section>
 					<h3>{$_('settings.groups.preview')}</h3>
 					<div class="group">
+						<Setting {afterChange} id="bbcode_show_preview" type="bool" value={$settings.bbcode_show_preview}>{$_('bbcode.show_preview')}</Setting>
 						<Setting {afterChange} id="bbcode_preview_layout" type="select" value={$settings.bbcode_preview_layout} choices={layouts}>{$_('bbcode.layout')}</Setting>
 						<Setting {afterChange} id="bbcode_preview_first" type="bool" value={$settings.bbcode_preview_first}>{$_('bbcode.preview_first')}</Setting>
 						<Setting {afterChange} id="bbcode_sync_scroll" type="bool" value={$settings.bbcode_sync_scroll}>{$_('bbcode.sync_scroll')}</Setting>
@@ -296,10 +310,11 @@
 				</section>
 			{:else if activeItem === 'changelog'}
 				<section>
-					<div class="group padded"><ChangelogDefaults id="global-changelog" global active={active}/></div>
+					<ChangelogDefaults id="global-changelog" global active={active}/>
 				</section>
 				<section>
 					<div class="group">
+						<Setting {afterChange} id="changelog_commit_style" type="select" value={$settings.changelog_commit_style} choices={commitStyles} help={$_('git_changelog.style_help')}>{$_('git_changelog.style')}</Setting>
 						<Setting {afterChange} id="bbcode_convert_pasted_changelogs" type="bool" value={AppSettings.bbcode_convert_pasted_changelogs} help={$_('settings.general.bbcode_convert_pasted_changelogs_tooltip')}>{$_('settings.general.bbcode_convert_pasted_changelogs')}</Setting>
 					</div>
 				</section>
@@ -428,7 +443,6 @@
 	.note { margin: -.25rem 0 .6rem; color: var(--text-muted); font-size: .8rem; }
 	.group { border: 1px solid var(--border); border-radius: 6px; background: var(--bg-panel); }
 	.group > :global(.setting + .setting), .group > :global(.group-action + .setting) { border-top: 1px solid var(--border); }
-	.padded { padding: 1rem; }
 	.group-action { padding: 0 1rem .8rem; }
 	.action {
 		display: inline-flex;

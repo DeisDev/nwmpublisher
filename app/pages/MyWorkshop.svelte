@@ -1,18 +1,20 @@
 <script>
-	import { Steam, myWorkshopCount } from '../steam';
+	import { Steam, deletedAddons, myWorkshopCount } from '../steam';
 	import AddonScroller from '../components/AddonScroller.svelte';
 	import { _ } from 'svelte-i18n';
 	import ToolbarSort from '../components/ToolbarSort.svelte';
 	import { tippy } from '../tippy.js';
 	import { writable } from 'svelte/store';
-	import PreparePublish, { remountAddonScroller } from '../components/PreparePublish.svelte';
-	import { afterUpdate, onDestroy } from 'svelte';
+	import PreparePublish from '../components/PreparePublish.svelte';
+	import { remountAddonScroller } from '../publish-jobs';
+	import { onDestroy } from 'svelte';
 	import { saveSettings } from '../settings.js';
 	import Filter from '@lucide/svelte/icons/list-filter';
 	import Search from '@lucide/svelte/icons/search';
 	import Loading from '../components/Loading.svelte';
 	import CardSize from '../components/CardSize.svelte';
 
+	/** @type {import('../types').Visibility[]} */
 	const visibilityOptions = ['public', 'friends_only', 'private', 'unlisted'];
 	const sortOptions = ['updated_desc', 'updated_asc', 'subscribers_desc', 'subscribers_asc', 'created_desc', 'created_asc', 'title_asc', 'title_desc'];
 	let visibility = [...AppSettings.my_workshop_visibility];
@@ -32,9 +34,12 @@
 	let total = 0;
 	let loadError = null;
 	let loadId = 0;
+	let listLoad = {};
 
 	$: visibleAddons = selectAddons(addons, visibility, sort, query);
-	$: next = () => Promise.resolve([visibleAddons.length, visibleAddons]);
+	// A new `next` starts the list over, so a deleted addon must not create one.
+	$: next = createNext(visibility, sort, query, listLoad);
+	const createNext = (/** @type {unknown[]} */ ...inputs) => () => Promise.resolve([visibleAddons.length, visibleAddons]);
 
 	function selectAddons(items, selectedVisibility, selectedSort, search) {
 		const words = search.toLowerCase().split(/\s+/).filter(Boolean);
@@ -60,6 +65,7 @@
 		loading = true;
 		loadError = null;
 		addons = [];
+		listLoad = {};
 		loadedCount = 0;
 		total = 0;
 		const fetched = [];
@@ -74,8 +80,9 @@
 				if (loadedCount >= total) break;
 				if (items.length === 0) throw new Error($_('workshop_incomplete'));
 			}
-			addons = fetched;
-			myWorkshopCount.set(fetched.length);
+			addons = fetched.filter(addon => !deletedAddons.has(addon.workshop.id));
+			listLoad = {};
+			myWorkshopCount.set(addons.length);
 		} catch (error) {
 			if (requestId === loadId) loadError = String(error);
 		} finally {
@@ -153,12 +160,20 @@
 		$preparePublish = !$preparePublish;
 	}
 
-	afterUpdate(() => {
-		if ($remountAddonScroller) {
-			$remountAddonScroller = false;
-			loadAddons();
-		}
-	});
+	function addonDeleted({ detail: id }) {
+		deletedAddons.add(id);
+		Steam.MyWorkshop = [];
+		addons = addons.filter(addon => addon.workshop.id !== id);
+		myWorkshopCount.set(addons.length);
+		scroller.remove([id]);
+	}
+
+	// Not in afterUpdate: when another store's change runs it, this store can't be reset yet, so it would reload forever.
+	onDestroy(remountAddonScroller.subscribe(remount => {
+		if (!remount) return;
+		remountAddonScroller.set(false);
+		loadAddons();
+	}));
 </script>
 
 <svelte:window on:pointerdown={dismissFilters} on:keydown={onKeydown}/>
@@ -220,7 +235,7 @@
 	</div>
 </section>
 
-<PreparePublish {preparePublish} {updatingAddon}/>
+<PreparePublish {preparePublish} {updatingAddon} on:deleted={addonDeleted}/>
 
 <style>
 	.workshop {

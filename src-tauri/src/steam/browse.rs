@@ -499,18 +499,43 @@ struct ScannedPage {
 	next: Option<Position>,
 }
 
-struct QueryHandle {
-	ugc: *mut sys::ISteamUGC,
-	handle: sys::UGCQueryHandle_t,
+pub(super) struct QueryHandle {
+	pub(super) ugc: *mut sys::ISteamUGC,
+	pub(super) handle: sys::UGCQueryHandle_t,
 }
 
 impl QueryHandle {
-	fn option(&self, accepted: bool, what: &str) -> Result<(), String> {
+	pub(super) fn option(&self, accepted: bool, what: &str) -> Result<(), String> {
 		if accepted {
 			Ok(())
 		} else {
 			Err(format!("Steam did not accept the {what} for this search."))
 		}
+	}
+
+	pub(super) fn preview_count(&self, index: u32) -> u32 {
+		unsafe { sys::SteamAPI_ISteamUGC_GetQueryUGCNumAdditionalPreviews(self.ugc, self.handle, index) }
+	}
+
+	/// The kind, as an integer because Steam allows values outside its own list, and the address or ID.
+	pub(super) fn preview(&self, index: u32, position: u32) -> Option<(i32, String)> {
+		let mut value = [0 as c_char; 1024];
+		let mut file_name = [0 as c_char; 260];
+		let mut kind = -1i32;
+		let ok = unsafe {
+			sys::SteamAPI_ISteamUGC_GetQueryUGCAdditionalPreview(
+				self.ugc,
+				self.handle,
+				index,
+				position,
+				value.as_mut_ptr(),
+				value.len() as u32,
+				file_name.as_mut_ptr(),
+				file_name.len() as u32,
+				(&mut kind as *mut i32).cast(),
+			)
+		};
+		ok.then(|| (kind, read_text(&value)))
 	}
 
 	/// Items must have at least one of these tags; separate groups and required tags must all match.
@@ -546,15 +571,23 @@ fn read_text(buffer: &[c_char]) -> String {
 /// Waits for a raw call result while holding the callback dispatch lock, as `change_dependency` does,
 /// because steamworks' callback pump drops call results it did not register.
 unsafe fn await_call<T>(utils: *mut sys::ISteamUtils, call: sys::SteamAPICall_t, callback: i32, timeout: &str) -> Result<T, String> {
+	let start = Instant::now();
+	await_call_while(utils, call, callback, || if start.elapsed() >= STEAM_TIMEOUT { Err(timeout.into()) } else { Ok(()) })
+}
+
+/// As `await_call`, but `waiting` decides when to give up by returning an error.
+pub(super) unsafe fn await_call_while<T>(
+	utils: *mut sys::ISteamUtils,
+	call: sys::SteamAPICall_t,
+	callback: i32,
+	mut waiting: impl FnMut() -> Result<(), String>,
+) -> Result<T, String> {
 	if call == sys::k_uAPICallInvalid {
 		return Err("Steam did not start the request. Try again.".into());
 	}
-	let start = Instant::now();
 	let mut failed = false;
 	while !sys::SteamAPI_ISteamUtils_IsAPICallCompleted(utils, call, &mut failed) {
-		if start.elapsed() >= STEAM_TIMEOUT {
-			return Err(timeout.into());
-		}
+		waiting()?;
 		sys::SteamAPI_ManualDispatch_RunFrame(sys::SteamAPI_GetHSteamPipe());
 		std::thread::sleep(Duration::from_millis(20));
 	}
@@ -568,7 +601,7 @@ unsafe fn await_call<T>(utils: *mut sys::ISteamUtils, call: sys::SteamAPICall_t,
 	Ok(result.assume_init())
 }
 
-fn with_interfaces<T>(run: impl FnOnce(*mut sys::ISteamUGC, *mut sys::ISteamUtils) -> Result<T, String>) -> Result<T, String> {
+pub(super) fn with_interfaces<T>(run: impl FnOnce(*mut sys::ISteamUGC, *mut sys::ISteamUtils) -> Result<T, String>) -> Result<T, String> {
 	connected()?;
 	let _dispatch = steam!().callback_dispatch.lock();
 	let _client = steam!().client();
@@ -580,7 +613,7 @@ fn with_interfaces<T>(run: impl FnOnce(*mut sys::ISteamUGC, *mut sys::ISteamUtil
 }
 
 /// Sends one query and reads its results; the query handle is always released.
-fn run_query<T>(
+pub(super) fn run_query<T>(
 	create: impl FnOnce(*mut sys::ISteamUGC) -> sys::UGCQueryHandle_t,
 	configure: impl FnOnce(&QueryHandle) -> Result<(), String>,
 	read: impl FnOnce(&QueryHandle, &sys::SteamUGCQueryCompleted_t) -> Result<T, String>,
@@ -611,41 +644,18 @@ fn statistic(query: &QueryHandle, index: u32, stat: sys::EItemStatistic) -> Opti
 	unsafe { sys::SteamAPI_ISteamUGC_GetQueryUGCStatistic(query.ugc, query.handle, index, stat, &mut value) }.then_some(value)
 }
 
-fn youtube_id(id: &str) -> bool {
+pub(super) fn youtube_id(id: &str) -> bool {
 	!id.is_empty() && id.len() <= 32 && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
 fn read_previews(query: &QueryHandle, index: u32) -> Vec<Preview> {
-	let count = unsafe { sys::SteamAPI_ISteamUGC_GetQueryUGCNumAdditionalPreviews(query.ugc, query.handle, index) };
-	let mut previews = Vec::new();
-	for preview in 0..count {
-		let mut url = [0 as c_char; 1024];
-		let mut file_name = [0 as c_char; 260];
-		let mut kind = sys::EItemPreviewType::k_EItemPreviewType_ReservedMax;
-		let ok = unsafe {
-			sys::SteamAPI_ISteamUGC_GetQueryUGCAdditionalPreview(
-				query.ugc,
-				query.handle,
-				index,
-				preview,
-				url.as_mut_ptr(),
-				url.len() as u32,
-				file_name.as_mut_ptr(),
-				file_name.len() as u32,
-				&mut kind,
-			)
-		};
-		let url = read_text(&url);
-		if !ok || url.is_empty() {
-			continue;
-		}
-		match kind {
-			sys::EItemPreviewType::k_EItemPreviewType_Image if url.starts_with("https://") => previews.push(Preview::Image(url)),
-			sys::EItemPreviewType::k_EItemPreviewType_YouTubeVideo if youtube_id(&url) => previews.push(Preview::Youtube(url)),
-			_ => {}
-		}
-	}
-	previews
+	(0..query.preview_count(index))
+		.filter_map(|position| match query.preview(index, position)? {
+			(0, url) if url.starts_with("https://") => Some(Preview::Image(url)),
+			(1, id) if youtube_id(&id) => Some(Preview::Youtube(id)),
+			_ => None,
+		})
+		.collect()
 }
 
 fn read_item(query: &QueryHandle, index: u32, children: bool, previews: bool) -> Result<Option<ScannedItem>, String> {

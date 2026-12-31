@@ -13,21 +13,32 @@
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import GitCompare from '@lucide/svelte/icons/git-compare';
+	import Eye from '@lucide/svelte/icons/eye';
+	import EyeOff from '@lucide/svelte/icons/eye-off';
+	import FolderSync from '@lucide/svelte/icons/folder-sync';
+	import Lock from '@lucide/svelte/icons/lock';
+	import Star from '@lucide/svelte/icons/star';
+	import Users from '@lucide/svelte/icons/users';
 	import Search from '@lucide/svelte/icons/search';
 	import ListX from '@lucide/svelte/icons/list-x';
 	import CircleStop from '@lucide/svelte/icons/circle-stop';
 	import Loading from '../components/Loading.svelte';
 	import Modal from '../components/Modal.svelte';
-	import Timestamp from '../components/Timestamp.svelte';
+	import CardSize from '../components/CardSize.svelte';
+	import Dead from '../components/Dead.svelte';
+	import PreviewImage from '../components/PreviewImage.svelte';
 	import CollectionEditor from '../components/CollectionEditor.svelte';
 	import CollectionCompare from '../components/CollectionCompare.svelte';
 	import { collections, compareTitles, ensureCollections, includeExtras, loadCollections, loadSnapshot, mirrors, planSync, setIncludeExtras, subscriptionSnapshot } from '../collections.js';
 	import { entryIndex, moveIndex, takesNavigationKey } from '../addon-selection.js';
+	import { formatDate } from '../format.js';
 	import { saveSettings } from '../settings.js';
 	import { playSound } from '../sounds';
 	import { taskError, taskMessage } from '../transactions.js';
 
+	/** @type {import('../types').Visibility[]} */
 	const visibilityOptions = ['public', 'friends_only', 'private', 'unlisted'];
+	const visibilityIcons = { friends_only: Users, private: Lock, unlisted: EyeOff };
 	const sortOptions = ['updated_desc', 'updated_asc', 'created_desc', 'created_asc', 'title_asc', 'title_desc', 'items_desc', 'items_asc', 'visitors_desc', 'visitors_asc'];
 	let visibility = [...AppSettings.collections_visibility];
 	let sort = AppSettings.collections_sort;
@@ -109,13 +120,16 @@
 
 	// Follows the addon grids: keys pressed outside the list highlight the first row on screen, or move a page from it.
 	function moveRow(event) {
-		const rows = list ? [...list.querySelectorAll('.row')] : [];
+		const rows = list ? [...list.querySelectorAll('.card')] : [];
 		const current = rows.indexOf(event.target);
 		if (!rows.length || (current < 0 ? !takesNavigationKey(event, list) : event.defaultPrevented || event.altKey)) return;
 		const start = current < 0 ? entryIndex(rows, -1, list) : current;
-		const rowHeight = rows.length > 1 ? rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top : list.clientHeight;
+		const firstTop = rows[0].getBoundingClientRect().top;
+		const secondRow = rows.findIndex(row => row.getBoundingClientRect().top > firstTop + 1);
+		const columns = secondRow < 0 ? rows.length : secondRow;
+		const rowHeight = secondRow < 0 ? list.clientHeight : rows[secondRow].getBoundingClientRect().top - firstTop;
 		const pageRows = Math.max(Math.floor(list.clientHeight / rowHeight), 1);
-		const target = current < 0 && event.key.startsWith('Arrow') ? start : moveIndex(event.key, start, rows.length, 1, pageRows, getComputedStyle(list).direction === 'rtl');
+		const target = current < 0 && event.key.startsWith('Arrow') ? start : moveIndex(event.key, start, rows.length, columns, pageRows, getComputedStyle(list).direction === 'rtl');
 		if (target === null) return;
 		event.preventDefault();
 		rows[target].focus();
@@ -384,12 +398,13 @@
 				</div>
 			</div>
 			<div class="toolbar-actions">
-				<button type="button" class="toolbar-button" disabled={!$collections.loaded} on:click={() => openRemove()} aria-label={$_('collections_remove_everywhere')} use:tippy={$_('collections_remove_everywhere')}><ListX size="1rem"/><span class="toolbar-label">{$_('collections_remove_everywhere')}</span></button>
+				<CardSize/>
 				<button type="button" class="toolbar-button" class:active={selecting} aria-label={$_(selecting ? 'done' : 'select')} use:tippy={$_(selecting ? 'done' : 'select')} disabled={!all.length} on:click={toggleSelecting}>
 					{#if selecting}<Check size="1rem"/>{:else}<SquareCheck size="1rem"/>{/if}
 					<span class="toolbar-label">{$_(selecting ? 'done' : 'select')}</span>
 				</button>
 				<button type="button" class="toolbar-button primary" on:click={newCollection} aria-label={$_('collections_new')} use:tippy={$_('collections_new')}><Plus size="1rem"/><span class="toolbar-label">{$_('collections_new')}</span></button>
+				<button type="button" class="toolbar-button" disabled={!$collections.loaded} on:click={() => openRemove()} aria-label={$_('collections_remove_everywhere')} use:tippy={$_('collections_remove_everywhere')}><ListX size="1rem"/></button>
 				<button type="button" class="toolbar-button" disabled={$collections.loading} on:click={loadCollections} aria-label={$_('collections_reload')} use:tippy={$_('collections_reload')}><RefreshCw size="1rem"/></button>
 			</div>
 		</div>
@@ -435,21 +450,35 @@
 			</p>
 		{/if}
 
-		<ul class="list scrollbar" bind:this={list}>
-			{#each visible as collection (collection.id)}
-				<li class:selected={selected.has(collection.id)}>
-					{#if selecting}<input type="checkbox" checked={selected.has(collection.id)} on:change={event => toggleSelected(collection.id, event.currentTarget.checked)} aria-label={$_('collections_select_item', { values: { title: collection.fields.title } })}/>{/if}
-					<button type="button" class="row" on:click={() => openCollection(collection)}>
-						{#if collection.previewUrl}<img src={collection.previewUrl} alt="" loading="lazy"/>{:else}<span class="image-placeholder" aria-hidden="true">?</span>{/if}
-						<span class="text">
+		<div class="results scrollbar" bind:this={list}>
+			<ul class="grid">
+				{#each visible as collection (collection.id)}
+					<li class:selected={selected.has(collection.id)}>
+						{#if selecting}<input type="checkbox" checked={selected.has(collection.id)} on:change={event => toggleSelected(collection.id, event.currentTarget.checked)} aria-label={$_('collections_select_item', { values: { title: collection.fields.title } })}/>{/if}
+						<button type="button" class="card" on:click={() => openCollection(collection)} data-preview-host>
+							<span class="stats">
+								<span title={$_('workshop_stat_views')}><Eye size="1rem"/>{collection.views?.toLocaleString(numberLocale) ?? '–'}</span>
+								<span title={$_('workshop_stat_favorites')}><Star size="1rem"/>{collection.favorites?.toLocaleString(numberLocale) ?? '–'}</span>
+							</span>
+							<span class="preview" class:dead={!collection.previewUrl}>
+								{#if collection.previewUrl}<PreviewImage src={collection.previewUrl} fit="contain"/>{:else}<Dead size="4rem"/>{/if}
+								{#if collection.fields.visibility !== 'public' || $mirrors.has(collection.id)}
+									<span class="badges">
+										{#if $mirrors.has(collection.id)}<span role="img" aria-label={$_('collections_sync_mirror_chip')} use:tippy={$_('collections_sync_mirror_chip')}><FolderSync size="1.1rem"/></span>{/if}
+										{#if collection.fields.visibility !== 'public'}
+											{@const label = $_('workshop_visibility_' + collection.fields.visibility)}
+											<span role="img" aria-label={label} use:tippy={label}><svelte:component this={visibilityIcons[collection.fields.visibility]} size="1.1rem"/></span>
+										{/if}
+									</span>
+								{/if}
+							</span>
 							<span class="title">{collection.fields.title}</span>
-							<small>{$_('workshop_visibility_' + collection.fields.visibility)} · {$_('collections_item_count', { values: { count: collection.fields.items.length } })}{#if collection.views != null}{' · '}{$_('collections_visitors', { values: { count: collection.views.toLocaleString(numberLocale) } })}{/if}{#if collection.favorites != null}{' · '}{$_('collections_favorites', { values: { count: collection.favorites.toLocaleString(numberLocale) } })}{/if}{#if $mirrors.has(collection.id)}{' · '}<span class="chip">{$_('collections_sync_mirror_chip')}</span>{/if}</small>
-						</span>
-						<span class="updated">{$_('collections_updated')} <Timestamp unix={collection.timeUpdated}/></span>
-					</button>
-				</li>
-			{/each}
-		</ul>
+							<span class="facts"><span>{$_('collections_item_count', { values: { count: collection.fields.items.length } })}</span><span title={$_('collections_updated')}>{formatDate(collection.timeUpdated, $locale)}</span></span>
+						</button>
+					</li>
+				{/each}
+			</ul>
+		</div>
 	</section>
 {/if}
 
@@ -568,20 +597,28 @@
 	.status { display: flex; align-items: center; gap: .5rem; color: var(--text-soft); }
 	.error { color: var(--text-error-soft); overflow-wrap: anywhere; }
 	.error p { margin: 0 0 .5rem; }
-	.list { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: .75rem 0 0; padding: 0 1.5rem 1.5rem; }
-	.list li { display: flex; align-items: center; gap: .75rem; margin-bottom: .5rem; padding-inline-start: .25rem; border-radius: 4px; }
-	.list li.selected { background: color-mix(in srgb, var(--neutral) 18%, transparent); box-shadow: inset 0 0 0 2px var(--neutral); }
-	.list li input { margin-inline-start: .5rem; }
-	.row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 1rem; padding: .6rem .75rem; border: 0; background: var(--bg-preview); text-align: start; }
-	.list li.selected .row { background: transparent; }
-	.row:hover:not(:disabled) { background: var(--bg-hover); }
-	.row:focus-visible { outline: 2px solid #127cff; outline-offset: 1px; }
-	.row img, .image-placeholder { width: 3rem; height: 3rem; border-radius: 4px; object-fit: cover; flex-shrink: 0; background: var(--control); }
-	.image-placeholder { display: grid; place-items: center; color: var(--text-muted); }
-	.text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-	.title { font-weight: 600; overflow-wrap: anywhere; }
-	small { color: var(--text-muted); font-size: .8rem; margin-top: .25rem; }
-	.updated { color: var(--text-muted); font-size: .8rem; white-space: nowrap; }
+	/* Matches the addon grids and cards. */
+	.results { flex: 1; min-height: 0; overflow-y: auto; margin-top: .5rem; padding: .5rem 1.5rem 1.5rem; }
+	.grid { display: grid; grid-template-columns: repeat(auto-fill, var(--addon-card-size, 200px)); justify-content: center; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+	.grid li { position: relative; display: flex; min-width: 0; }
+	.grid li > input { position: absolute; inset-block-start: 3.3rem; inset-inline-start: 1.2rem; z-index: 1; width: 1.4rem; height: 1.4rem; margin: 0; color-scheme: light; }
+	.card { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: .8rem; padding: .8rem; border: 0; border-radius: 0; background: none; transition: background-color .1s, box-shadow .1s; }
+	.card:hover:not(:disabled) { background: var(--bg-card); box-shadow: 0 0 4px rgb(0 0 0 / 40%); }
+	.card:focus-visible { outline-color: #127cff; }
+	.selected .card, .selected .card:hover:not(:disabled) { background: hsl(var(--neutral-custom), var(--neutral-custom-l), .18); box-shadow: inset 0 0 0 2px var(--neutral); }
+	.stats, .stats > span, .facts { display: flex; align-items: center; }
+	.stats, .facts { justify-content: space-between; gap: .1rem .5rem; }
+	.stats > span { gap: .3rem; }
+	.stats :global(svg) { color: var(--text-muted); }
+	.preview { position: relative; display: block; aspect-ratio: 1; overflow: hidden; background: var(--bg-sunken-2); box-shadow: 0 0 2px 1px rgb(0 0 0 / 50%); }
+	.preview.dead { display: grid; place-items: center; color: var(--preview-icon); }
+	.badges { position: absolute; inset-block-start: .4rem; inset-inline-end: .4rem; display: flex; overflow: hidden; border-radius: 4px; background: rgb(0 0 0 / 70%); box-shadow: 0 0 3px rgb(0 0 0 / 60%); color: #fff; }
+	/* The whole square shows the tooltip, not just the icon. */
+	.badges > span { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; transition: background-color .1s; }
+	.badges > span:hover { background: rgb(255 255 255 / 20%); }
+	.badges :global(svg) { pointer-events: none; }
+	.title { flex: 1; text-align: center; overflow-wrap: anywhere; }
+	.facts { flex-wrap: wrap; color: var(--text-muted); font-size: .75rem; white-space: nowrap; }
 	.dialog { width: min(30rem, 70vw); }
 	.dialog h2 { margin: 0 0 .75rem; font-size: 1.1rem; overflow-wrap: anywhere; }
 	.dialog p { margin: 0 0 1rem; line-height: 1.5; overflow-wrap: anywhere; }
@@ -595,7 +632,6 @@
 	.find input { flex: 1; min-width: 0; }
 	.dialog progress { width: 100%; height: .5rem; accent-color: var(--neutral); margin-bottom: 1rem; }
 	.error-text { color: var(--text-error-soft); }
-	.chip { padding: .05rem .4rem; border-radius: 4px; background: var(--control); }
 	.option { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; cursor: pointer; }
 	.status-line { display: flex; align-items: center; gap: .5rem; color: var(--text-soft); }
 	.choices li.muted { color: var(--text-muted); }

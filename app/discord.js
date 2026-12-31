@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { writable } from 'svelte/store';
 
+/** @type {import('svelte/store').Writable<'preparing_addon' | 'editing_addon' | null>} */
 export const publisherPresence = writable(null);
 export const settingsPresence = writable(false);
 

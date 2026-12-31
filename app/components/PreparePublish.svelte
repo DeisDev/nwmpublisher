@@ -1,77 +1,174 @@
-<script context="module">
-	export const isPublishing = writable(false);
-	export const remountAddonScroller = writable(false);
-</script>
-
-<script>
+<script lang="ts">
+	import { createEventDispatcher, onDestroy, onMount, tick } from 'svelte';
+	import type { Writable } from 'svelte/store';
 	import { _ } from 'svelte-i18n';
-	import IconOptimizer from './IconOptimizer.svelte';
-	import Modal from '../components/Modal.svelte';
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import CloudUpload from '@lucide/svelte/icons/cloud-upload';
-	import Package from '@lucide/svelte/icons/package';
-	import Cross from '@lucide/svelte/icons/x';
-	import Folder from '@lucide/svelte/icons/folder';
-	import LinkOut from '@lucide/svelte/icons/external-link';
-	import { tippyFollow, tippy, tippySticky } from '../tippy';
-	import * as dialog from '@tauri-apps/plugin-dialog';
 	import { invoke } from '@tauri-apps/api/core';
-	import { saveSettings, settings } from '../settings.js';
-	import { playSound } from '../sounds';
-	import FileBrowser from './FileBrowser.svelte';
-	import FilePreview from './FilePreview.svelte';
-	import BBCodeEditor from './BBCodeEditor.svelte';
-	import ChangelogEditor from './ChangelogEditor.svelte';
-	import TranslationPicker from './TranslationPicker.svelte';
-	import { markdownPasteToBBCode, markdownToBBCode } from '../bbcode';
-	import { readAddonDocument } from '../addon-documents';
+	import * as dialog from '@tauri-apps/plugin-dialog';
+	import LinkOut from '@lucide/svelte/icons/external-link';
+	import AddonIcon from './AddonIcon.svelte';
+	import AddonTags from './AddonTags.svelte';
 	import ChangelogDefaults from './ChangelogDefaults.svelte';
-	import { writable } from 'svelte/store';
-	import { Transaction, taskError } from '../transactions';
-	import { showPrompt } from '../modals.js';
+	import ChangelogEditor from './ChangelogEditor.svelte';
 	import { starAfterPublish } from './GitHubStar.svelte';
-	import { showInBrowse } from '../browse.js';
-	import { formatSize } from '../format.js';
-	import Loading from './Loading.svelte';
-	import WorkshopStats from './WorkshopStats.svelte';
+	import IgnoredPatterns from './IgnoredPatterns.svelte';
+	import Modal from './Modal.svelte';
+	import PublishActions from './PublishActions.svelte';
+	import PublishDescription from './PublishDescription.svelte';
+	import PublishFiles from './PublishFiles.svelte';
+	import PublishTabs from './PublishTabs.svelte';
+	import type { PublishTab } from './PublishTabs.svelte';
+	import WorkshopDetails from './WorkshopDetails.svelte';
 	import WorkshopSettings from './WorkshopSettings.svelte';
+	import { ADDON_TYPES, NO_TYPE, descriptionProblem, gmaNameFromTitle, readWorkshopTags, tagKey, titleProblem } from '../addon-details';
+	import type { ChosenTags } from '../addon-details';
+	import { createAddonFolder } from '../addon-folder';
+	import { showInBrowse } from '../browse';
+	import { publisherPresence } from '../discord';
 	import { translateError } from '../i18n';
+	import { changeFolderIgnored, changeIgnored } from '../ignored-patterns';
+	import { showPrompt } from '../modals';
+	import { isPublishing, remountAddonScroller, runPublishJob } from '../publish-jobs';
+	import { saveSettings, settings } from '../settings';
+	import { playSound } from '../sounds';
 	import { Steam } from '../steam';
-	import { onMount, onDestroy } from 'svelte';
-	import { publisherPresence } from '../discord.js';
+	import { tippy } from '../tippy';
+	import { taskError, taskMessage } from '../transactions';
+	import type { AddonJson, OptimizedIcon, PublishResult, TranslationFailure, Translations, WorkshopItem, WorkshopUpdateMode } from '../types';
+	import { hasFileChanges, updateMode } from '../update-mode';
+	import type { PublishAction } from '../update-mode';
+	import { createUploadCheck } from '../upload-check';
+
+	export let updatingAddon: Writable<WorkshopItem | null>;
+	export let preparePublish: Writable<boolean>;
+	const dispatch = createEventDispatcher<{ deleted: number }>();
 
 	$: publisherPresence.set($preparePublish ? ($updatingAddon ? 'editing_addon' : 'preparing_addon') : null);
 	onDestroy(() => publisherPresence.set(null));
 
-	export let updatingAddon = null;
-	export let preparePublish;
+	let activeTab: PublishTab = 'files';
+	let ignoreOpen = false;
+	// Counts the addons opened, so finished work is not applied to the next one.
+	let addonSession = 0;
+
+	let addonIcon: AddonIcon;
+	let filesTab: PublishFiles;
+	let descriptionTab: PublishDescription;
+	let changelogEditor: ChangelogEditor;
+	let workshopSettings: WorkshopSettings;
 
 	let settingsBusy = false;
 	let settingsDirty = false;
-	let workshopInfo = null;
-	let workshopSettings;
-	let changelogEditor;
-	let changelogBusy = false;
-	let changelogInvalid = null;
-	let descriptionEditor;
-	let importingReadme = false;
+	$: if (!$updatingAddon) settingsDirty = false;
+	let settingsLoading = false;
 	let changelogSettingsBusy = false;
-	let translationPicker;
-	let translationLanguage = '';
-	let translationDrafts = {};
-	let translation = null;
-	let translationName = '';
-	let translationDescriptionError = null;
+	let workshopInfo: WorkshopItem | null = null;
+
+	let title = '';
+	let savedTitle = '';
+	let addonType = NO_TYPE;
+	let tags: ChosenTags = [null, null, null];
+	let originalTags: string | null = null;
+	let gmaName = '';
+	let gmaNameTouched = false;
+	const noDetails = { title: '', addonType: NO_TYPE, tags: '' };
+	let filledDetails = noDetails;
+
+	let icon: OptimizedIcon | null = null;
+	let iconBusy = false;
+	let publishedIcon: OptimizedIcon | null = null;
+
+	let description = '';
+	let descriptionTouched = false;
+	let descriptionError: string | null = null;
+	let descriptionKey = 0;
+	let translationDrafts: Translations = {};
 	let translationsBusy = false;
-	let translationsInvalid = null;
+	let translationsInvalid: string | null = null;
+
+	let changes = '';
+	let changelogBusy = false;
+	let changelogInvalid: string | null = null;
+	let changelogEdited = false;
+
+	let ignoreGlobs = AppSettings.ignore_globs;
+	let readyForPublish = false;
+	const folder = createAddonFolder({
+		checking() {
+			readyForPublish = false;
+			uploadCheck.clearFiles(!!$updatingAddon);
+		},
+		details: fillDetails,
+		accepted(path) {
+			rememberPath(path);
+			checkChanges();
+		},
+		rejected: () => uploadCheck.clearFiles(),
+		checked: () => checkForm(),
+	});
+	const uploadCheck = createUploadCheck();
+	onDestroy(() => {
+		addonSession++;
+		folder.reset();
+	});
+	$: patternCount = ignoreGlobs.length + $folder.folderIgnore.length + $folder.addonIgnore.length;
+
+	let publishMode = AppSettings.workshop_update_mode;
+	$: if ($preparePublish) publishMode = AppSettings.workshop_update_mode;
+	let savingPublishMode = false;
+	let packageOnly = false;
+	let packageResult: string | null = null;
+	// A mode picked from the menu lasts until the addon closes when there is an upload record to compare with.
+	let manualMode: WorkshopUpdateMode | null = null;
+	$: if (!$preparePublish) manualMode = null;
+
+	$: titleError = titleProblem(title, !!$updatingAddon);
+	$: canUpdateTitle = !!$updatingAddon && titleError === null && title.trim() !== savedTitle.trim();
+	$: canUpdateDescription = !!$updatingAddon && descriptionTouched && descriptionError === null
+		&& description !== ($updatingAddon.description ?? '');
+	$: hasTranslations = Object.keys(translationDrafts).length > 0;
+	$: mode = updateMode({
+		chosen: manualMode,
+		saved: publishMode,
+		fileChanges: $uploadCheck.updatedOnSteam ? null : $uploadCheck.changes,
+		hasFolder: !!$folder.path && !$folder.missing,
+		packageChanged: iconBusy || (!!icon && icon !== publishedIcon) || (changelogEdited && changes.trim().length > 0) || tagKey(addonType, tags) !== originalTags,
+		detailsChanged: canUpdateTitle || canUpdateDescription || hasTranslations || titleError !== null || descriptionError !== null || translationsInvalid !== null,
+	});
+	let action: PublishAction | 'none';
+	$: action = packageOnly ? 'local' : $updatingAddon ? mode : 'package';
+	$: waitingForChanges = !packageOnly && !!$updatingAddon && $uploadCheck.checking && !manualMode;
+	$: canSubmit = !savingPublishMode && !changelogSettingsBusy && !waitingForChanges && action !== 'none' && (action === 'description'
+		? titleError === null && descriptionError === null && !translationsBusy && (canUpdateTitle || canUpdateDescription || hasTranslations)
+		: readyForPublish && (packageOnly || (titleError === null && !iconBusy && !changelogBusy && descriptionError === null && !translationsBusy)));
+	$: publishEnabled = canSubmit && !$isPublishing && !settingsBusy;
+	$: publishLabel = action === 'local' ? $_('package_only')
+		: action === 'none' ? $_('no_changes')
+		: action === 'package' ? $_($updatingAddon ? 'package_update' : 'package_publish')
+		: $_(!canUpdateTitle && titleError === null ? 'update_description' : canUpdateDescription || hasTranslations ? 'update_addon_title_description' : 'update_addon_title');
+	$: publishNotice = !packageOnly && $updatingAddon && $uploadCheck.updatedOnSteam ? $_('updated_on_steam') : null;
+	$: publishReason = packageOnly || !$updatingAddon || publishNotice ? null
+		: waitingForChanges ? $_('checking_changes')
+		: !$uploadCheck.changes ? null
+		: hasFileChanges($uploadCheck.changes) ? $_('files_changed', { values: { ...$uploadCheck.changes } })
+		: $_('files_unchanged');
+	$: publishHelp = action === 'local' ? $_('package_only_help')
+		: action === 'none' ? $_('no_changes_help')
+		: action === 'description' ? $_('update_details_help')
+		: $_($updatingAddon ? 'package_update_help' : 'package_publish_help');
+	let invalidTabs: PublishTab[];
+	$: invalidTabs = [
+		...(descriptionError !== null || translationsInvalid !== null ? ['description' as const] : []),
+		...(changelogInvalid !== null ? ['changelog' as const] : []),
+	];
+
+	// Opening and closing //
 
 	async function togglePreparePublish() {
 		if (settingsBusy || changelogSettingsBusy) return false;
-		if ($preparePublish && settingsDirty && !await showPrompt({ title: $_('workshop_settings'), message: $_('workshop_discard_confirm'), confirmLabel: $_('workshop_discard'), danger: true })) return false;
+		if ($preparePublish && settingsDirty && !await showPrompt({ title: $_('workshop_settings'), message: $_('workshop_discard_unsaved'), confirmLabel: $_('workshop_discard'), danger: true })) return false;
 		try {
 			await changelogEditor.flush();
-			await translationPicker.flush();
+			await descriptionTab.flush();
 		} catch (error) {
 			taskError(String(error));
 			return false;
@@ -80,76 +177,229 @@
 		return true;
 	}
 
-	async function leaveForBrowse(event) {
+	async function leaveForBrowse(event: CustomEvent<() => void>) {
 		if ($isPublishing || settingsBusy || changelogSettingsBusy) return;
 		event.preventDefault();
 		if (await togglePreparePublish()) event.detail();
 	}
 
-	function workshopSettingsSaved() {
-		Steam.MyWorkshop = [];
+	onMount(() => updatingAddon.subscribe(async addon => {
+		const session = ++addonSession;
+		folder.reset();
+		uploadCheck.reset();
+		filledDetails = noDetails;
+		readyForPublish = false;
+		workshopInfo = addon;
+		descriptionKey += 1;
+		activeTab = 'files';
+		packageOnly = false;
+		packageResult = null;
+		manualMode = null;
+		publishedIcon = null;
+		ignoreOpen = false;
+		description = addon?.description ?? '';
+		descriptionTouched = false;
+		descriptionError = null;
+		addonIcon.remove();
+
+		title = savedTitle = addon?.title ?? '';
+		gmaName = gmaNameFromTitle(title);
+		gmaNameTouched = false;
+		({ type: addonType, tags } = readWorkshopTags(addon?.tags ?? []));
+		if (!addon) {
+			filesTab.resetPath();
+			return;
+		}
+		originalTags = tagKey(addonType, tags);
+
+		if (addon.id in AppSettings.my_workshop_local_paths) {
+			await changePath(AppSettings.my_workshop_local_paths[addon.id]);
+			if (session !== addonSession) return;
+		}
+		checkForm(false);
+	}));
+
+	function reloadMyWorkshop() {
 		$remountAddonScroller = true;
+		Steam.MyWorkshop = [];
 	}
 
-	let picker;
-	let selectedIcon = null;
-	let iconBusy = false;
-	$: gmaIconBase64 = selectedIcon?.dataUrl ?? $updatingAddon?.previewUrl;
-	$: if (!$preparePublish) picker?.cancel();
-	let gmaEntries = writable([]);
-	let selectedEntry = null;
-	let gmaSize;
-	let readyForPublish = false;
-	let ignoreGlobs = AppSettings.ignore_globs;
+	function workshopSettingsSaved() {
+		reloadMyWorkshop();
+		checkSteam();
+	}
 
-	let titleInput;
-	let addonTypeInput;
-	let changes = '';
-	let gmaNameInput;
-	let gmaNameTouched = false;
-	let description = '';
-	let descriptionTouched = false;
-	let descriptionError = null;
-	let publishMode = AppSettings.workshop_update_mode;
-	let packageOnly = false;
-	let packageResult = null;
-	let savingPublishMode = false;
-	let publishModeOpen = false;
-	let publishActions;
-	let publishModeButton;
-	const descriptionMaxBytes = 7999;
-	const descriptionEncoder = new TextEncoder();
-	let activeTab = 'files';
-	let descriptionFormattingOpen = false;
-	let editorHistoryKey = 0;
-	let ignoreOpen = false;
-	const tabs = ['files', 'description', 'changelog', 'settings'];
-	$: editorText = translationLanguage ? translation?.description ?? '' : description;
-	$: descriptionBytes = descriptionEncoder.encode(editorText).length;
-	$: canUpdateDescription = !!$updatingAddon && descriptionTouched && descriptionError === null
-		&& description !== ($updatingAddon.description ?? '');
-	$: hasTranslations = Object.keys(translationDrafts).length > 0;
-	$: descriptionOnly = !packageOnly && !!$updatingAddon && publishMode === 'description';
-	$: canSubmit = !savingPublishMode && !changelogSettingsBusy && (descriptionOnly
-		? descriptionError === null && !translationsBusy && (canUpdateDescription || hasTranslations)
-		: readyForPublish && (packageOnly || (!iconBusy && !changelogBusy && descriptionError === null && !translationsBusy)));
-	$: publishLabel = packageOnly ? $_('package_only') : descriptionOnly ? $_('update_description') : $_($updatingAddon ? 'package_update' : 'package_publish');
-	$: publishHelp = packageOnly ? $_('package_only_help') : descriptionOnly ? $_('update_description_help') : $_($updatingAddon ? 'package_update_help' : 'package_publish_help');
-	$: if (!$preparePublish || $isPublishing) publishModeOpen = false;
-	$: if ($preparePublish) publishMode = AppSettings.workshop_update_mode;
+	// Drafts still being written would otherwise be saved again after the cleanup.
+	const settleDrafts = () => Promise.allSettled([changelogEditor.flush(), descriptionTab.flush()]);
 
-	async function selectPublishMode(mode) {
+	async function addonDeleted(event: CustomEvent<number>) {
+		$preparePublish = false;
+		await tick();
+		$updatingAddon = null;
+		dispatch('deleted', event.detail);
+	}
+
+	// Files are often edited in another program while the publisher is open.
+	function onWindowFocus() {
+		if (!$preparePublish || $isPublishing) return;
+		folder.recheckMissing();
+		if (!settingsBusy) checkSteam();
+		checkChanges(true);
+		changelogEditor?.refreshHistory();
+	}
+
+	function onKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || !$preparePublish) return;
+		// Only while the publisher is on top, not the full-screen editor or a dialog opened from it.
+		if (document.querySelectorAll('dialog:modal').length !== 1) return;
+		event.preventDefault();
+		event.stopPropagation();
+		if (event.repeat) return;
+		// A folder typed but not left yet has to be checked before it can be published.
+		if (!filesTab.commitPath() && publishEnabled) publish();
+	}
+
+	// Details //
+
+	function checkForm(sound = true) {
+		const { path, validated, pending, error } = $folder;
+		const isValid = !pending && path.length > 0 && validated === path && error === null && title.trim().length > 0 && addonType !== NO_TYPE;
+		if (isValid === readyForPublish) return;
+		readyForPublish = isValid;
+		if (sound) playSound(isValid ? 'btn-on' : 'btn-off');
+	}
+
+	function onTitleChanged(event: Event & { currentTarget: HTMLInputElement }) {
+		title = event.currentTarget.value;
+		if (!gmaNameTouched) gmaName = gmaNameFromTitle(title);
+		checkForm();
+	}
+
+	function onGmaNameInput(event: Event & { currentTarget: HTMLInputElement }) {
+		// Stop following the title once the user has typed their own name.
+		// Clearing the field falls back to "publishedaddon.gma".
+		gmaNameTouched = true;
+		gmaName = event.currentTarget.value;
+	}
+
+	function onTypeChanged(event: Event & { currentTarget: HTMLSelectElement }) {
+		addonType = event.currentTarget.value;
+		checkForm();
+	}
+
+	function onDescriptionInput(event: CustomEvent<string>) {
+		description = event.detail;
+		descriptionTouched = true;
+		descriptionError = descriptionProblem(description);
+		checkForm();
+	}
+
+	// Details filled in from another folder count as empty, so they never end up on the wrong addon.
+	function fillDetails(json: AddonJson | null) {
+		if ($updatingAddon) return;
+		const details = { title: json?.title ?? '', addonType: json?.type ?? NO_TYPE, tags: (json?.tags ?? []).join() };
+		if ([noDetails.title, filledDetails.title].includes(title.trim())) {
+			title = details.title;
+			if (!gmaNameTouched) gmaName = gmaNameFromTitle(title);
+		}
+		if ([noDetails.addonType, filledDetails.addonType].includes(addonType)) addonType = details.addonType;
+		if ([noDetails.tags, filledDetails.tags].includes(tags.filter(Boolean).join())) {
+			tags = [0, 1, 2].map(index => json?.tags[index] ?? null);
+		}
+		filledDetails = details;
+	}
+
+	// Files //
+
+	async function changePath(path: string, sound = false) {
+		if (path.length > 0) {
+			await folder.check(path, { sound, reread: true });
+		} else {
+			folder.reset();
+			uploadCheck.clearFiles();
+			rememberPath('');
+			checkForm(false);
+		}
+	}
+
+	// Loads a missing folder once it is back, for example after connecting its drive.
+	$: if ($preparePublish) folder.recheckMissing();
+
+	// The folder is kept as soon as it is chosen, not only after an upload.
+	function rememberPath(path: string) {
+		if (!$updatingAddon) return;
+		const { id } = $updatingAddon;
+		const paths = AppSettings.my_workshop_local_paths;
+		if ((paths[id] ?? '') === path) return;
+		if (path) paths[id] = path;
+		else delete paths[id];
+		invoke('remember_addon_path', { addonId: id, path: path || null }).catch(error => taskError($_('settings_save_failed') + ': ' + translateError(String(error))));
+	}
+
+	function checkChanges(quiet = false) {
+		if ($updatingAddon && $folder.validated) uploadCheck.checkFiles($updatingAddon.id, $folder.validated, $folder.addonIgnore, quiet);
+		else uploadCheck.clearFiles();
+	}
+
+	function checkSteam() {
+		if ($updatingAddon) uploadCheck.checkSteam($updatingAddon.id);
+	}
+
+	$: if ($preparePublish && $updatingAddon) checkSteam();
+
+	function ignoredChanged() {
+		ignoreGlobs = AppSettings.ignore_globs;
+		if ($folder.path) folder.check($folder.path);
+		changelogEditor?.refreshHistory();
+	}
+
+	async function changeFromList(path: string, pattern: string, allAddons: boolean, ignored: boolean) {
+		let changed: boolean;
+		try {
+			if (allAddons) {
+				changed = await changeIgnored(pattern, ignored);
+			} else {
+				let patterns: string[];
+				[patterns, changed] = await changeFolderIgnored(path, pattern, ignored);
+				if (path === $folder.path) $folder.folderIgnore = patterns;
+			}
+		} catch {
+			return false; // The error is already shown.
+		}
+		if (changed) ignoredChanged();
+		return changed;
+	}
+
+	// Files and folders belong to this addon, but a file type is usually unwanted everywhere.
+	async function ignoreFromList(pattern: string, allAddons = false) {
+		const { path } = $folder;
+		if (!await changeFromList(path, pattern, allAddons, true)) return;
+		taskMessage($_(allAddons ? 'ignored_patterns.added_all' : 'ignored_patterns.added', { values: { pattern } }), {
+			label: $_('undo'),
+			run: () => changeFromList(path, pattern, allAddons, false)
+		});
+	}
+
+	// The file list is checked once here rather than after every change in the dialog.
+	function closeIgnored(event: CustomEvent<boolean>) {
+		ignoreOpen = false;
+		if (event.detail) ignoredChanged();
+	}
+
+	// Publishing //
+
+	async function selectAction(next: PublishAction) {
 		if ($isPublishing || savingPublishMode) return;
-		packageOnly = mode === 'local';
-		publishModeOpen = false;
-		publishModeButton.focus();
-		if (packageOnly) return;
-		publishMode = mode;
-		if (!$updatingAddon || mode === AppSettings.workshop_update_mode) return;
+		packageOnly = next === 'local';
+		if (next === 'local') return;
+		if ($updatingAddon) manualMode = next;
+		if ($uploadCheck.changes || $uploadCheck.checking || $uploadCheck.updatedOnSteam) return;
+		publishMode = next;
+		if (!$updatingAddon || next === AppSettings.workshop_update_mode) return;
 		savingPublishMode = true;
 		try {
-			await saveSettings({ workshop_update_mode: mode });
-			AppSettings.workshop_update_mode = mode;
+			await saveSettings({ workshop_update_mode: next });
+			AppSettings.workshop_update_mode = next;
 		} catch {
 			return;
 		} finally {
@@ -157,547 +407,177 @@
 		}
 	}
 
-	function dismissPublishMode(event) {
-		if (publishModeOpen && !publishActions.contains(event.target)) publishModeOpen = false;
+	function publish() {
+		if (!canSubmit || $isPublishing || settingsBusy) return;
+		if (action === 'local') packageAddon();
+		else if (action === 'description') publishDetails();
+		else publishAddon();
 	}
 
-	function onPublishModeKeydown(event) {
-		if (publishModeOpen && event.key === 'Escape') {
-			event.preventDefault();
-			event.stopPropagation();
-			publishModeOpen = false;
-			publishModeButton.focus();
-		}
-	}
-
-	function convertDescriptionPaste(text) {
-		return AppSettings.bbcode_convert_pasted_markdown ? markdownPasteToBBCode(text) : null;
-	}
-
-	async function importReadme() {
-		importingReadme = true;
-		try {
-			const text = await readAddonDocument(pathValue, 'readme', 'README.md');
-			if (text !== null) descriptionEditor.insert(markdownToBBCode(text));
-		} finally {
-			importingReadme = false;
-		}
-	}
-
-	function onDescriptionInput(event) {
-		description = event.detail;
-		descriptionTouched = true;
-		descriptionError = descriptionEncoder.encode(description).length > descriptionMaxBytes
-			? 'ERR_DESCRIPTION_TOO_LONG'
-			: description.includes('\0') ? 'ERR_DESCRIPTION_CONTAINS_NUL' : null;
-		checkForm();
-	}
-
-	function onEditorInput(event) {
-		if (translationLanguage) translationPicker.setDescription(event.detail);
-		else onDescriptionInput(event);
-	}
-
-	function translationsPublished(publishingAddon, sent, failures = []) {
-		if ($updatingAddon === publishingAddon) translationPicker.published(sent, failures);
-		if (!failures.length) return;
-		const list = failures.map(failure => $_('translation_failure', { values: { language: translationPicker.nameOf(failure.language), error: translateError(failure.error) } })).join('\n');
-		showPrompt({ title: $_('translation_results_title'), message: $_('translation_failures', { values: { failures: list } }) });
-	}
-
-	function onTabKeydown(event, index) {
-		let next;
-		if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
-		else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
-		else if (event.key === 'Home') next = 0;
-		else if (event.key === 'End') next = tabs.length - 1;
-		else return;
-		event.preventDefault();
-		activeTab = tabs[next];
-		event.currentTarget.parentElement.children[next].focus();
-	}
-
-	let pathInput;
-	let pathInputContainer;
-	let pathValue = '';
-	let pathFailMessage = null;
-	let rejectedFiles = null;
-	let addonSession = 0;
-	let pathRequest = 0;
-	let pathPending = false;
-	let validatedPath = null;
-	$: if (!$preparePublish || pathPending || !$gmaEntries.some(entry => entry.path === selectedEntry)) selectedEntry = null;
-	onDestroy(() => { addonSession++; pathRequest++; });
-
-	// The preview image the backend uploads when no icon is chosen: the user's Steam avatar
-	let defaultIconUrl = '/img/steam_anonymous.jpg';
-	function refreshDefaultIcon() {
-		invoke('default_workshop_icon').then(icon => {
-			if (icon) defaultIconUrl = 'data:image/png;base64,' + icon;
-		}).catch(error => {
-			defaultIconUrl = null;
-			taskError(translateError(String(error)));
-		});
-	}
-	refreshDefaultIcon();
-	$: if ($preparePublish) refreshDefaultIcon();
-	function browseAddon() {
-		const session = addonSession;
-		const request = pathRequest;
-		dialog.open({ directory: true }).then(path => {
-			if (session === addonSession && request === pathRequest && path && path.length > 0) {
-				onPathChanged(path);
-			}
-		});
-	}
-
-	function browseIcon() {
-		picker.browse();
-	}
-	function removeIcon() {
-		picker?.cancel();
-		selectedIcon = null;
-	}
-
-	function checkPath(path, successSound) {
-		const session = addonSession;
-		const request = ++pathRequest;
-		const current = () => session === addonSession && request === pathRequest && pathValue === path;
-		pathValue = path;
-		pathPending = true;
-		validatedPath = null;
-		pathFailMessage = null;
-		rejectedFiles = null;
-		$gmaEntries = [];
-		gmaSize = null;
-		readyForPublish = false;
-		tippyFollow(pathInputContainer, null);
-		return invoke('verify_whitelist', { path }).then(([entries, size]) => {
-			if (!current()) return;
-			pathPending = false;
-			validatedPath = path;
-
-			$gmaEntries = entries;
-			gmaSize = size;
-
-			pathFailMessage = null;
-			rejectedFiles = null;
-			tippyFollow(pathInputContainer, pathFailMessage);
-
-			pathValue = path;
-
-			if (successSound) playSound('success');
-
-			checkForm();
-
-		}, (err) => {
-			if (!current()) return;
-			pathPending = false;
-
-			$gmaEntries = [];
-			pathValue = pathInput.value;
-			pathFailMessage = translateError(err);
-			rejectedFiles = String(err).match(/^ERR_WHITELIST:([\s\S]+)$/)?.[1].split('\n') ?? null;
-
-			// The file browser shows rejected files itself.
-			tippyFollow(pathInputContainer, rejectedFiles ? null : pathFailMessage);
-			playSound('error');
-
-			pathValue = path;
-
-			checkForm();
-
-		});
-	}
-
-	async function onPathChanged(path, playSound) {
-		if (path.length > 0) {
-			await checkPath(path, playSound);
-		} else {
-			pathRequest++;
-			pathPending = false;
-			validatedPath = null;
-			$gmaEntries = [];
-			gmaSize = null;
-			pathFailMessage = null;
-			rejectedFiles = null;
-			tippyFollow(pathInputContainer, pathFailMessage);
-			pathValue = '';
-			checkForm(false);
-		}
-	}
-
-	// Keeps the suggested .gma name in the same shape the backend accepts
-	function gmaNameFromTitle(title) {
-		return title
-			.replace(/[/\\:*?"<>|]/g, '')
-			.replace(/\s+/g, ' ')
-			.trim()
-			.replace(/\.+$/, '')
-			.trim();
-	}
-
-	function onTitleChanged() {
-		if (!gmaNameTouched && gmaNameInput) {
-			gmaNameInput.value = gmaNameFromTitle(titleInput.value);
-		}
-		checkForm();
-	}
-
-	function onGmaNameInput() {
-		// Stop following the title once the user has typed their own name.
-		// Clearing the field falls back to "publishedaddon.gma".
-		gmaNameTouched = true;
-	}
-
-	function trackAddonTitle(title) {
-		gmaNameTouched = false;
-		if (gmaNameInput) gmaNameInput.value = gmaNameFromTitle(title ?? '');
-	}
-
-	let tagChoiceContainer;
-	let chosenAddonTags = [null, null, null];
-	const addonTags = ['fun', 'roleplay', 'scenic', 'movie', 'realism', 'cartoon', 'water', 'comic', 'build'];
-	const addonTypes = ['ServerContent', 'gamemode', 'map', 'weapon', 'vehicle', 'npc', 'tool', 'effects', 'model', 'entity'];
-	function tagChosen() {
-		const chosen = [];
-		tagChoiceContainer.querySelectorAll(':scope > .tag-choice').forEach((choice, i) => {
-			if (choice.value !== 'default') {
-				if (chosen.findIndex(choice => choice === choice.value) !== -1) {
-					choice.value = 'default';
-					chosen[i] = null;
-				} else {
-					chosen[i] = choice.value;
-				}
-			}
-		});
-		chosenAddonTags = chosen;
-	}
-
-	function openEntry(path) {
-		invoke('open', { path: pathValue + PATH_SEPARATOR + path });
-	}
-
-	function openAddon() {
-		invoke('open', { path: pathValue });
-	}
-
-	async function ignoreKeyPress(e) {
-		if (e.which === 13 || e.keyCode === 13 || e.key === 'Enter') {
-			e.preventDefault();
-			const ignore = this.value.trim();
-			if (ignore.length > 0 && AppSettings.ignore_globs.findIndex(s => s === ignore) === -1) {
-				AppSettings.ignore_globs.push(ignore);
-				ignoreGlobs = AppSettings.ignore_globs;
-				try { await saveSettings({ ignore_globs: AppSettings.ignore_globs }); } catch { return; }
-				if (pathValue.length > 0) checkPath(pathValue);
-			}
-			this.value = '';
-		}
-	}
-	async function removeIgnore() {
-		const ignore = this.innerText;
-		const index = AppSettings.ignore_globs.findIndex(s => s === ignore);
-		if (index !== -1) {
-			AppSettings.ignore_globs.splice(index, 1);
-			ignoreGlobs = AppSettings.ignore_globs;
-			try { await saveSettings({ ignore_globs: AppSettings.ignore_globs }); } catch { return; }
-			if (pathValue.length > 0) checkPath(pathValue);
-		}
-	}
-
-	async function publish() {
-		if (savingPublishMode || settingsBusy || changelogSettingsBusy) return;
-		if (packageOnly) return packageAddon();
-		if (descriptionOnly) return publishDescription();
-		if (iconBusy || !readyForPublish || descriptionError || $isPublishing || changelogBusy) return;
+	function publishAddon() {
 		const publishingAddon = $updatingAddon;
+		const titleUpdate = canUpdateTitle ? title.trim() : null;
 		const descriptionUpdate = descriptionTouched ? description : null;
 		const translations = translationDrafts;
-		$isPublishing = true;
-
+		const uploadedIcon = icon;
+		const uploadedTags = tagKey(addonType, tags);
 		const request = {
-			contentPathSrc: pathValue,
-			title: titleInput.value.trim(),
+			contentPathSrc: $folder.path,
+			title: title.trim(),
+			rename: titleUpdate !== null,
 			description: descriptionUpdate,
-			tags: chosenAddonTags.filter(tag => !!tag),
-			addonType: addonTypeInput.value,
-			gmaName: gmaNameInput.value.trim(),
-			iconPath: selectedIcon ? { data: selectedIcon.dataUrl } : null,
+			tags: tags.filter(Boolean),
+			addonType,
+			gmaName: gmaName.trim(),
+			iconPath: uploadedIcon ? { data: uploadedIcon.dataUrl } : null,
 			upscale: false,
 			updateId: publishingAddon?.id,
 			changes: changes || null,
 			translations,
+			ignore: $folder.addonIgnore,
 		};
-		Promise.all([changelogEditor.flush(), translationPicker.flush()]).then(() => {
-			playSound('success');
-			return invoke('publish', { request });
-		}).then(transactionId => {
-			const transaction = new Transaction(transactionId, transaction => {
-				return $_(transaction.status ?? 'PUBLISH_PACKING', { values: {
-					pct: transaction.progress,
-					data: $formatSize((transaction.progress / 100) * gmaSize),
-					dataTotal: $formatSize(gmaSize)
-				}});
-			}, true, starAfterPublish);
-
-			transaction.listen(event => {
-				if (event.finished) {
-					if (descriptionUpdate !== null) {
-						if (publishingAddon) publishingAddon.description = descriptionUpdate;
-						if (publishingAddon && $updatingAddon === publishingAddon && description === descriptionUpdate) descriptionTouched = false;
-					}
-					$remountAddonScroller = true;
-					Steam.MyWorkshop = [];
-					if (publishingAddon && $updatingAddon?.id === publishingAddon.id) workshopSettings?.refresh();
-					translationsPublished(publishingAddon, translations, event.data?.translationFailures);
-					if (AppSettings.open_workshop_after_publish && AppSettings.open_workshop_pages_in_app && event.data?.workshopId) {
-						showInBrowse(event.data.workshopId);
-						if ($preparePublish) togglePreparePublish();
-					}
-					if (event.data?.cleanupWarnings?.length) showPrompt({ title: $_('job_cleanup_warning'), message: $_('publish_cleanup_warning') + '\n\n' + event.data.cleanupWarnings.join('\n') });
-					if (event.data?.settingsError) taskError($_('changelog_defaults.published_save_error', { values: { error: event.data.settingsError } }));
+		runPublishJob<PublishResult>({
+			async start() {
+				await Promise.all([changelogEditor.flush(), descriptionTab.flush()]);
+				playSound('success');
+				return invoke<number>('publish', { request });
+			},
+			status: 'PUBLISH_PACKING',
+			size: $folder.size,
+			completionAction: starAfterPublish,
+			finished(result) {
+				detailsPublished(publishingAddon, titleUpdate, descriptionUpdate);
+				if (publishingAddon && $updatingAddon?.id === publishingAddon.id) {
+					workshopSettings?.refresh();
+					originalTags = uploadedTags;
+					publishedIcon = uploadedIcon;
+					changelogEdited = false;
+					manualMode = null;
+					uploadCheck.reset();
+					checkSteam();
+					checkChanges();
+					changelogEditor.refreshHistory();
 				}
-
-				if (event.finished || event.error || event.cancelled || event.state === 'unknown') {
-					$isPublishing = false;
+				translationsPublished(publishingAddon, translations, result.translationFailures);
+				if (AppSettings.open_workshop_after_publish && AppSettings.open_workshop_pages_in_app && result.workshopId) {
+					showInBrowse(result.workshopId);
+					if ($preparePublish) togglePreparePublish();
 				}
-			});
-		}).catch(error => {
-			$isPublishing = false;
-			taskError(translateError(String(error)));
+				if (result.cleanupWarnings.length) showPrompt({ title: $_('job_cleanup_warning'), message: $_('publish_cleanup_warning') + '\n\n' + result.cleanupWarnings.join('\n') });
+				reportSettingsError(result);
+			},
 		});
 	}
 
-	async function packageAddon() {
-		if (!readyForPublish || $isPublishing) return;
+	function packageAddon() {
 		const session = addonSession;
-		const size = gmaSize;
+		const name = gmaName;
 		const request = {
-			contentPath: pathValue,
-			title: titleInput.value.trim(),
-			addonType: addonTypeInput.value,
-			tags: chosenAddonTags.filter(Boolean),
+			contentPath: $folder.path,
+			title: title.trim(),
+			addonType,
+			tags: tags.filter(Boolean),
+			ignore: $folder.addonIgnore,
 		};
-		$isPublishing = true;
 		packageResult = null;
-		try {
-			const destination = await dialog.save({
-				title: $_('package_only'),
-				defaultPath: await invoke('resolve_gma_file_name', { gmaName: gmaNameInput.value }),
-				filters: [{ name: $_('gma_archive'), extensions: ['gma'] }],
-			});
-			if (!destination || session !== addonSession) {
-				$isPublishing = false;
-				return;
-			}
-			const id = await invoke('package_addon', { request: { ...request, destination } });
-			new Transaction(id, transaction => $_(transaction.status ?? 'PUBLISH_PACKING', { values: {
-				pct: transaction.progress,
-				data: $formatSize((transaction.progress / 100) * size),
-				dataTotal: $formatSize(size),
-			} })).listen(event => {
-				if (event.finished && session === addonSession) {
-					packageResult = event.data.path;
-					playSound('success');
-				}
-				if (event.finished || event.error || event.cancelled) $isPublishing = false;
-			});
-		} catch (error) {
-			$isPublishing = false;
-			taskError(translateError(String(error)));
-		}
+		runPublishJob<{ path: string }>({
+			async start() {
+				const destination = await dialog.save({
+					title: $_('package_only'),
+					defaultPath: await invoke<string>('resolve_gma_file_name', { gmaName: name }),
+					filters: [{ name: $_('gma_archive'), extensions: ['gma'] }],
+				});
+				if (!destination || session !== addonSession) return null;
+				return invoke<number>('package_addon', { request: { ...request, destination } });
+			},
+			status: 'PUBLISH_PACKING',
+			size: $folder.size,
+			finished({ path }) {
+				if (session !== addonSession) return;
+				packageResult = path;
+				playSound('success');
+			},
+		});
 	}
 
-	async function publishDescription() {
-		if (!canSubmit || $isPublishing || settingsBusy || changelogSettingsBusy) return;
+	function publishDetails() {
 		const publishingAddon = $updatingAddon;
+		if (!publishingAddon) return;
+		const titleUpdate = canUpdateTitle ? title.trim() : null;
 		const descriptionUpdate = canUpdateDescription ? description : null;
 		const translations = translationDrafts;
-		const historyKey = editorHistoryKey;
-		$isPublishing = true;
-
-		try {
-			await translationPicker.flush();
-			const transactionId = await invoke('publish_description', {
-				addonId: publishingAddon.id,
-				description: descriptionUpdate,
-				translations,
-			});
-			const transaction = new Transaction(transactionId, transaction => $_(transaction.status ?? (descriptionUpdate === null ? 'PUBLISH_UPDATING_TRANSLATIONS' : 'PUBLISH_UPDATING_DESCRIPTION'), { values: { pct: transaction.progress } }));
-			transaction.listen(event => {
-				if (event.finished) {
-					if (descriptionUpdate !== null) {
-						publishingAddon.description = descriptionUpdate;
-						if ($updatingAddon === publishingAddon && editorHistoryKey === historyKey && description === descriptionUpdate) descriptionTouched = false;
-					}
-					$remountAddonScroller = true;
-					Steam.MyWorkshop = [];
-					playSound('success');
-					if ($updatingAddon?.id === publishingAddon.id) workshopSettings?.refresh();
-					translationsPublished(publishingAddon, translations, event.data?.translationFailures);
-					if (event.data?.settingsError) taskError($_('changelog_defaults.published_save_error', { values: { error: event.data.settingsError } }));
-				}
-				if (event.finished || event.error || event.cancelled || event.state === 'unknown') $isPublishing = false;
-			});
-		} catch (error) {
-			$isPublishing = false;
-			taskError(translateError(String(error)));
-		}
+		runPublishJob<PublishResult>({
+			async start() {
+				await descriptionTab.flush();
+				return invoke<number>('publish_details', {
+					addonId: publishingAddon.id,
+					title: titleUpdate,
+					description: descriptionUpdate,
+					translations,
+				});
+			},
+			status: descriptionUpdate !== null ? 'PUBLISH_UPDATING_DESCRIPTION' : titleUpdate !== null ? 'PUBLISH_UPDATING_TITLE' : 'PUBLISH_UPDATING_TRANSLATIONS',
+			finished(result) {
+				detailsPublished(publishingAddon, titleUpdate, descriptionUpdate);
+				playSound('success');
+				if ($updatingAddon?.id === publishingAddon.id) workshopSettings?.refresh();
+				translationsPublished(publishingAddon, translations, result.translationFailures);
+				reportSettingsError(result);
+			},
+		});
 	}
 
-	async function openChangeNotes(event) {
+	function publishIcon() {
+		if ($isPublishing || settingsBusy || changelogSettingsBusy || iconBusy || !icon || !$updatingAddon) return;
+		const addonId = $updatingAddon.id;
+		const uploadedIcon = icon;
+		playSound('success');
+		runPublishJob<PublishResult>({
+			start: () => invoke<number>('publish_icon', { iconPath: { data: uploadedIcon.dataUrl }, upscale: false, addonId }),
+			status: 'PUBLISH_PROCESSING_ICON',
+			size: $folder.size,
+			finished() {
+				reloadMyWorkshop();
+				if ($updatingAddon?.id !== addonId) return;
+				workshopSettings?.refresh();
+				publishedIcon = uploadedIcon;
+			},
+		});
+	}
+
+	function detailsPublished(addon: WorkshopItem | null, newTitle: string | null, newDescription: string | null) {
+		if (addon && newTitle !== null) {
+			addon.title = newTitle;
+			if ($updatingAddon === addon) savedTitle = newTitle;
+		}
+		if (addon && newDescription !== null) {
+			addon.description = newDescription;
+			if ($updatingAddon === addon && description === newDescription) descriptionTouched = false;
+		}
+		reloadMyWorkshop();
+	}
+
+	function translationsPublished(addon: WorkshopItem | null, sent: Translations, failures: TranslationFailure[] = []) {
+		if ($updatingAddon === addon) descriptionTab.published(sent, failures);
+		if (!failures.length) return;
+		const list = failures.map(({ language, error }) => $_('translation_failure', { values: { language: descriptionTab.languageNameOf(language), error: translateError(error) } })).join('\n');
+		showPrompt({ title: $_('translation_results_title'), message: $_('translation_failures', { values: { failures: list } }) });
+	}
+
+	function reportSettingsError({ settingsError }: PublishResult) {
+		if (settingsError) taskError($_('changelog_defaults.published_save_error', { values: { error: settingsError } }));
+	}
+
+	async function openChangeNotes(event: MouseEvent & { currentTarget: HTMLAnchorElement }) {
 		try {
 			await invoke('open_url', { url: event.currentTarget.href });
 		} catch (error) {
 			taskError(String(error));
 		}
 	}
-
-	function isFormValid() {
-		if (pathPending || validatedPath !== pathValue) return false;
-		if (pathValue.length === 0 || pathFailMessage !== null) return false;
-
-		if (titleInput.value.trim().length === 0) return false;
-
-		if (addonTypeInput.value === 'default') return false;
-
-		return true;
-	}
-
-	function checkForm(sound) {
-		const isValid = isFormValid();
-		if (isValid !== readyForPublish) {
-			readyForPublish = isValid;
-			if (sound !== false) {
-				if (readyForPublish) {
-					playSound('btn-on');
-				} else {
-					playSound('btn-off');
-				}
-			}
-		}
-	}
-
-	const tagSearchMax = Math.max(addonTypes.length, addonTags.length);
-	onMount(() => updatingAddon.subscribe(async updatingAddon => {
-		const session = ++addonSession;
-		pathRequest++;
-		pathPending = false;
-		validatedPath = null;
-		readyForPublish = false;
-		$gmaEntries = [];
-		gmaSize = null;
-		workshopInfo = updatingAddon;
-		editorHistoryKey += 1;
-		activeTab = 'files';
-		packageOnly = false;
-		packageResult = null;
-		descriptionFormattingOpen = false;
-		ignoreOpen = false;
-		description = updatingAddon?.description ?? '';
-		descriptionTouched = false;
-		descriptionError = null;
-
-		removeIcon();
-		if (!updatingAddon) {
-			$gmaEntries = [];
-			gmaSize = null;
-			readyForPublish = false;
-			titleInput.value = '';
-			addonTypeInput.value = 'default';
-			pathInput.value = '';
-			pathValue = '';
-			pathFailMessage = null;
-			rejectedFiles = null;
-			chosenAddonTags = [null, null, null];
-			trackAddonTitle('');
-			return;
-		}
-
-		addonTypeInput.value = 'default';
-		addonTypeInput = addonTypeInput;
-
-		chosenAddonTags = [null, null, null];
-		let chosen = 0;
-		for (let i = 0; i < updatingAddon.tags.length; i++) {
-			if (updatingAddon.tags[i] === 'ServerContent') {
-				addonTypeInput.value = 'ServerContent';
-				addonTypeInput = addonTypeInput;
-				continue;
-			}
-			if (updatingAddon.tags[i] === 'Addon') continue;
-
-			const tag = updatingAddon.tags[i].toLowerCase();
-			let search = -1;
-			while (++search < tagSearchMax) {
-				if (addonTags[search] === tag) {
-					chosenAddonTags[chosen++] = tag;
-				} else if (addonTypes[search] === tag) {
-					addonTypeInput.value = tag;
-					addonTypeInput = addonTypeInput;
-				}
-			}
-		}
-		chosenAddonTags = chosenAddonTags;
-
-		titleInput.value = updatingAddon.title;
-		titleInput = titleInput;
-
-		trackAddonTitle(updatingAddon.title);
-
-		if (updatingAddon.id in AppSettings.my_workshop_local_paths) {
-			await onPathChanged(AppSettings.my_workshop_local_paths[updatingAddon.id]);
-			if (session !== addonSession) return;
-		} else {
-			pathValue = '';
-			pathFailMessage = null;
-			rejectedFiles = null;
-		}
-
-		checkForm(false);
-	}));
-
-	async function publishIcon() {
-		if ($isPublishing || settingsBusy || changelogSettingsBusy || iconBusy || !selectedIcon || !$updatingAddon) return;
-		const publishingAddon = $updatingAddon;
-		$isPublishing = true;
-		playSound('success');
-
-		invoke('publish_icon', {
-
-			iconPath: { data: selectedIcon.dataUrl },
-			upscale: false,
-			addonId: publishingAddon.id,
-
-		}).then(transactionId => {
-			const transaction = new Transaction(transactionId, transaction => {
-				return $_(transaction.status ?? 'PUBLISH_PROCESSING_ICON', { values: {
-					pct: transaction.progress,
-					data: $formatSize((transaction.progress / 100) * gmaSize),
-					dataTotal: $formatSize(gmaSize)
-				}});
-			});
-
-			transaction.listen(event => {
-				if (event.finished) {
-					$remountAddonScroller = true;
-					Steam.MyWorkshop = [];
-					if ($updatingAddon?.id === publishingAddon.id) workshopSettings?.refresh();
-				}
-
-				if (event.finished || event.error || event.cancelled || event.state === 'unknown') {
-					$isPublishing = false;
-				}
-			});
-		}).catch(error => {
-			$isPublishing = false;
-			taskError(translateError(String(error)));
-		});
-	}
 </script>
 
-<svelte:window on:click={dismissPublishMode} on:focusin={dismissPublishMode} on:keydown|capture={onPublishModeKeydown}/>
+<svelte:window on:focus={onWindowFocus} on:keydown|capture={onKeydown}/>
 
 <Modal id="prepare-publish" active={$preparePublish} cancel={togglePreparePublish}>
 	<div id="details-container" class="hide-scroll">
@@ -705,150 +585,47 @@
 			<div id="ws-link" on:workshoplink={leaveForBrowse}><a class="color" href="https://steamcommunity.com/sharedfiles/filedetails/?id={$updatingAddon.id}" target="_blank">{$_('workshop_page')}{#if !$settings.open_workshop_pages_in_app || $isPublishing}<LinkOut class="icon" size=".8rem"/>{/if}</a></div>
 		{/if}
 
-		{#if gmaIconBase64}
-			<button type="button" id="icon-container" aria-label={$_(selectedIcon ? 'icon_options' : 'choose_icon')} on:click={browseIcon}>
-				<span id="addon-icon-background" style="background-image: url('{gmaIconBase64}')"></span>
-				<span id="addon-icon"><img src={gmaIconBase64} alt=""/></span>
-			</button>
-		{:else}
-			<button type="button" id="icon-container" aria-label={$_('choose_icon')} on:click={browseIcon} use:tippySticky={$_('default_icon_tip')}>
-				<span id="addon-icon-background" style="background-image: url('{defaultIconUrl}')"></span>
-				<span id="addon-icon"><img src={defaultIconUrl} alt=""/></span>
-			</button>
-		{/if}
-		<div id="icon-browse-container">
-			{#if selectedIcon}
-				<button type="button" id="icon-browse" on:click={removeIcon}><Cross class="icon" size="1rem"/>{$_($updatingAddon ? 'workshop_undo' : 'remove_icon')}</button>
-			{:else}
-				<button type="button" id="icon-browse" on:click={browseIcon}><Folder class="icon" size="1rem"/>{$_('browse')}</button>
-			{/if}
-			{#if $updatingAddon && !$isPublishing}
-				<button type="button" id="icon-publish" aria-label={$_('publish_icon')} aria-disabled={iconBusy || !selectedIcon} on:click={publishIcon} use:tippy={$_('publish_icon')} class:disabled={iconBusy || !selectedIcon}><CloudUpload class="icon" size="1rem"/></button>
-			{/if}
+		<AddonIcon bind:this={addonIcon} publishedUrl={$updatingAddon?.previewUrl} published={!!$updatingAddon} active={$preparePublish} disabled={$isPublishing} bind:icon bind:busy={iconBusy} on:publish={publishIcon}/>
+
+		<div>
+			<input type="text" id="title" aria-label={$_('addon_title')} placeholder={$_('addon_title')} disabled={$isPublishing} class:error={titleError} aria-invalid={!!titleError} aria-describedby={titleError ? 'title-error' : null} value={title} on:input={onTitleChanged} on:change={onTitleChanged}/>
+			{#if titleError}<p id="title-error" role="alert">{$_(titleError)}</p>{/if}
 		</div>
-		<IconOptimizer bind:this={picker} bind:result={selectedIcon} bind:busy={iconBusy}
-			upscale={AppSettings.upscale_addon_icon} disabled={$isPublishing}/>
 
-		<span use:tippy={$updatingAddon ? $_('update_addon_title_via_steam') : null}>
-			<input type="text" id="title" placeholder={$_('addon_title')} disabled={$updatingAddon} bind:this={titleInput} on:input={onTitleChanged} on:change={onTitleChanged}/>
-		</span>
-
-		<select id="addon-type" bind:this={addonTypeInput} on:blur={checkForm} on:change={checkForm}>
-			<option value="default" selected hidden disabled>{$_('addon_type')}</option>
-			{#each addonTypes as addonType}
-				<option value={addonType}>{$_('addon_types.' + addonType)}</option>
+		<select id="addon-type" value={addonType} on:change={onTypeChanged}>
+			<option value={NO_TYPE} selected hidden disabled>{$_('addon_type')}</option>
+			{#each ADDON_TYPES as type}
+				<option value={type}>{$_('addon_types.' + type)}</option>
 			{/each}
 		</select>
 
-		<div id="addon-tags" bind:this={tagChoiceContainer}>
-			<select on:change={tagChosen} class="tag-choice" value={chosenAddonTags[0] ?? 'default'}>
-				<option value="default">{$_('tag_1')}</option>
-				{#each addonTags as tag}
-					{#if chosenAddonTags.findIndex(choice => choice === tag) === -1}
-						<option value={tag}>{$_('addon_tags.' + tag)}</option>
-					{:else}
-						<option value={tag} disabled>{$_('addon_tags.' + tag)}</option>
-					{/if}
-				{/each}
-			</select>
-			<select on:change={tagChosen} class="tag-choice" value={chosenAddonTags[1] ?? 'default'}>
-				<option value="default">{$_('tag_2')}</option>
-				{#each addonTags as tag}
-					{#if chosenAddonTags.findIndex(choice => choice === tag) === -1}
-						<option value={tag}>{$_('addon_tags.' + tag)}</option>
-					{:else}
-						<option value={tag} disabled>{$_('addon_tags.' + tag)}</option>
-					{/if}
-				{/each}
-			</select>
-			<select on:change={tagChosen} class="tag-choice" value={chosenAddonTags[2] ?? 'default'}>
-				<option value="default">{$_('tag_3')}</option>
-				{#each addonTags as tag}
-					{#if chosenAddonTags.findIndex(choice => choice === tag) === -1}
-						<option value={tag}>{$_('addon_tags.' + tag)}</option>
-					{:else}
-						<option value={tag} disabled>{$_('addon_tags.' + tag)}</option>
-					{/if}
-				{/each}
-			</select>
-		</div>
+		<AddonTags bind:tags/>
 
-		<div id="publish-actions" bind:this={publishActions}>
-			<button type="button" id="publish-btn" on:click={publish} disabled={!canSubmit || $isPublishing || settingsBusy} aria-describedby="publish-help">
-				{#if $isPublishing}
-					<Loading size="1.1rem"/>
-				{:else if packageOnly}
-					<Package class="icon" size="1.1rem"/>
-				{:else}
-					<CloudUpload class="icon" size="1.1rem"/>
-				{/if}
-				<span>{publishLabel}</span>
-			</button>
-			<button type="button" id="publish-mode-button" bind:this={publishModeButton} on:click={() => publishModeOpen = !publishModeOpen} disabled={$isPublishing || savingPublishMode} aria-label={$_('choose_publish_action')} aria-expanded={publishModeOpen} aria-controls="publish-modes">
-				<ChevronDown class="icon" size="1rem"/>
-			</button>
-			<div id="publish-modes" role="group" aria-label={$_('choose_publish_action')} hidden={!publishModeOpen}>
-				{#if $updatingAddon}
-					<button type="button" aria-pressed={descriptionOnly} on:click={() => selectPublishMode('description')} disabled={$isPublishing || savingPublishMode}>{$_('description_only')}</button>
-				{/if}
-				<button type="button" aria-pressed={!packageOnly && !descriptionOnly} on:click={() => selectPublishMode('package')} disabled={$isPublishing || savingPublishMode}>{$_($updatingAddon ? 'package_update' : 'package_publish')}</button>
-				<button type="button" aria-pressed={packageOnly} on:click={() => selectPublishMode('local')} disabled={$isPublishing || savingPublishMode}>{$_('package_only')}</button>
-			</div>
-		</div>
-		<p id="publish-help" aria-live="polite">{publishHelp}</p>
-		{#if packageResult}
-			<div class="package-result" role="status">
-				<span>{$_('package_saved')}</span>
-				<span class="select package-path">{packageResult}</span>
-				<button type="button" on:click={() => invoke('open_file_location', { path: packageResult })}>{$_('open_folder')}</button>
-			</div>
-		{/if}
+		<PublishActions {action} published={!!$updatingAddon} active={$preparePublish} enabled={publishEnabled} publishing={$isPublishing} saving={savingPublishMode} label={publishLabel} notice={publishNotice} reason={publishReason} help={publishHelp} packagePath={packageResult} on:publish={publish} on:select={event => selectAction(event.detail)}/>
 		<div class="file-options">
-			<div class="path-container" id="gma-name-container" use:tippy={$_('gma_file_name_tip')}>
-				<input type="text" id="gma-name" aria-label={$_('gma_file_name_placeholder')} placeholder={$_('gma_file_name_placeholder')} bind:this={gmaNameInput} on:input={onGmaNameInput}/>
+			<div id="gma-name-container" use:tippy={$_('gma_file_name_tip')}>
+				<input type="text" id="gma-name" aria-label={$_('gma_file_name_placeholder')} placeholder={$_('gma_file_name_placeholder')} value={gmaName} on:input={onGmaNameInput}/>
 				<div class="extension">.gma</div>
 			</div>
-			<details id="ignore" bind:open={ignoreOpen}>
-				<summary><span class="ignore-chevron"><ChevronRight class="icon" size=".85rem"/></span>{$_('ignored_file_patterns')}</summary>
-				<div class="ignore-content">
-					<input type="text" aria-label={$_('ignored_file_patterns')} placeholder={$_('add_ellipsis')} on:keypress={ignoreKeyPress}/>
-					<div class="ignore-patterns">
-						{#each ignoreGlobs as ignore}
-							<button type="button" on:click={removeIgnore}>{ignore}</button>
-						{/each}
-						{#each window.DEFAULT_IGNORE_GLOBS as ignore}
-							<div class="default" use:tippyFollow={$_('ignored_for_convenience')}>{ignore}</div>
-						{/each}
-					</div>
-				</div>
-			</details>
+			<button type="button" id="ignore" aria-haspopup="dialog" on:click={() => ignoreOpen = true}>
+				<span>{$_('ignored_file_patterns')}</span>
+				{#if patternCount}<span class="ignore-count">{patternCount}</span>{/if}
+			</button>
+			{#if ignoreOpen}<IgnoredPatterns bind:addonIgnore={$folder.addonIgnore} bind:folderIgnore={$folder.folderIgnore} contentPath={$folder.path || null} on:close={closeIgnored}/>{/if}
+			{#if $updatingAddon && workshopInfo}<WorkshopDetails item={workshopInfo} estimatedSize={$folder.size} refresh={() => workshopSettings.refresh()} refreshing={settingsLoading} disabled={$isPublishing || settingsBusy || changelogSettingsBusy}/>{/if}
 		</div>
 	</div>
 
 	<div id="publish-workspace">
-		<div class="workspace-tabs" role="tablist" aria-label={$_('publish_tabs.label')}>
-			{#each tabs as tab, index}
-				<button type="button" role="tab" id={`publish-tab-${tab}`} aria-controls={`publish-panel-${tab}`} aria-selected={activeTab === tab} tabindex={activeTab === tab ? 0 : -1} class:invalid={(tab === 'description' && (descriptionError !== null || translationsInvalid !== null)) || (tab === 'changelog' && changelogInvalid !== null)} on:click={() => activeTab = tab} on:keydown={event => onTabKeydown(event, index)}>{$_('publish_tabs.' + tab)}{#if tab === 'settings' && settingsDirty}<span class="pending-dot" aria-label={$_('workshop_unsaved')}> •</span>{/if}</button>
-			{/each}
-		</div>
+		<PublishTabs bind:active={activeTab} invalid={invalidTabs} unsaved={settingsDirty}/>
 		<div id="publish-panel-files" class="workspace-panel files-panel" role="tabpanel" aria-labelledby="publish-tab-files" tabindex="0" hidden={activeTab !== 'files'}>
-			<div class="path-container" bind:this={pathInputContainer}>
-				<input type="text" class:error={pathFailMessage?.length > 0} bind:this={pathInput} id="path" placeholder={$_('addon_path')} required on:change={() => onPathChanged(pathInput.value, true)} value={pathValue}/>
-				<button type="button" class="browse icon-button" aria-label={$_('browse')} on:click={browseAddon}><Folder class="icon" size="1rem"/></button>
-			</div>
-			<div class="file-layout" class:has-preview={selectedEntry !== null}>
-				<div class="file-list"><FileBrowser fileSelect={path => onPathChanged(path)} dropActive={$preparePublish && activeTab === 'files' && !$isPublishing} background={true} browsePath={pathValue.length > 0 ? pathValue : null} entriesList={gmaEntries} {rejectedFiles} previewEntry={path => selectedEntry = path} selectedPath={selectedEntry} entryAction="open" {openEntry} open={openAddon}/></div>
-				{#if $preparePublish && activeTab === 'files' && selectedEntry && validatedPath && !pathPending}
-					<FilePreview contentPath={validatedPath} entryPath={selectedEntry} close={() => selectedEntry = null} {openEntry}/>
-				{/if}
-			</div>
+			<PublishFiles bind:this={filesTab} {folder} active={$preparePublish} visible={activeTab === 'files'} disabled={$isPublishing} ignore={ignoreFromList} editIgnored={() => ignoreOpen = true} on:change={({ detail }) => changePath(detail.path, detail.sound)}/>
 		</div>
 		<div id="publish-panel-description" class="workspace-panel" role="tabpanel" aria-labelledby="publish-tab-description" tabindex="0" hidden={activeTab !== 'description'}>
-			<TranslationPicker bind:this={translationPicker} addonId={$updatingAddon?.id ?? null} contentPath={pathValue || null} active={$preparePublish} disabled={$isPublishing} bind:language={translationLanguage} bind:drafts={translationDrafts} bind:current={translation} bind:languageName={translationName} bind:descriptionError={translationDescriptionError} bind:busy={translationsBusy} bind:invalid={translationsInvalid}/>
-			<BBCodeEditor bind:this={descriptionEditor} id="description" label={translationLanguage ? $_('translation_description', { values: { language: translationName } }) : $_('workshop_description')} value={editorText} on:input={onEditorInput} convertPaste={convertDescriptionPaste} importLabel={$_('addon_document.import', { values: { file: 'README.md' } })} importDisabled={!pathValue || importingReadme} on:import={importReadme} disabled={$isPublishing || (!!translationLanguage && !translation)} error={translationLanguage ? translationDescriptionError : descriptionError} help={translationLanguage ? '' : $_('workshop_description_help')} size={$_('workshop_description_size', { values: { bytes: descriptionBytes, max: descriptionMaxBytes } })} bind:formattingOpen={descriptionFormattingOpen} active={$preparePublish && activeTab === 'description'} historyKey={`${editorHistoryKey}:${translationLanguage}`}/>
+			<PublishDescription bind:this={descriptionTab} addonId={$updatingAddon?.id ?? null} contentPath={$folder.path || null} {description} error={descriptionError} active={$preparePublish} visible={activeTab === 'description'} disabled={$isPublishing} historyKey={descriptionKey} bind:drafts={translationDrafts} bind:translationsBusy bind:translationsInvalid on:input={onDescriptionInput}/>
 		</div>
 		<div id="publish-panel-changelog" class="workspace-panel" role="tabpanel" aria-labelledby="publish-tab-changelog" tabindex="0" hidden={activeTab !== 'changelog'}>
-			<ChangelogEditor bind:this={changelogEditor} addonId={$updatingAddon?.id ?? null} contentPath={pathValue || null} bind:value={changes} bind:busy={changelogBusy} bind:invalid={changelogInvalid} disabled={$isPublishing} active={$preparePublish} editorActive={activeTab === 'changelog'}/>
+			<ChangelogEditor bind:this={changelogEditor} addonIgnore={$folder.addonIgnore} addonId={$updatingAddon?.id ?? null} contentPath={$folder.path || null} bind:value={changes} bind:busy={changelogBusy} bind:invalid={changelogInvalid} bind:edited={changelogEdited} disabled={$isPublishing} active={$preparePublish} editorActive={activeTab === 'changelog'}/>
 			{#if $updatingAddon}
 				<div class="editor-footer">
 					<a href={`https://steamcommunity.com/sharedfiles/filedetails/changelog/${$updatingAddon.id}`} on:click|preventDefault={openChangeNotes}>{$_('view_edit_change_notes')}<LinkOut class="icon" size=".85rem"/></a>
@@ -857,13 +634,12 @@
 		</div>
 		<div id="publish-panel-settings" class="workspace-panel workshop-panel" role="tabpanel" aria-labelledby="publish-tab-settings" tabindex="0" hidden={activeTab !== 'settings'}>
 			{#if $updatingAddon}
-				<WorkshopStats item={workshopInfo} estimatedSize={pathValue ? gmaSize : null}/>
-				<WorkshopSettings bind:this={workshopSettings} item={$updatingAddon} active={$preparePublish} disabled={$isPublishing || changelogSettingsBusy} bind:busy={settingsBusy} bind:dirty={settingsDirty} on:details={event => workshopInfo = event.detail} on:saved={workshopSettingsSaved}>
-					<ChangelogDefaults id="addon-changelog" addonId={$updatingAddon.id} addonTitle={$updatingAddon.title} active={$preparePublish} disabled={$isPublishing || settingsBusy} bind:busy={changelogSettingsBusy} currentChangelog={changes} beforeSave={() => changelogEditor.flush()} on:saved={event => changelogEditor.applyDefaults(event.detail)}/>
+				<WorkshopSettings bind:this={workshopSettings} item={$updatingAddon} active={$preparePublish} visible={activeTab === 'settings'} beforeDelete={settleDrafts} disabled={$isPublishing || changelogSettingsBusy} bind:busy={settingsBusy} bind:dirty={settingsDirty} bind:loading={settingsLoading} on:details={event => workshopInfo = event.detail} on:saved={workshopSettingsSaved} on:deleted={addonDeleted}>
+					<ChangelogDefaults id="addon-changelog" addonId={$updatingAddon.id} active={$preparePublish} disabled={$isPublishing || settingsBusy} bind:busy={changelogSettingsBusy} currentChangelog={changes} beforeSave={() => changelogEditor.flush()} on:saved={event => changelogEditor.applyDefaults(event.detail)}/>
 				</WorkshopSettings>
 			{:else}
 				<div class="local-settings">
-					<ChangelogDefaults id="new-addon-changelog" contentPath={pathValue || null} active={$preparePublish} disabled={$isPublishing} bind:busy={changelogSettingsBusy} currentChangelog={changes} beforeSave={() => changelogEditor.flush()} on:saved={event => changelogEditor.applyDefaults(event.detail)}/>
+					<ChangelogDefaults id="new-addon-changelog" contentPath={$folder.path || null} active={$preparePublish} disabled={$isPublishing} bind:busy={changelogSettingsBusy} currentChangelog={changes} beforeSave={() => changelogEditor.flush()} on:saved={event => changelogEditor.applyDefaults(event.detail)}/>
 				</div>
 			{/if}
 		</div>
@@ -897,10 +673,6 @@
 	#details-container > * {
 		flex-shrink: 0;
 	}
-	#details-container > #icon-container {
-		flex: 0 1 18rem;
-		min-height: 9rem;
-	}
 	#publish-workspace {
 		flex: 1;
 		margin-inline-start: 1.5rem;
@@ -909,37 +681,6 @@
 		min-width: 0;
 		min-height: 0;
 		gap: 1rem;
-	}
-	.workspace-tabs {
-		display: flex;
-		flex-wrap: wrap;
-		flex-shrink: 0;
-		border-bottom: 1px solid var(--border);
-	}
-	.workspace-tabs button {
-		flex: 1;
-		padding: .7rem;
-		font: inherit;
-		color: var(--text-muted);
-		border: 0;
-		border-bottom: 2px solid transparent;
-		background: transparent;
-		cursor: pointer;
-	}
-	.workspace-tabs button[aria-selected='true'] {
-		color: var(--text);
-		background: var(--bg-raised);
-		border-bottom-color: var(--text);
-	}
-	.workspace-tabs button:hover {
-		background: var(--control);
-	}
-	.workspace-tabs button.invalid {
-		color: var(--text-error);
-	}
-	.workspace-tabs button:focus-visible, summary:focus-visible, .workspace-panel:focus-visible {
-		outline: 2px solid #127cff;
-		outline-offset: -2px;
 	}
 	.workspace-panel {
 		flex: 1;
@@ -952,7 +693,7 @@
 	.workspace-panel[hidden] {
 		display: none;
 	}
-	.local-settings { flex: 1; min-height: 0; overflow: auto; padding: .25rem; }
+	.local-settings { flex: 1; min-height: 0; overflow: auto; }
 	.editor-footer {
 		display: flex;
 		align-items: center;
@@ -995,21 +736,6 @@
 	.files-panel {
 		gap: .75rem;
 	}
-	.file-layout {
-		display: flex;
-		min-width: 0;
-		border-radius: .4rem;
-		overflow: hidden;
-		flex: 1;
-		min-height: 10rem;
-	}
-	.file-list { display: flex; flex: 1; min-width: 0; min-height: 0; }
-	.has-preview .file-list { flex: 0 0 42%; }
-	@media (max-width: 900px) {
-		.file-layout { flex-direction: column; }
-		.has-preview .file-list { flex: 0 0 38%; min-height: 8rem; }
-	}
-
 	input[type='text'] {
 		appearance: none;
 		font: inherit;
@@ -1033,10 +759,10 @@
 		outline: none !important;
 		box-shadow: inset 0 0 0px 1.5px var(--error) !important;
 	}
-	.path-container {
+	#gma-name-container {
 		display: flex;
 	}
-	.path-container > input {
+	#gma-name-container > input {
 		flex: 1;
 		min-width: 0;
 	}
@@ -1049,99 +775,6 @@
 		font-size: .85em;
 		opacity: .6;
 	}
-	.browse {
-		margin-left: .75rem;
-		padding: .7rem;
-		width: 2.4rem;
-		height: 2.4rem;
-		display: flex;
-	}
-	/* The scrolling panels cut off outlines drawn outside a control. */
-	.browse:focus-visible {
-		outline-offset: -2px;
-	}
-	#icon-container {
-		position: relative;
-		overflow: hidden;
-		cursor: pointer;
-		background-color: var(--bg-sunken-4);
-		box-shadow: inset 0 0 6px 2px rgb(0 0 0 / 20%);
-		border: 1px solid var(--border-sunken);
-		border-radius: .4rem;
-		display: block;
-		width: 100%;
-		padding: 0;
-	}
-	#icon-container:focus-visible, #icon-browse:focus-visible, #icon-publish:focus-visible {
-		outline: 2px solid #127cff;
-		outline-offset: -2px;
-	}
-	#icon-browse-container {
-		display: flex;
-	}
-	#icon-browse {
-		flex: 1;
-	}
-	#icon-browse, #icon-publish {
-		cursor: pointer;
-		background: var(--control);
-		box-shadow: 0px 0px 2px 0px rgb(0 0 0 / 40%);
-		border-radius: 4px;
-		padding: .7rem;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		border: 0;
-		font: inherit;
-		color: inherit;
-	}
-	#icon-publish {
-		margin-left: .5rem;
-		background-color: var(--neutral);
-		color: #fff;
-		transition: background-color .5s;
-	}
-	#icon-publish.disabled {
-		cursor: default;
-		background-color: var(--control);
-	}
-	#icon-browse:active, #icon-publish:active {
-		background: var(--bg-raised);
-	}
-	#icon-browse > :global(.icon) {
-		margin-right: .5rem;
-	}
-	#addon-icon {
-		display: block;
-		width: 100%;
-		height: 100%;
-		position: relative;
-		max-height: 100%;
-	}
-	#addon-icon img {
-		position: absolute;
-		background-image: url('/img/transparency.svg');
-		margin: auto;
-		top: 0;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		max-width: 100%;
-		max-height: 100%;
-		display: block;
-	}
-	#addon-icon-background {
-		position: absolute;
-		width: calc(100% + 10px);
-		height: calc(100% + 10px);
-		background-size: cover;
-		background-position: 50% 50%;
-		filter: blur(5px);
-		left: -5px;
-		top: -5px;
-		z-index: 0;
-	}
-
 	p {
 		white-space: pre-line;
 		line-height: 1.4;
@@ -1149,24 +782,12 @@
 		margin-bottom: 0;
 		text-align: center;
 	}
-
 	#addon-type {
 		display: block;
 	}
-
-	#addon-tags {
-		display: flex;
-	}
-	#addon-tags select {
-		flex: 1;
-		flex-basis: 0;
-		min-width: 0;
-	}
-
 	#details-container > *:not(:last-child) {
 		margin-bottom: .6rem;
 	}
-
 	select {
 		-webkit-appearance: none;
 		-moz-appearance: none;
@@ -1196,183 +817,43 @@
 		background: var(--toggle-on);
 		color: var(--toggle-on-text);
 	}
-	select:nth-child(2) {
-		margin-left: 1rem;
-		margin-right: 1rem;
-	}
-
 	#ignore {
-		flex-shrink: 0;
-	}
-	#ignore summary {
 		display: flex;
 		align-items: center;
+		justify-content: space-between;
 		gap: .5rem;
-		list-style: none;
 		padding: .7rem;
+		border: 0;
 		border-radius: 4px;
 		background: var(--control);
-		cursor: pointer;
+		color: var(--text);
+		font: inherit;
 		font-size: .85em;
-	}
-	#ignore summary::-webkit-details-marker {
-		display: none;
-	}
-	.ignore-chevron {
-		display: inline-flex;
-		transition: transform .15s;
-	}
-	#ignore[open] .ignore-chevron {
-		transform: rotate(90deg);
-	}
-	.ignore-content {
-		padding-top: .75rem;
-	}
-	.ignore-patterns {
-		overflow: auto;
-		max-height: 10rem;
-		margin-top: .75rem;
-		background-color: var(--bg-preview);
-		box-shadow: inset 0 0 6px 2px rgb(0 0 0 / 20%);
-		border: 1px solid var(--border-sunken);
-		border-radius: .4rem;
-	}
-	.ignore-patterns > * {
-		display: block;
-		width: 100%;
-		border: 0;
-		border-radius: 0;
-		background: transparent;
-		color: var(--text);
-		font: inherit;
-		padding: .6rem;
-		font-size: .9em;
-		text-align: left;
-		transition: background-color .1s;
-		word-break: break-all;
-	}
-	.ignore-patterns > button {
+		text-align: start;
 		cursor: pointer;
 	}
-	.ignore-patterns > .default {
-		color: var(--text-dim);
+	#ignore:hover {
+		background: var(--control-hover);
 	}
-	.ignore-patterns > :nth-child(2n-1) {
-		background-color: rgb(0, 0, 0, .12);
+	.ignore-count {
+		color: var(--text-muted);
 	}
-
-	#publish-actions {
-		display: flex;
-		position: relative;
-	}
-	.package-result {
-		display: flex;
-		flex-direction: column;
-		gap: .5rem;
-		padding: .75rem;
-		border: 1px solid var(--border);
-		border-radius: 4px;
-		font-size: .8em;
-	}
-	.package-path { overflow-wrap: anywhere; color: var(--text-muted); }
-	.package-result button {
-		font: inherit;
-		padding: .5rem;
-		border: 1px solid var(--border);
-		border-radius: 4px;
-		background: var(--control);
-		color: var(--text);
-		cursor: pointer;
-	}
-	.package-result button:focus-visible { outline: 2px solid #127cff; }
-	.pending-dot { color: var(--neutral); }
 	.workspace-panel.workshop-panel { overflow: hidden; gap: .75rem; }
-	#publish-actions button {
-		font: inherit;
-		color: var(--text);
-		border: 0;
-		cursor: pointer;
-	}
-	#publish-btn, #publish-mode-button {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: .4rem;
-		padding: .7rem;
-		text-align: center;
-		background-color: var(--neutral);
-		color: #fff;
-		box-shadow: 0 0 5px rgba(0, 0, 0, .1);
-		text-shadow: 0px 1px 0px rgba(0, 0, 0, .6);
-		line-height: 1.2;
-		border-radius: 4px;
-		transition: background-color .5s;
-	}
-	#publish-btn {
-		flex: 1;
-		min-width: 0;
-	}
-	#publish-btn:not(:last-child) {
-		border-radius: 4px 0 0 4px;
-	}
-	#publish-mode-button {
-		flex-shrink: 0;
-		border-radius: 0 4px 4px 0;
-	}
-	#publish-actions #publish-mode-button {
-		border-left: 1px solid rgba(0, 0, 0, .3);
-	}
-	#publish-actions button:disabled {
-		background-color: var(--control);
-		color: var(--text-muted);
-		cursor: default;
-	}
-	#publish-actions button:focus-visible {
-		outline: 2px solid #127cff;
-		outline-offset: -2px;
-	}
-	#publish-modes {
-		position: absolute;
-		bottom: calc(100% + .4rem);
-		left: 0;
-		right: 0;
-		z-index: 4;
-		padding: .25rem;
-		border: 1px solid var(--border-stronger);
-		border-radius: 4px;
-		background: var(--bg-raised);
-		box-shadow: 0 2px 10px rgba(0, 0, 0, .4);
-	}
-	#publish-modes button {
-		display: block;
-		width: 100%;
-		padding: .7rem;
-		text-align: left;
-		border-radius: 2px;
-		background: transparent;
-	}
-	#publish-modes button[aria-pressed='true'] {
-		background: color-mix(in srgb, var(--neutral) 16%, var(--control-hover));
-	}
-	#publish-modes button:hover {
-		background: var(--control-hover-strong);
-	}
-	#publish-help {
+	#title-error {
+		margin: .4rem 0 0;
+		color: var(--text-error);
 		font-size: .8em;
-		color: var(--text-muted);
+		line-height: 1.4;
 		text-align: left;
 	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.ignore-chevron {
-			transition: none;
-		}
-	}
-
 	#ws-link {
 		text-align: center;
 	}
 	#ws-link :global(.icon) {
 		margin-left: .2rem;
+	}
+	.workspace-panel:focus-visible {
+		outline: 2px solid #127cff;
+		outline-offset: -2px;
 	}
 </style>

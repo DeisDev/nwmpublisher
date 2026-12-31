@@ -15,7 +15,10 @@ for (let sound in audio) {
 export function playSound(sound) {
 	if (AppSettings && AppSettings.sounds) {
 		audio[sound].volume = AppSettings.sound_volume / 100;
-		audio[sound].play();
+		audio[sound].play().catch(error => {
+			// Stopping a sound right after it starts is not a failure.
+			if (error.name !== 'AbortError') console.warn('Could not play a sound:', sound, error);
+		});
 	}
 }
 

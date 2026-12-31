@@ -5,6 +5,7 @@
 	export let alt = '';
 	export let fit = 'cover';
 	export let onLoad = null;
+	/** @type {((event: Event) => unknown) | null} */
 	export let onError = null;
 
 	let image;

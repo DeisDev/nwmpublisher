@@ -19,6 +19,7 @@
 	export let min = null;
 	export let max = null;
 	export let step = 1;
+	/** @type {(value: number) => string} */
 	export let format = String;
 
 	let shown = value;
@@ -37,7 +38,8 @@
 		};
 	}
 
-	let prevVal = String(value ?? '');
+	let prevVal;
+	$: prevVal = String(value ?? '');
 
 	function browse() {
 		const input = this.parentNode.querySelector(':scope > input');
@@ -65,6 +67,7 @@
 		});
 	}
 
+	/** @this {HTMLInputElement | HTMLSelectElement} */
 	async function change() {
 		if (this.value === prevVal) return;
 		if (type === 'number' && !this.checkValidity()) {
@@ -90,10 +93,10 @@
 		{#if help}<p id={id + '-help'}>{help}</p>{/if}
 	</div>
 	{#if type === 'bool'}
-		<Switch {id} {value} {beforeChange} {afterChange} labelledby={id + '-label'} {describedby}/>
+		<Switch {id} {value} {beforeChange} {afterChange} labelledby={id + '-label'} {describedby} {disabled}/>
 	{:else if type === 'select'}
 		<div class="select">
-			<select {id} {value} aria-describedby={describedby} on:change={beforeChange || afterChange ? change : null}>
+			<select {id} {value} {disabled} aria-describedby={describedby} on:change={beforeChange || afterChange ? change : null}>
 				{#each choices as [key, label]}
 					<option value={key}>
 						{#if Array.isArray(label)}
@@ -199,6 +202,10 @@
 	input:disabled {
 		opacity: .5;
 		cursor: not-allowed;
+	}
+	select:disabled {
+		opacity: .5;
+		cursor: default;
 	}
 	option {
 		background: var(--control);

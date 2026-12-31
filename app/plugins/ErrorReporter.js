@@ -1,4 +1,4 @@
-window.DEBUG_MODE = {$_DEBUG_MODE_$};
+window.DEBUG_MODE = JSON.parse('{$_DEBUG_MODE_$}');
 
 console.log('Listening for errors');
 

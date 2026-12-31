@@ -1,19 +1,27 @@
 <script>
+	import { tick } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { invoke } from '@tauri-apps/api/core';
 	import { taskError } from '../transactions.js';
 	import { changelogImportSection, changelogToBBCode, markdownToBBCode } from '../bbcode';
 	import { readAddonDocument } from '../addon-documents';
 	import BBCodeEditor from './BBCodeEditor.svelte';
+	import InsertCommits from './InsertCommits.svelte';
 
+	/** @type {number | null} */
 	export let addonId = null;
+	/** @type {string | null} */
 	export let contentPath = null;
+	export let addonIgnore = [];
 	export let active = false;
 	export let editorActive = false;
 	export let disabled = false;
 	export let value = '';
 	export let busy = false;
+	/** @type {string | null} */
 	export let invalid = null;
+	// Whether the text was typed or inserted since loading, rather than filled in from a template or draft.
+	export let edited = false;
 
 	let state = null;
 	let context = null;
@@ -27,13 +35,18 @@
 	let error = null;
 	let touched = false;
 	let historyKey = 0;
-	let formattingOpen = false;
 	let editor;
 	let importing = false;
+	let history = null;
+	let historyRequest = 0;
+	let historyContext = null;
+	let pickingCommits = false;
 	const changelogMaxBytes = 7999;
 	const encoder = new TextEncoder();
 
 	$: syncSession(active, addonId, addonId ? null : contentPath);
+	$: ignoreKey = JSON.stringify(addonIgnore);
+	$: ignoreKey, loadHistory(active, addonId, contentPath);
 	$: bytes = encoder.encode(value).length;
 	$: invalid = bytes > changelogMaxBytes ? 'ERR_CHANGELOG_TOO_LONG' : value.includes('\0') ? 'ERR_CHANGELOG_CONTAINS_NUL' : null;
 	$: busy = loading || !!error || !!draftError || !!invalid;
@@ -64,9 +77,9 @@
 			if (!preserveText) {
 				value = next.text;
 				touched = false;
+				edited = false;
 			}
 			historyKey++;
-			formattingOpen = false;
 			if (preserveText) remember();
 		} catch (err) {
 			if (request === loadId) error = String(err);
@@ -96,6 +109,7 @@
 	function onInput(event) {
 		value = event.detail;
 		touched = true;
+		edited = true;
 		remember();
 	}
 
@@ -114,6 +128,48 @@
 		} finally {
 			importing = false;
 		}
+	}
+
+	async function loadHistory(open, id, path) {
+		const context = JSON.stringify([open, id, path]);
+		if (context !== historyContext) {
+			historyContext = context;
+			history = null;
+			pickingCommits = false;
+		}
+		const request = ++historyRequest;
+		if (!open || !path) return;
+		let next = null;
+		try {
+			next = await invoke('git_history', { contentPath: path, addonId: id, addonIgnore });
+		} catch (err) {
+			if (request === historyRequest) console.warn('Could not read the Git history:', err);
+		}
+		if (request === historyRequest) history = next;
+	}
+
+	export function refreshHistory() {
+		return loadHistory(active, addonId, contentPath);
+	}
+
+	// Opens with the commits already loaded; a refresh adds any made since.
+	function chooseCommits() {
+		pickingCommits = true;
+		refreshHistory();
+	}
+
+	function commitText({ short, subject, body }) {
+		const style = AppSettings.changelog_commit_style;
+		if (style === 'hashes') return `- ${subject} (${short})`;
+		if (style === 'messages' && body) return `- ${subject}\n${body.replace(/^(?=.)/gm, '  ')}`;
+		return `- ${subject}`;
+	}
+
+	async function insertCommits(event) {
+		pickingCommits = false;
+		// The editor can't take focus until the dialog is gone.
+		await tick();
+		editor.insert(event.detail.map(commitText).join('\n'), true);
 	}
 
 	export async function flush() {
@@ -140,9 +196,10 @@
 	{#if draftError}
 		<div class="error" role="alert">{$_('changelog_defaults.draft_error', { values: { error: draftError } })}<button type="button" disabled={pendingDrafts > 0} on:click={remember}>{$_('changelog_defaults.retry')}</button></div>
 	{/if}
-	<BBCodeEditor bind:this={editor} id="changes" changelog label={$_('changelog_optional')} {value} on:input={onInput} disabled={disabled || loading || !!error || !state} error={invalid} size={$_('workshop_description_size', { values: { bytes, max: changelogMaxBytes } })} bind:formattingOpen active={active && editorActive} {historyKey} {convertPaste} importLabel={$_('addon_document.import', { values: { file: 'CHANGELOG.md' } })} importDisabled={!contentPath || importing} on:import={importChangelog}/>
-	{#if state?.mode === 'last_entered'}<p class="draft-status" role="status">{$_(draftError ? 'changelog_defaults.unsaved_draft' : 'changelog_defaults.remember_help')}</p>{/if}
+	<BBCodeEditor bind:this={editor} id="changes" changelog label={$_('changelog_optional')} {value} on:input={onInput} disabled={disabled || loading || !!error || !state} error={invalid} help={state?.mode === 'last_entered' ? $_(draftError ? 'changelog_defaults.unsaved_draft' : 'changelog_defaults.remember_help') : ''} size={$_('workshop_description_size', { values: { bytes, max: changelogMaxBytes } })} active={active && editorActive} {historyKey} {convertPaste} importLabel={$_('addon_document.import', { values: { file: 'CHANGELOG.md' } })} importDisabled={!contentPath || importing} on:import={importChangelog} commitsLabel={history?.commits.length ? $_('git_changelog.insert') : ''} on:commits={chooseCommits}/>
 </div>
+
+{#if pickingCommits && history}<InsertCommits {history} on:insert={insertCommits} on:close={() => pickingCommits = false}/>{/if}
 
 <style>
 	.changelog-editor { display: flex; flex-direction: column; gap: .5rem; flex: 1; min-height: 0; min-width: 0; }
@@ -150,5 +207,4 @@
 	.error button { font: inherit; padding: .5rem; margin-left: .5rem; border: 0; border-radius: 4px; background: var(--control); color: var(--text); cursor: pointer; }
 	.error button:disabled { opacity: .5; cursor: default; }
 	.error button:focus-visible { outline: 2px solid #127cff; outline-offset: 1px; }
-	.draft-status { font-size: .75em; line-height: 1.4; color: var(--text-muted); margin: 0; flex-shrink: 0; }
 </style>

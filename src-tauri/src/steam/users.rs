@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant};
+
 use rayon::iter::{IndexedParallelIterator, IntoParallelIterator, ParallelIterator};
 use serde::Serialize;
 
@@ -5,8 +7,7 @@ use steamworks::{Friend, SteamId};
 
 use super::Steam;
 
-static PERSONACHANGE_USER_INFO: std::sync::LazyLock<steamworks::PersonaChange> =
-	std::sync::LazyLock::new(|| steamworks::PersonaChange::NAME | steamworks::PersonaChange::AVATAR);
+const USER_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -32,11 +33,11 @@ impl Steam {
 	pub fn fetch_user(&'static self, steamid: SteamId) -> SteamUser {
 		main_thread_forbidden!();
 
-		if self.client().friends().request_user_information(steamid, false) {
-			self.callback_once(
-				move |p: &steamworks::PersonaStateChange| p.flags & *PERSONACHANGE_USER_INFO == *PERSONACHANGE_USER_INFO && p.steam_id == steamid,
-				10,
-			);
+		// Steam's bindings keep one PersonaStateChange callback at a time, so users fetched together would replace each other's.
+		// Steam answers false once it has the user's details.
+		let started = Instant::now();
+		while self.client().friends().request_user_information(steamid, false) && started.elapsed() < USER_TIMEOUT {
+			self.run_callbacks();
 		}
 
 		let user = SteamUser::from(self.client().friends().get_friend(steamid));
@@ -88,7 +89,9 @@ impl Steam {
 	}
 }
 
+// Waits for Steam, so it must not hold up the thread that runs the other commands.
 #[tauri::command]
-pub fn get_steam_user(steamid64: String) -> Option<SteamUser> {
-	Some(steam!().fetch_user(SteamId::from_raw(steamid64.parse::<u64>().ok()?)))
+pub async fn get_steam_user(steamid64: String) -> Result<Option<SteamUser>, String> {
+	let Ok(steamid64) = steamid64.parse::<u64>() else { return Ok(None) };
+	tauri::async_runtime::spawn_blocking(move || Some(steam!().fetch_user(SteamId::from_raw(steamid64)))).await.map_err(|error| error.to_string())
 }

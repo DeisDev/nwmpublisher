@@ -52,6 +52,7 @@ mod commands;
 mod discord;
 #[cfg(any(windows, target_os = "linux"))]
 mod extraction_window;
+mod git;
 mod news;
 mod notifications;
 mod remote_images;

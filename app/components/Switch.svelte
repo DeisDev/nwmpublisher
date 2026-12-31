@@ -7,8 +7,10 @@
 	export let describedby = null;
 	export let beforeChange = null;
 	export let afterChange = null;
+	export let disabled = false;
 
-	let checked = value;
+	let checked;
+	$: checked = value;
 
 	let checkbox;
 	async function toggle() {
@@ -30,7 +32,7 @@
 	}
 </script>
 
-<button type="button" id={id + '-switch'} class="switch" role="switch" aria-checked={checked} aria-labelledby={labelledby} aria-describedby={describedby} on:click={toggle} class:checked={checked}>
+<button type="button" id={id + '-switch'} class="switch" role="switch" aria-checked={checked} aria-labelledby={labelledby} aria-describedby={describedby} {disabled} on:click={toggle} class:checked={checked}>
 	<span class="circle"></span>
 </button>
 <input type="checkbox" {id} name={id} checked={value ? true : null} bind:this={checkbox} tabindex="-1" aria-hidden="true"/>
@@ -58,6 +60,10 @@
 	.switch:focus-visible {
 		outline: 2px solid #127cff;
 		outline-offset: 2px;
+	}
+	.switch:disabled {
+		opacity: .5;
+		cursor: default;
 	}
 	.switch > .circle {
 		position: absolute;

@@ -9,6 +9,7 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import { addonName, addonRemoval, removalJob, requestDelete, requestUnsubscribe } from '../addon-removal.js';
 	import { settings } from '../settings.js';
+	import { KIND_TAGS, tagLabel } from '../browse.js';
 	import WorkshopStats from './WorkshopStats.svelte';
 	import BBCode from './BBCode.svelte';
 	import { onDestroy } from 'svelte';
@@ -24,6 +25,13 @@
 	export let active = false;
 	export let promises;
 	export let cancel;
+
+	/** The type first, then the other tags, without repeats or the tag every addon has. */
+	function tagsOf(workshop, gma) {
+		const tags = (workshop?.tags ?? gma?.tags ?? []).map(tag => tag.toLowerCase());
+		const type = gma?.type?.toLowerCase();
+		return [...new Set(tags.includes(type) ? [type, ...tags] : tags)].filter(tag => !KIND_TAGS.has(tag));
+	}
 
 	let activeTab = 'details';
 	const tabs = ['details', 'files'];
@@ -219,52 +227,21 @@
 						<button type="button" class="extract-btn" disabled={!gmaPath} on:click={chooseDestination}>{$_('extract')}</button>
 					</div>
 				</div>
-				<div id="preview-panel-details" class="preview-panel details-panel" role="tabpanel" aria-labelledby="preview-tab-details" tabindex="0" hidden={activeTab !== 'details'}>
-					<div id="addon">
+				<div id="preview-panel-details" class="preview-panel details-panel item-page scrollbar" role="tabpanel" aria-labelledby="preview-tab-details" tabindex="0" hidden={activeTab !== 'details'}>
+					<div class="item-layout" class:single={!workshop}>
+					<div id="addon" class="item-header">
 						{#key $promises}
-						<Addon previewing={true} workshopData={$promises[0]} installedData={$promises[1]} fallbackName={gma ? (gma.name ?? gma.extracted_name) : null}>
+						<Addon previewing={true} workshopData={$promises[0]} installedData={$promises[1]} fallbackName={gma ? (gma.title || gma.extractedName) : null}>
 						<div class="addon-metadata">
-						{#if workshop}
-							<div id="tags">
-								{#if workshop.tags}
-									{#if gma && gma.type && workshop.tags.indexOf(gma.type.toLowerCase()) !== -1}
-										<div class="tag {gma.type.toLowerCase()}">{gma.type}</div>
-									{/if}
-									{#each workshop.tags as tag}
-										<div class="tag {tag.toLowerCase()}">{tag}</div>
-									{/each}
-								{/if}
-								{#if gma && gma.tags}
-									{#each gma.tags as tag}
-										{#if !workshop.tags || workshop.tags.indexOf(tag) !== -1}
-											<div class="tag {tag.toLowerCase()}">{tag}</div>
-										{/if}
-									{/each}
-								{/if}
-							</div>
-						{:else if gma}
-							{#if gma.tags}
-								<div id="tags">
-									{#if gma.type && gma.tags.indexOf(gma.type.toLowerCase()) !== -1}
-										<div class="tag {gma.type.toLowerCase()}">{gma.type}</div>
-									{/if}
-									{#each gma.tags as tag}
-										<div class="tag {tag.toLowerCase()}">{tag}</div>
-									{/each}
-								</div>
-							{/if}
+						{#if tagsOf(workshop, gma).length}
+							<div id="tags">{#each tagsOf(workshop, gma) as tag}<span class="tag-chip" data-tag={tag}>{tagLabel(tag)}</span>{/each}</div>
 						{/if}
 						<table id="addon-info">
 							<tbody>
-								{#if gma && gma.size > 0}
+								{#if gma && gma.size > 0 && gma.size !== workshop?.fileSize}
 									<tr>
 										<th>{$_('size')}</th>
 										<td>{$formatSize(gma.size)}</td>
-									</tr>
-								{:else if workshop && workshop.fileSize > 0}
-									<tr>
-										<th>{$_('size')}</th>
-										<td>{$formatSize(workshop.fileSize)}</td>
 									</tr>
 								{/if}
 								{#if workshop}
@@ -272,8 +249,8 @@
 										<tr>
 											<th>{$_('author')}</th>
 											<td>
-												<a target="_blank" class="nostyle" href="https://steamcommunity.com/profiles/{workshop.owner.steamid64}">
-													<img id="avatar" src="data:image/png;base64,{workshop.owner.avatar}"/>
+												<a target="_blank" class="nostyle" href="https://steamcommunity.com/profiles/{workshop.owner.steamid}">
+													<img id="avatar" src={workshop.owner.avatar ? `data:image/png;base64,${workshop.owner.avatar}` : '/img/steam_anonymous.jpg'} alt=""/>
 													<span>{workshop.owner.name}</span>
 												</a>
 											</td>
@@ -285,23 +262,23 @@
 												{#await Steam.getSteamUser(workshop.steamid64)}
 													<div id="author-loading">
 														<a target="_blank" class="nostyle" href="https://steamcommunity.com/profiles/{workshop.steamid64}">
-															<img id="avatar" src="/img/steam_anonymous.jpg"/>
+															<img id="avatar" src="/img/steam_anonymous.jpg" alt=""/>
 															{new SteamID(workshop.steamid64).getSteam2RenderedID(true)}
 														</a>
 													</div>
 												{:then owner}
 													<a target="_blank" class="nostyle" href="https://steamcommunity.com/profiles/{workshop.steamid64}">
-														<img id="avatar" src="data:image/png;base64,{owner.avatar}"/>
+														<img id="avatar" src={owner.avatar ? `data:image/png;base64,${owner.avatar}` : '/img/steam_anonymous.jpg'} alt=""/>
 														<span>{owner.name}</span>
 													</a>
 												{:catch}
 													<div id="author-loading">
 														<a target="_blank" class="nostyle" href="https://steamcommunity.com/profiles/{workshop.steamid64}">
-															<img id="avatar" src="/img/steam_anonymous.jpg"/>
+															<img id="avatar" src="/img/steam_anonymous.jpg" alt=""/>
 															{new SteamID(workshop.steamid64).getSteam2RenderedID(true)}
 														</a>
 													</div>
-													&nbsp;<Dead inline="true"/>
+													&nbsp;<Dead inline/>
 												{/await}
 											</td>
 										</tr>
@@ -319,13 +296,14 @@
 						</Addon>
 						{/key}
 					</div>
-					{#if workshop}<WorkshopStats item={workshop}/>{/if}
-					<div id="description" class="select">
+					{#if workshop}<aside class="item-side"><WorkshopStats item={workshop}/></aside>{/if}
+					<div id="description" class="item-body select">
 						{#if workshop?.description ?? gma?.description}
 							<BBCode value={workshop?.description ?? gma.description}/>
 						{:else}
 							<p class="empty-description">{$_('addon_preview.no_description')}</p>
 						{/if}
+					</div>
 					</div>
 				</div>
 				<div id="preview-panel-files" class="preview-panel files-panel" role="tabpanel" aria-labelledby="preview-tab-files" tabindex="0" hidden={activeTab !== 'files'}>
@@ -417,7 +395,7 @@
 		overflow: auto;
 	}
 	.preview-panel[hidden] { display: none; }
-	.details-panel { padding: 1.5rem 2rem; --workshop-stats-columns: repeat(4, minmax(0, 1fr)); }
+	.details-panel { padding: 1.5rem 2rem; }
 	.preview-actions { gap: 1rem; }
 	.files-panel { display: flex; }
 	.file-layout { display: flex; flex: 1; min-width: 0; min-height: 0; }
@@ -427,10 +405,8 @@
 		.file-layout { flex-direction: column; }
 		.has-preview .file-list { flex: 0 0 38%; min-height: 8rem; }
 	}
-	#addon { margin-bottom: 1.5rem; }
 	.addon-metadata { display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
-	#tags { display: flex; flex-wrap: wrap; gap: .35rem .6rem; line-height: 1.4; }
-	#tags :global(.tag) { margin: 0; }
+	#tags { display: flex; flex-wrap: wrap; gap: .35rem; }
 	#addon-info { order: -1; border-collapse: collapse; text-align: start; font-size: .85rem; }
 	#addon-info tbody { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
 	#addon-info tr { display: flex; align-items: center; gap: .5rem; }
@@ -438,13 +414,12 @@
 	#addon-info th, #addon-info td { padding: 0; }
 	#addon-info .file-name { overflow-wrap: anywhere; }
 	#description {
-		margin-top: 1.5rem;
 		color: var(--text);
 		line-height: 1.6;
 	}
 	.empty-description { color: var(--text-muted); }
 	@media (max-width: 600px) {
-		.details-panel { padding: 1rem; --workshop-stats-columns: repeat(2, minmax(0, 1fr)); }
+		.details-panel { padding: 1rem; }
 		.preview-toolbar { padding-inline: .5rem; }
 		.preview-tabs button { padding-inline: .75rem; }
 		.preview-actions { gap: .5rem; }

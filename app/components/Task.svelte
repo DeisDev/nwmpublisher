@@ -138,7 +138,7 @@
 
 </script>
 
-<div bind:this={taskElem} class="task" class:error={error || cancelled || failed} class:pending={!finished && transaction?.state !== 'unknown'} class:uncertain={transaction?.state === 'unknown'} style="transform: translateY({y}px)" class:expired={expired}>
+<div bind:this={taskElem} class="task" class:error={error || cancelled || failed} class:pending={!finished && transaction?.state !== 'unknown'} class:uncertain={transaction?.state === 'unknown'} style="transform: translateY({y}px)" class:expired={expired} class:prompt={finished && action?.dismissible}>
 	<div>
 		{#if !error && !cancelled && !failed}
 			<div id="progress" style="width: {finished ? 100 : progress}%"></div>
@@ -154,8 +154,10 @@
 			{:else if cancelled}
 				{$_('cancelled')}
 			{:else if finished}
-				{#if transaction}
-					<span class="error-message" role={action?.dismissible ? 'status' : undefined} title={warningText(transaction)}>{action?.message ?? $_(transaction.warnings?.length || transaction.result?.cleanupWarnings?.length ? 'job_cleanup_warning' : 'done')}</span>
+				{#if action?.dismissible}
+					<span class="prompt-text" role="status"><strong>{action.message}</strong><span>{action.detail}</span></span>
+				{:else if transaction}
+					<span class="error-message" title={warningText(transaction)}>{$_(transaction.warnings?.length || transaction.result?.cleanupWarnings?.length ? 'job_cleanup_warning' : 'done')}</span>
 				{:else if failed}
 					<span class="error-message" role="alert" title={statusTextFn}>{statusTextFn}</span>
 				{:else}
@@ -172,7 +174,7 @@
 			</div>
 		{/if}
 		{#if action && !expired}
-			<button type="button" class="action" on:click={runAction}>{action.label}</button>
+			<button type="button" class="action" on:click={runAction}>{#if action.icon}<svelte:component this={action.icon} size="1rem" aria-hidden="true"/>{/if}{action.label}</button>
 			{#if action.dismissible}
 				<div class="close-actions">
 					<button type="button" on:click={expire} aria-label={$_('close')}><Cross class="icon" stroke-width="3"/></button>
@@ -195,6 +197,20 @@
 	.task .action { margin-inline-end: .6rem; padding: .35rem .7rem; border: 0; border-radius: 4px; background: rgb(0 0 0 / 30%); color: inherit; font: inherit; font-weight: 600; line-height: normal; cursor: pointer; pointer-events: auto; }
 	.task .action:hover { background: rgb(0 0 0 / 45%); }
 	.task .action:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+	/* A finished job that asks for something is a quiet card, so its text and button stay readable on any success color. */
+	.task.prompt { z-index: 1; }
+	.task.prompt > div { border: 1px solid var(--border-strong); background-color: var(--bg-raised); color: var(--text); }
+	.task.prompt #progress { inset-block-end: 0; height: 2px; }
+	.task.prompt #content { justify-content: flex-start; padding-inline: .9rem .75rem; text-align: start; text-shadow: none; }
+	.task.prompt #status { flex: none; width: 1.6rem; height: 1.6rem; margin-inline-end: .75rem; border-radius: 50%; background: color-mix(in srgb, var(--success) 22%, transparent); color: color-mix(in srgb, var(--success) 75%, var(--text)); }
+	.prompt-text { display: grid; gap: .1rem; min-width: 0; font-size: .85rem; line-height: 1.25; }
+	.prompt-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.prompt-text > span { color: var(--text-muted); font-size: .75rem; }
+	.task.prompt .action { display: inline-flex; flex: none; align-items: center; gap: .4rem; background: var(--neutral); color: #fff; font-size: .85rem; }
+	.task.prompt .action:hover { background: var(--neutral-dark); }
+	.task.prompt .action:focus-visible, .task.prompt .close-actions button:focus-visible { outline-color: #127cff; }
+	.task.prompt .close-actions button { padding: .35rem; border-radius: 4px; color: var(--text-muted); line-height: 0; }
+	.task.prompt .close-actions button:hover { background: var(--control); color: var(--text); }
 	.task.error:not(.pending) { z-index: 1; }
 	.task {
 		z-index: 1;

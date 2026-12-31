@@ -363,6 +363,7 @@
 			];
 		}
 		const subscribed = $subscribedIds.has(String(item.id));
+		/** @type {import('../types').MenuItem[]} */
 		const menu = [
 			{ icon: Eye, label: $_('open'), click: () => openItem(String(item.id), item.title) },
 			{ icon: ScanEye, label: $_('browse_quick_look'), click: () => quickLook = item },
@@ -462,54 +463,54 @@
 					<button type="button" role="tab" aria-selected={query.kind === kind} class:selected={query.kind === kind} on:click={() => update({ kind })}>{$_('browse_mode_' + kind)}</button>
 				{/each}
 			</div>
-			{#if chips.length}
-				<div class="chips">
-					{#each chips as chip (chip.key)}
-						<button type="button" class="chip" aria-label={$_('browse_remove_filter', { values: { filter: chip.label } })} on:click={() => clearChip(chip)}>{chip.label}<X size=".8rem"/></button>
-					{/each}
-					<button type="button" class="plain" on:click={resetFilters}>{$_('browse_clear_filters')}</button>
-				</div>
-			{/if}
-			<p class="status" role="status">
-				{#if pageStats.length}{$_('browse_scan_status', { values: { shown: total, scanned, total: matching } })}{/if}
-				{#if query.source !== 'everyone'}<span class="limit">{$_('browse_source_limit')}</span>{/if}
-			</p>
-			{#if paused}
-				<div class="panel">
-					<span>{$_('browse_paused', { values: { scanned } })}</span>
-					<button type="button" on:click={() => next.resume()}>{$_('browse_keep_scanning')}</button>
-				</div>
-			{/if}
-			{#if selectable && $selection.active}
-				<div class="panel page-selection">
-					<div class="selection-summary">
-						<span class="count">{$_('browse_selection_count', { values: { count: selectedCount } })}</span>
-						<button type="button" class="plain selection-button" aria-label={$_('browse_select_loaded')} use:tippy={$_('browse_select_loaded')} on:click={selectAll}><ListChecks size="1rem"/><span class="toolbar-label">{$_('browse_select_loaded')}</span></button>
-						<button type="button" class="plain selection-button" disabled={!selectedCount} aria-label={$_('clear_selection_label')} use:tippy={$_('clear_selection_label')} on:click={selection.clear}><Square size="1rem"/><span class="toolbar-label">{$_('clear_selection')}</span></button>
-					</div>
-					<div class="selection-actions">
-						<button type="button" class="selection-button" disabled={!toSubscribe.length || !!$browseJob} aria-label={$_('browse_subscribe_count', { values: { count: toSubscribe.length } })} use:tippy={$_('browse_subscribe_count', { values: { count: toSubscribe.length } })} on:click={() => subscribe(toSubscribe)}><CirclePlus size="1rem"/><span class="toolbar-label">{$_('browse_subscribe_count', { values: { count: toSubscribe.length } })}</span></button>
-						<button type="button" class="selection-button" disabled={!toUnsubscribe.length || !!$browseJob} aria-label={$_('browse_unsubscribe_count', { values: { count: toUnsubscribe.length } })} use:tippy={$_('browse_unsubscribe_count', { values: { count: toUnsubscribe.length } })} on:click={() => unsubscribe(toUnsubscribe)}><CircleMinus size="1rem"/><span class="toolbar-label">{$_('browse_unsubscribe_count', { values: { count: toUnsubscribe.length } })}</span></button>
-						<button type="button" class="selection-button" disabled={!selectedCount} aria-label={$_('collections_menu')} use:tippy={$_('collections_menu')} on:click={() => chooseCollections(ids(selectedItems))}><ListPlus size="1rem"/><span class="toolbar-label">{$_('collections_menu')}</span></button>
-						{#if query.kind === 'addon'}
-							<button type="button" class="selection-button" disabled={!downloadable.length} aria-label={$_('browse_download_count', { values: { count: downloadable.length } })} use:tippy={$_('browse_download_count', { values: { count: downloadable.length } })} on:click={() => downloadItems(ids(downloadable))}><CloudDownload size="1rem"/><span class="toolbar-label">{$_('browse_download_count', { values: { count: downloadable.length } })}</span></button>
-						{/if}
-						<button type="button" class="selection-button" disabled={!selectedCount} aria-label={$_('copy_links')} use:tippy={$_('copy_links')} on:click={() => copyLinks(selectedItems)}><LinkChain size="1rem"/><span class="toolbar-label">{$_('copy_links')}</span></button>
-					</div>
-				</div>
-			{/if}
-			{#if $browseJob && (!$browseJob.quiet || $browseJob.retryIn)}
-				<div class="panel job">
-					<span id="browse-job-status">{$browseJob.retryIn ? $_('collections_save_throttled', { values: { seconds: $browseJob.retryIn } }) : $_($browseJob.action === 'subscribe' ? 'collections_subscribing' : 'bulk_unsubscribing', { values: { completed: $browseJob.completed, total: $browseJob.total } })}</span>
-					<progress max={$browseJob.total} value={$browseJob.completed} aria-labelledby="browse-job-status"></progress>
-					{#if $browseJob.stoppable}<button type="button" on:click={stopJob}>{$_('stop')}</button>{/if}
-				</div>
-			{/if}
 			<div class="content">
 				{#if filtersOpen}
 					<BrowseFilters {query} {tagOptions} onChange={update}/>
 				{/if}
 				<div class="results">
+					{#if chips.length}
+						<div class="chips">
+							{#each chips as chip (chip.key)}
+								<button type="button" class="chip" aria-label={$_('browse_remove_filter', { values: { filter: chip.label } })} on:click={() => clearChip(chip)}>{chip.label}<X size=".8rem"/></button>
+							{/each}
+							<button type="button" class="plain" on:click={resetFilters}>{$_('browse_clear_filters')}</button>
+						</div>
+					{/if}
+					<p class="status" role="status">
+						{#if pageStats.length}{$_('browse_scan_status', { values: { shown: total, scanned, total: matching } })}{/if}
+						{#if query.source !== 'everyone'}<span class="limit">{$_('browse_source_limit')}</span>{/if}
+					</p>
+					{#if paused}
+						<div class="panel">
+							<span>{$_('browse_paused', { values: { scanned } })}</span>
+							<button type="button" on:click={() => next.resume()}>{$_('browse_keep_scanning')}</button>
+						</div>
+					{/if}
+					{#if selectable && $selection.active}
+						<div class="panel page-selection">
+							<div class="selection-summary">
+								<span class="count">{$_('browse_selection_count', { values: { count: selectedCount } })}</span>
+								<button type="button" class="plain selection-button" aria-label={$_('browse_select_loaded')} use:tippy={$_('browse_select_loaded')} on:click={selectAll}><ListChecks size="1rem"/><span class="toolbar-label">{$_('browse_select_loaded')}</span></button>
+								<button type="button" class="plain selection-button" disabled={!selectedCount} aria-label={$_('clear_selection_label')} use:tippy={$_('clear_selection_label')} on:click={selection.clear}><Square size="1rem"/><span class="toolbar-label">{$_('clear_selection')}</span></button>
+							</div>
+							<div class="selection-actions">
+								<button type="button" class="selection-button" disabled={!toSubscribe.length || !!$browseJob} aria-label={$_('browse_subscribe_count', { values: { count: toSubscribe.length } })} use:tippy={$_('browse_subscribe_count', { values: { count: toSubscribe.length } })} on:click={() => subscribe(toSubscribe)}><CirclePlus size="1rem"/><span class="toolbar-label">{$_('browse_subscribe_count', { values: { count: toSubscribe.length } })}</span></button>
+								<button type="button" class="selection-button" disabled={!toUnsubscribe.length || !!$browseJob} aria-label={$_('browse_unsubscribe_count', { values: { count: toUnsubscribe.length } })} use:tippy={$_('browse_unsubscribe_count', { values: { count: toUnsubscribe.length } })} on:click={() => unsubscribe(toUnsubscribe)}><CircleMinus size="1rem"/><span class="toolbar-label">{$_('browse_unsubscribe_count', { values: { count: toUnsubscribe.length } })}</span></button>
+								<button type="button" class="selection-button" disabled={!selectedCount} aria-label={$_('collections_menu')} use:tippy={$_('collections_menu')} on:click={() => chooseCollections(ids(selectedItems))}><ListPlus size="1rem"/><span class="toolbar-label">{$_('collections_menu')}</span></button>
+								{#if query.kind === 'addon'}
+									<button type="button" class="selection-button" disabled={!downloadable.length} aria-label={$_('browse_download_count', { values: { count: downloadable.length } })} use:tippy={$_('browse_download_count', { values: { count: downloadable.length } })} on:click={() => downloadItems(ids(downloadable))}><CloudDownload size="1rem"/><span class="toolbar-label">{$_('browse_download_count', { values: { count: downloadable.length } })}</span></button>
+								{/if}
+								<button type="button" class="selection-button" disabled={!selectedCount} aria-label={$_('copy_links')} use:tippy={$_('copy_links')} on:click={() => copyLinks(selectedItems)}><LinkChain size="1rem"/><span class="toolbar-label">{$_('copy_links')}</span></button>
+							</div>
+						</div>
+					{/if}
+					{#if $browseJob && (!$browseJob.quiet || $browseJob.retryIn)}
+						<div class="panel job">
+							<span id="browse-job-status">{$browseJob.retryIn ? $_('collections_save_throttled', { values: { seconds: $browseJob.retryIn } }) : $_($browseJob.action === 'subscribe' ? 'collections_subscribing' : 'bulk_unsubscribing', { values: { completed: $browseJob.completed, total: $browseJob.total } })}</span>
+							<progress max={$browseJob.total} value={$browseJob.completed} aria-labelledby="browse-job-status"></progress>
+							{#if $browseJob.stoppable}<button type="button" on:click={stopJob}>{$_('stop')}</button>{/if}
+						</div>
+					{/if}
 					<AddonScroller bind:this={scroller} bind:total bind:more {next} {onClick} selection={selectable ? selection : null} quickSubscribe={selectable} {contextItems} {view} {columns} {columnLabel} {extra} label={$_('browse_workshop')} emptyMessage={$_('browse_no_results')} onSelectAll={selectable ? selectAll : null} onQuickLook={addon => quickLook = addon.workshop} placeholders={!paused}/>
 				</div>
 			</div>
@@ -582,9 +583,11 @@
 		display: flex;
 		flex: 1;
 		min-height: 0;
-		padding-top: .5rem;
 	}
 	.results {
+		--scroller-top: .5rem;
+		display: flex;
+		flex-direction: column;
 		flex: 1;
 		min-width: 0;
 		min-height: 0;
@@ -626,7 +629,7 @@
 		flex-wrap: wrap;
 		gap: .25rem 1rem;
 		min-height: 1.2em;
-		margin: .5rem 1.5rem 0;
+		margin: .75rem 1.5rem 0;
 		color: var(--text-soft);
 	}
 	.limit {

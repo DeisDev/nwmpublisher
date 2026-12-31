@@ -51,7 +51,8 @@ window.updateCustomColor = function(name, colorInt) {
 
 if (import.meta.env.PROD) {
 	document.addEventListener('contextmenu', e => {
-		if (!e.target.closest('input, textarea') && !e.target.isContentEditable) e.preventDefault();
+		const target = /** @type {HTMLElement} */ (e.target);
+		if (!target.closest('input, textarea') && !target.isContentEditable) e.preventDefault();
 	});
 }
 
@@ -67,9 +68,11 @@ function openExternalLink(e) {
 document.addEventListener('click', openExternalLink);
 document.addEventListener('auxclick', openExternalLink);
 
+let languageReady;
+
 __NWMPUBLISHER__(() => {
 	settings.set(AppSettings);
-	if (AppSettings.language) switchLanguage(AppSettings.language);
+	languageReady = switchLanguage(AppSettings.language);
 	applyTheme(AppSettings.theme);
 	applyCardSize(AppSettings.addon_card_size);
 	applyInterfaceScale(AppSettings.interface_scale);
@@ -78,7 +81,7 @@ __NWMPUBLISHER__(() => {
 	updateCustomColor('success', AppSettings.color_success);
 	updateCustomColor('warning', AppSettings.color_warning);
 	updateCustomColor('error', AppSettings.color_error);
-}).then(() => {
+}).then(() => languageReady).then(() => {
 	mount(App, { target: document.body });
 }).catch(error => {
 	console.error('Failed to initialize nwmpublisher:', error);

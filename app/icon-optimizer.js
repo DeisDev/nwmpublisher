@@ -122,10 +122,13 @@ async function fitGif(bytes, width, height, options, limit, density, lossless, s
 	const high = Math.max(floor, Math.min(cap, estimate));
 	const likely = density * width * height * (cap / longest) ** 2 <= limit;
 	let edges = likely ? [cap] : ladder(high, Math.max(floor, Math.floor(high / 2)), workers);
-	let best, output, upper;
+	let best, upper;
+	/** @type {Blob | undefined} */
+	let output;
 	let refined = false;
 	while (edges.length) {
 		progress(edges[0]);
+		/** @type {{ edge: number, lossless?: boolean }[]} */
 		const candidates = edges.map(edge => ({ edge }));
 		if (lossless && edges[0] === cap && bytes.byteLength <= 2 * limit) candidates.unshift({ edge: longest, lossless });
 		const round = await largestFit(candidates, encode, limit, signal);
@@ -183,6 +186,26 @@ export async function readIcon(file, signal) {
 	const jpeg = type === 'image/jpeg';
 	const canSquare = !gif && (sourceWidth < 512 || sourceHeight < 512 || sourceWidth !== sourceHeight);
 	return { file, source, image, sourceWidth, sourceHeight, gif, jpeg, canSquare };
+}
+
+const SCREENSHOT_EDGES = [2560, 1920, 1600, 1280, 960];
+
+/** Makes a screenshot small enough for Steam, keeping it as large and sharp as fits. */
+export async function shrinkImage(file, signal) {
+	const { source, image, sourceWidth, sourceHeight, gif } = await readIcon(file, signal);
+	const done = async output => ({ dataUrl: await readUrl(output), size: output.size, originalSize: file.size });
+	if (source.size < ICON_LIMIT) return done(source);
+	// Shrinking a GIF this way would lose its animation.
+	if (gif) throw new Error('media_gif_large');
+	const longest = Math.max(sourceWidth, sourceHeight);
+	for (const edge of [longest, ...SCREENSHOT_EDGES.filter(edge => edge < longest)]) {
+		for (const quality of [92, 85, 78]) {
+			signal.throwIfAborted();
+			const output = await photo(image, Math.max(1, Math.round(sourceWidth * edge / longest)), Math.max(1, Math.round(sourceHeight * edge / longest)), 'image/jpeg', quality);
+			if (output.size < ICON_LIMIT) return done(output);
+		}
+	}
+	throw new Error('icon_failed');
 }
 
 export async function optimizeIcon(icon, options, signal, progress) {

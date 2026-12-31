@@ -1,77 +1,80 @@
 <script context="module">
 	import { writable } from 'svelte/store';
-	const savingLayout = writable(false);
-	const savingScrollSync = writable(false);
-	const savingSide = writable(false);
+	const savingPreview = writable(false);
 </script>
 
 <script>
 	import { _ } from 'svelte-i18n';
 	import { saveSettings, settings } from '../settings.js';
-	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
-	import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import Bold from '@lucide/svelte/icons/bold';
+	import Code from '@lucide/svelte/icons/code';
+	import Eye from '@lucide/svelte/icons/eye';
+	import EyeOff from '@lucide/svelte/icons/eye-off';
 	import FileInput from '@lucide/svelte/icons/file-input';
+	import GitCommit from '@lucide/svelte/icons/git-commit-horizontal';
+	import Heading1 from '@lucide/svelte/icons/heading-1';
+	import Heading2 from '@lucide/svelte/icons/heading-2';
+	import Heading3 from '@lucide/svelte/icons/heading-3';
+	import Image from '@lucide/svelte/icons/image';
+	import Italic from '@lucide/svelte/icons/italic';
+	import Link from '@lucide/svelte/icons/link';
+	import List from '@lucide/svelte/icons/list';
+	import ListOrdered from '@lucide/svelte/icons/list-ordered';
+	import Maximize from '@lucide/svelte/icons/maximize';
+	import Minimize from '@lucide/svelte/icons/minimize';
+	import Quote from '@lucide/svelte/icons/quote';
+	import Redo from '@lucide/svelte/icons/redo-2';
+	import Strikethrough from '@lucide/svelte/icons/strikethrough';
+	import Underline from '@lucide/svelte/icons/underline';
+	import Undo from '@lucide/svelte/icons/undo-2';
 	import { createEventDispatcher, onDestroy, tick, afterUpdate } from 'svelte';
 	import { canLinkSelection, closingTag, linkText, listBreak, unwrapTag, highlightBBCode, tagCompletions, completeTag, indentLines } from '../bbcode';
 	import { syncBBCodeScroll } from '../bbcodeScroll';
 	import { closeDialog, openDialog } from '../modals.js';
+	import { toolbar } from '../toolbar.js';
 	import SyntaxText from './SyntaxText.svelte';
 	import BBCode from './BBCode.svelte';
+	import ToolbarMenu from './ToolbarMenu.svelte';
 
 	export let id;
 	export let label;
 	export let value = '';
 	export let disabled = false;
+	/** @type {string | null} */
 	export let error = null;
 	export let help = '';
 	export let size = '';
-	export let formattingOpen = false;
 	export let active = true;
+	/** @type {string | number} */
 	export let historyKey = 0;
+	/** @type {((text: string) => string | null) | null} */
 	export let convertPaste = null;
 	export let importLabel = '';
 	export let importDisabled = false;
+	export let commitsLabel = '';
 	export let changelog = false;
 
-	async function changeLayout(event) {
-		const layout = event.currentTarget.value;
-		$savingLayout = true;
+	async function savePreview(patch) {
+		if ($savingPreview) return;
+		$savingPreview = true;
 		try {
-			await saveSettings({ bbcode_preview_layout: layout });
-			AppSettings.bbcode_preview_layout = layout;
-		} catch {
-			event.target.value = $settings.bbcode_preview_layout;
-		} finally {
-			$savingLayout = false;
-		}
-	}
-
-	async function toggleScrollSync() {
-		const enabled = !$settings.bbcode_sync_scroll;
-		$savingScrollSync = true;
-		try {
-			await saveSettings({ bbcode_sync_scroll: enabled });
-			AppSettings.bbcode_sync_scroll = enabled;
+			await saveSettings(patch);
+			Object.assign(AppSettings, patch);
 		} catch {
 			return;
 		} finally {
-			$savingScrollSync = false;
+			$savingPreview = false;
 		}
 	}
 
-	async function swapSides() {
-		const first = !$settings.bbcode_preview_first;
-		$savingSide = true;
-		try {
-			await saveSettings({ bbcode_preview_first: first });
-			AppSettings.bbcode_preview_first = first;
-		} catch {
-			return;
-		} finally {
-			$savingSide = false;
-		}
-	}
+	$: showPreview = $settings.bbcode_show_preview;
+	$: previewOptions = [
+		{ label: $_('bbcode.horizontal'), radio: true, checked: horizontal, action: () => savePreview({ bbcode_preview_layout: 'horizontal' }) },
+		{ label: $_('bbcode.vertical'), radio: true, checked: !horizontal, action: () => savePreview({ bbcode_preview_layout: 'vertical' }) },
+		{ label: $_('bbcode.preview_first'), separator: true, checked: $settings.bbcode_preview_first, action: () => savePreview({ bbcode_preview_first: !$settings.bbcode_preview_first }) },
+		{ label: $_('bbcode.sync_scroll'), checked: $settings.bbcode_sync_scroll, action: () => savePreview({ bbcode_sync_scroll: !$settings.bbcode_sync_scroll }) },
+	];
 
 	const paneMinRem = 9;
 	let panes;
@@ -152,15 +155,20 @@
 	}
 
 	const dispatch = createEventDispatcher();
-	const formats = [
-		{ tag: 'b', label: 'B', key: 'b' }, { tag: 'i', label: 'I', key: 'i' }, { tag: 'u', label: 'U', key: 'u' },
-		{ tag: 'strike', label: 'S', key: 'x', shift: true },
-		{ tag: 'h1', label: 'H1', key: '1', shift: true }, { tag: 'h2', label: 'H2', key: '2', shift: true }, { tag: 'h3', label: 'H3', key: '3', shift: true },
-		{ tag: 'spoiler', key: 's', shift: true }, { tag: 'url', key: 'k' }, { tag: 'img', key: 'm', shift: true },
-		{ tag: 'list', key: '8', shift: true }, { tag: 'olist', key: '7', shift: true }, { tag: 'code', key: 'e', shift: true },
-		{ tag: 'quote', key: 'q', shift: true }, { tag: 'noparse', key: 'l', shift: true }, { tag: 'hr', label: 'HR', key: 'h', shift: true },
-		{ tag: 'table', key: '4', shift: true }, { tag: 'tr', key: '5', shift: true }, { tag: 'th', key: '6', shift: true }, { tag: 'td', key: '9', shift: true },
+	const toolGroups = [
+		[{ tag: 'b', icon: Bold, key: 'b' }, { tag: 'i', icon: Italic, key: 'i' }, { tag: 'u', icon: Underline, key: 'u' }, { tag: 'strike', icon: Strikethrough, key: 'x', shift: true }],
+		[{ tag: 'h1', icon: Heading1, key: '1', shift: true }, { tag: 'h2', icon: Heading2, key: '2', shift: true }, { tag: 'h3', icon: Heading3, key: '3', shift: true }],
+		[{ tag: 'list', icon: List, key: '8', shift: true }, { tag: 'olist', icon: ListOrdered, key: '7', shift: true }],
+		[{ tag: 'url', icon: Link, key: 'k' }, { tag: 'img', icon: Image, key: 'm', shift: true }, { tag: 'quote', icon: Quote, key: 'q', shift: true }, { tag: 'code', icon: Code, key: 'e', shift: true }],
 	];
+	const moreFormats = [
+		{ tag: 'spoiler', key: 's', shift: true }, { tag: 'hr', key: 'h', shift: true }, { tag: 'noparse', key: 'l', shift: true },
+		{ tag: 'table', key: '4', shift: true, separator: true }, { tag: 'tr', key: '5', shift: true }, { tag: 'th', key: '6', shift: true }, { tag: 'td', key: '9', shift: true },
+	];
+	const formats = [...toolGroups.flat(), ...moreFormats];
+	$: moreItems = moreFormats.map(format => ({
+		label: $_('bbcode.' + format.tag), separator: format.separator, shortcut: 'Ctrl+' + shortcut(format), keys: keyShortcuts(format), action: () => formatText(format.tag),
+	}));
 	let input;
 	let host;
 	let editor;
@@ -197,7 +205,7 @@
 		const walker = document.createTreeWalker(highlight, NodeFilter.SHOW_TEXT);
 		let offset = completion.end;
 		let node;
-		while ((node = walker.nextNode())) {
+		while ((node = /** @type {Text | null} */ (walker.nextNode()))) {
 			if (offset <= node.length) break;
 			offset -= node.length;
 		}
@@ -294,6 +302,10 @@
 
 	function shortcut(format) {
 		return (format.shift ? 'Shift+' : '') + format.key.toUpperCase();
+	}
+
+	function keyShortcuts(format) {
+		return `Control+${shortcut(format)} Meta+${shortcut(format)}`;
 	}
 
 	function onKeydown(event) {
@@ -438,9 +450,10 @@
 		recordChange(before, 'insertFromPaste');
 	}
 
-	export function insert(text) {
+	export function insert(text, ownLine = false) {
 		if (disabled || composition) return;
 		const before = snapshot();
+		if (ownLine && before.selection[0] > 0 && before.value[before.selection[0] - 1] !== '\n') text = '\n' + text;
 		input.focus({ preventScroll: true });
 		input.setRangeText(text, before.selection[0], before.selection[1], 'end');
 		recordChange(before);
@@ -585,48 +598,47 @@
 			<div class="editor-title">
 				{#if fullscreen}
 					<button type="button" class="back-button" title={$_('bbcode.restore')} on:click={() => closeFullscreen()}>
-						<span aria-hidden="true">←</span>{$_('bbcode.back')}
+						<ArrowLeft size=".9rem" aria-hidden="true"/>{$_('bbcode.back')}
 					</button>
 				{/if}
 				<label for={id}>{label}</label>
 			</div>
-			<div class="editor-actions">
-				<button type="button" title={`${$_('bbcode.undo')} (Ctrl/Cmd+Z)`} aria-label={$_('bbcode.undo')} aria-keyshortcuts="Control+Z Meta+Z" disabled={disabled || !!composition || !undoStack.length} on:click={() => restoreHistory()}>
-					<span aria-hidden="true">↶</span>
+			{#if importLabel || commitsLabel}
+				<div class="editor-actions">
+					{#if importLabel}
+						<button type="button" disabled={disabled || importDisabled} on:click={() => dispatch('import')}><FileInput size=".9rem" aria-hidden="true"/>{importLabel}</button>
+					{/if}
+					{#if commitsLabel}
+						<button type="button" {disabled} on:click={() => dispatch('commits')}><GitCommit size=".9rem" aria-hidden="true"/>{commitsLabel}</button>
+					{/if}
+				</div>
+			{/if}
+		</div>
+		<div class="bbcode-toolbar" role="toolbar" aria-label={$_('bbcode.toolbar')} aria-controls={id} use:toolbar>
+			<div class="tool-group">
+				<button type="button" class="tool" title={`${$_('bbcode.undo')} (Ctrl/Cmd+Z)`} aria-label={$_('bbcode.undo')} aria-keyshortcuts="Control+Z Meta+Z" disabled={disabled || !!composition || !undoStack.length} on:click={() => restoreHistory()}><Undo size="1rem" aria-hidden="true"/></button>
+				<button type="button" class="tool" title={`${$_('bbcode.redo')} (Ctrl+Y / Ctrl/Cmd+Shift+Z)`} aria-label={$_('bbcode.redo')} aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" disabled={disabled || !!composition || !redoStack.length} on:click={() => restoreHistory(true)}><Redo size="1rem" aria-hidden="true"/></button>
+			</div>
+			{#each toolGroups as group}
+				<div class="tool-group">
+					{#each group as format}
+						<button type="button" class="tool" title={`${$_('bbcode.' + format.tag)} (Ctrl/Cmd+${shortcut(format)})`} aria-label={$_('bbcode.' + format.tag)} aria-keyshortcuts={keyShortcuts(format)} {disabled} on:click={() => formatText(format.tag)}><svelte:component this={format.icon} size="1rem" aria-hidden="true"/></button>
+					{/each}
+				</div>
+			{/each}
+			<div class="tool-group"><ToolbarMenu id={`${id}-more`} label={$_('bbcode.more')} items={moreItems} {disabled}/></div>
+			<div class="tool-group view">
+				<button type="button" class="tool" title={$_('bbcode.show_preview')} aria-label={$_('bbcode.show_preview')} aria-pressed={showPreview} disabled={$savingPreview} on:click={() => savePreview({ bbcode_show_preview: !showPreview })}>
+					{#if showPreview}<Eye size="1rem" aria-hidden="true"/>{:else}<EyeOff size="1rem" aria-hidden="true"/>{/if}<span class="preview-label">{$_('bbcode.preview')}</span>
 				</button>
-				<button type="button" title={`${$_('bbcode.redo')} (Ctrl+Y / Ctrl/Cmd+Shift+Z)`} aria-label={$_('bbcode.redo')} aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" disabled={disabled || !!composition || !redoStack.length} on:click={() => restoreHistory(true)}>
-					<span aria-hidden="true">↷</span>
-				</button>
-				{#if importLabel}
-					<button type="button" class="import-button" disabled={disabled || importDisabled} on:click={() => dispatch('import')}>
-						<FileInput class="icon" size=".85rem"/>{importLabel}
-					</button>
-				{/if}
-				<button type="button" class="formatting-toggle" aria-expanded={formattingOpen} aria-controls={`${id}-toolbar`} on:click={() => formattingOpen = !formattingOpen}>
-					<span class="chevron" class:expanded={formattingOpen}><ChevronRight class="icon" size=".85rem"/></span>{$_('bbcode.formatting')}
-				</button>
-				<button type="button" class="sync-toggle" aria-pressed={$settings.bbcode_sync_scroll} disabled={$savingScrollSync} on:click={toggleScrollSync}>{$_('bbcode.sync_scroll')}</button>
-				<button type="button" class="swap-button" title={$_('bbcode.swap')} aria-label={$_('bbcode.swap')} disabled={$savingSide} on:click={swapSides}>
-					{#if horizontal}<ArrowLeftRight class="icon" size="1rem"/>{:else}<ArrowUpDown class="icon" size="1rem"/>{/if}
-				</button>
-				<select class="layout-select" aria-label={$_('bbcode.layout')} title={$_('bbcode.layout')} value={$settings.bbcode_preview_layout} disabled={$savingLayout} on:change={changeLayout}>
-					<option value="vertical">{$_('bbcode.vertical')}</option>
-					<option value="horizontal">{$_('bbcode.horizontal')}</option>
-				</select>
-				<button type="button" class="fullscreen-toggle" bind:this={fullscreenButton} title={$_(fullscreen ? 'bbcode.restore' : 'bbcode.fullscreen')} aria-label={$_(fullscreen ? 'bbcode.restore' : 'bbcode.fullscreen')} aria-pressed={fullscreen} aria-controls={`${id}-fullscreen`} on:click={toggleFullscreen}>
-					<svg width="1rem" height="1rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						{#if fullscreen}<path d="M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6"/>{:else}<path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/>{/if}
-					</svg>
+				<ToolbarMenu id={`${id}-preview-options`} label={$_('bbcode.preview_options')} items={previewOptions} iconOnly disabled={!showPreview}/>
+				<button type="button" class="tool" bind:this={fullscreenButton} title={$_(fullscreen ? 'bbcode.restore' : 'bbcode.fullscreen')} aria-label={$_('bbcode.fullscreen')} aria-pressed={fullscreen} on:click={toggleFullscreen}>
+					{#if fullscreen}<Minimize size="1rem" aria-hidden="true"/>{:else}<Maximize size="1rem" aria-hidden="true"/>{/if}
 				</button>
 			</div>
 		</div>
-		<div id={`${id}-toolbar`} class="bbcode-toolbar" hidden={!formattingOpen} role="group" aria-label={$_('bbcode.toolbar')} aria-controls={id}>
-			{#each formats as format}
-				<button type="button" data-format={format.tag} title={`${$_('bbcode.' + format.tag)} (Ctrl/Cmd+${shortcut(format)})`} aria-label={$_('bbcode.' + format.tag)} aria-keyshortcuts={`Control+${shortcut(format)} Meta+${shortcut(format)}`} {disabled} on:click={() => formatText(format.tag)}>{format.label ?? $_('bbcode.' + format.tag)}</button>
-			{/each}
-		</div>
-		<div class="editor-panes" class:horizontal class:preview-first={$settings.bbcode_preview_first} style:--editor-size={`${split * 100}fr`} style:--preview-size={`${(1 - split) * 100}fr`}
-			bind:this={panes} use:syncBBCodeScroll={{ enabled: active && $settings.bbcode_sync_scroll, value }}>
+		<div class="editor-panes" class:input-only={!showPreview} class:horizontal={showPreview && horizontal} class:preview-first={showPreview && $settings.bbcode_preview_first} style:--editor-size={`${split * 100}fr`} style:--preview-size={`${(1 - split) * 100}fr`}
+			bind:this={panes} use:syncBBCodeScroll={{ enabled: active && showPreview && $settings.bbcode_sync_scroll, value }}>
 			<div class="input-pane" id={`${id}-input-pane`}>
 				<div class="source-input">
 					<pre class="highlight" class:plain={!$settings.bbcode_syntax_highlighting} bind:this={highlight} aria-hidden="true"><SyntaxText tokens={highlighted}/>{'\n'}</pre>
@@ -650,19 +662,26 @@
 					</div>
 				{/if}
 			</div>
+			<!-- A focusable separator is the ARIA window splitter pattern, which the check doesn't know. -->
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex a11y_no_noninteractive_element_interactions -->
 			<div class="splitter" class:resizing={!!resizing} bind:this={splitter} role="separator" tabindex="0" aria-label={$_('bbcode.resize')} title={$_('bbcode.resize_help')}
 				aria-controls={`${id}-input-pane`} aria-orientation={horizontal ? 'vertical' : 'horizontal'} aria-valuenow={Math.round(split * 100)} aria-valuemin="10" aria-valuemax="90"
 				on:pointerdown={startResize} on:pointermove={resize} on:lostpointercapture={endResize} on:click={resetSplit} on:keydown={resizeKey}></div>
 			<div class="preview-pane">
-				<div class="preview-heading"><span id={`${id}-preview-label`}>{$_('bbcode.preview')}</span><span class="live">{$_('bbcode.live')}</span></div>
-				<div class="preview select" class:steam-colors={$settings.bbcode_steam_colors} role="region" aria-labelledby={`${id}-preview-label`} tabindex="0">
-					<div class="preview-content" class:changelog={changelog && value}>{#if value}<BBCode {value} widgets={active} sourceMap={true} steam={true}/>{:else}<span class="empty">{$_('bbcode.preview_empty')}</span>{/if}</div>
+				<!-- Keyboard users need the focus to scroll the preview. -->
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+				<div class="preview select" class:steam-colors={$settings.bbcode_steam_colors} role="region" aria-label={$_('bbcode.preview')} tabindex="0">
+					<div class="preview-content" class:changelog={changelog && value}>{#if value && showPreview}<BBCode {value} widgets={active} sourceMap={true} steam={true}/>{:else}<span class="empty">{$_('bbcode.preview_empty')}</span>{/if}</div>
 				</div>
 			</div>
 		</div>
 		<div class="editor-footer">
-			{#if help}<p id={`${id}-help`}>{help}</p>{/if}
-			{#if size}<p id={`${id}-size`}>{size}</p>{/if}
+			{#if help || size}
+				<div class="notes">
+					{#if help}<p id={`${id}-help`}>{help}</p>{/if}
+					{#if size}<p id={`${id}-size`} class="size">{size}</p>{/if}
+				</div>
+			{/if}
 			{#if error}<p id={`${id}-error`} class="error-message" role="alert">{$_(error)}</p>{/if}
 		</div>
 	</div>
@@ -722,6 +741,12 @@
 		grid-template-areas: 'preview splitter input';
 		grid-template-columns: minmax(0, var(--preview-size)) .75rem minmax(0, var(--editor-size));
 	}
+	.editor-panes.input-only {
+		grid-template-areas: 'input';
+		grid-template-rows: minmax(14rem, 1fr);
+		min-height: 14rem;
+	}
+	.input-only > .splitter, .input-only > .preview-pane { display: none; }
 	.input-pane { grid-area: input; }
 	.preview-pane { grid-area: preview; }
 	.splitter {
@@ -749,19 +774,17 @@
 	.input-pane, .preview-pane {
 		display: flex;
 		flex-direction: column;
-		gap: .5rem;
 		min-height: 0;
 		min-width: 0;
 	}
-	.editor-heading, .preview-heading {
+	.editor-heading {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: .75rem;
-		flex-shrink: 0;
-	}
-	.editor-heading {
 		flex-wrap: wrap;
+		gap: .5rem .75rem;
+		min-height: 1.9rem;
+		flex-shrink: 0;
 	}
 	.editor-actions {
 		display: flex;
@@ -777,18 +800,10 @@
 		gap: .75rem;
 		min-width: 0;
 	}
-	.back-button {
-		display: flex;
+	button {
+		display: inline-flex;
 		align-items: center;
 		gap: .35rem;
-		flex-shrink: 0;
-	}
-	.fullscreen-toggle, .swap-button {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-	}
-	button, .layout-select {
 		font: inherit;
 		font-size: .8em;
 		padding: .35rem .5rem;
@@ -801,54 +816,72 @@
 	button:hover:not(:disabled) {
 		background: var(--control-hover);
 	}
-	button:focus-visible, .layout-select:focus-visible, .preview:focus-visible {
+	button:focus-visible, .preview:focus-visible {
 		outline: 2px solid #127cff;
 		outline-offset: 1px;
-	}
-	.sync-toggle[aria-pressed='true'] {
-		border-color: var(--text);
-		background: var(--control-hover);
 	}
 	button:disabled {
 		opacity: .5;
 		cursor: default;
 	}
-	.formatting-toggle, .import-button {
-		display: flex;
-		align-items: center;
-		gap: .3rem;
-		flex-shrink: 0;
-	}
-	.chevron {
-		display: inline-flex;
-		transition: transform .15s;
-	}
-	.chevron.expanded {
-		transform: rotate(90deg);
-	}
 	.bbcode-toolbar {
+		container-type: inline-size;
+		position: relative;
+		z-index: 2;
 		display: flex;
 		flex-wrap: wrap;
-		gap: .3rem;
+		align-items: center;
+		row-gap: .25rem;
 		flex-shrink: 0;
+		padding: .25rem;
+		border: 1px solid var(--border);
+		border-radius: 6px;
+		background: var(--bg-panel);
 	}
-	.bbcode-toolbar[hidden] {
-		display: none;
+	.tool-group {
+		display: flex;
+		align-items: center;
+		gap: .125rem;
 	}
-	.bbcode-toolbar button {
-		min-width: 2rem;
+	.tool-group:not(:nth-last-child(-n + 2)) {
+		margin-inline-end: .35rem;
+		padding-inline-end: .35rem;
+		border-inline-end: 1px solid var(--border-strong);
 	}
-	[data-format='b'] {
-		font-weight: bold;
+	.view { margin-inline-start: auto; }
+	@container (max-width: 48rem) {
+		.preview-label { display: none; }
 	}
-	[data-format='i'] {
-		font-style: italic;
+	.bbcode-toolbar :global(.tool) {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: .35rem;
+		min-width: 1.9rem;
+		min-height: 1.9rem;
+		padding: 0 .4rem;
+		border: 0;
+		border-radius: 4px;
+		background: transparent;
+		color: var(--text);
+		font: inherit;
+		font-size: .8em;
+		cursor: pointer;
 	}
-	[data-format='u'] {
-		text-decoration: underline;
+	.bbcode-toolbar :global(.tool:hover:not(:disabled)), .bbcode-toolbar :global(.tool.open), .bbcode-toolbar :global(.tool[aria-pressed='true']) {
+		background: var(--control-hover);
 	}
-	[data-format='strike'] {
-		text-decoration: line-through;
+	.bbcode-toolbar :global(.tool:disabled) {
+		opacity: .4;
+		cursor: default;
+	}
+	.bbcode-toolbar :global(.tool:focus-visible) {
+		outline: 2px solid #127cff;
+		outline-offset: -2px;
+	}
+	.bbcode-toolbar :global(.toolbar-menu .tool[aria-label]) {
+		min-width: 1.5rem;
+		padding: 0 .2rem;
 	}
 	.input-pane { position: relative; }
 	.source-input {
@@ -928,15 +961,23 @@
 		flex-shrink: 0;
 		font-size: .8em;
 		line-height: 1.5;
-		text-align: center;
+	}
+	.notes {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0 1.5rem;
+		color: var(--text-muted);
+	}
+	.notes p { flex-shrink: 1; min-width: 0; }
+	.size {
+		margin-inline-start: auto;
+		font-variant-numeric: tabular-nums;
 	}
 	.error-message {
 		color: var(--error);
 	}
-	.preview-heading {
-		font-size: .85em;
-	}
-	.live, .empty {
+	.empty {
 		color: var(--text-muted);
 		font-size: .85em;
 	}
@@ -974,10 +1015,5 @@
 	.steam-colors .changelog {
 		background: rgb(0 0 0 / 20%);
 		color: #cfd8e1;
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.chevron {
-			transition: none;
-		}
 	}
 </style>

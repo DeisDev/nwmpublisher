@@ -4,7 +4,8 @@ import { get, writable } from 'svelte/store';
 import { _ } from 'svelte-i18n';
 import { taskError } from './transactions.js';
 
-export const settings = writable({});
+/** @type {import('svelte/store').Writable<import('./types').Settings>} */
+export const settings = writable(/** @type {import('./types').Settings} */ ({}));
 export const settingsSave = writable({ state: 'saved', error: null });
 let queue = Promise.resolve();
 let pending = 0;

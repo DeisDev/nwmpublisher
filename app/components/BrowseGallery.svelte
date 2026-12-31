@@ -5,6 +5,8 @@
 	import { imageMenu, viewImages } from '../image-viewer.js';
 
 	export let media = [];
+	/** Fits the frame to a lone image instead of showing it in a 16:9 one. */
+	export let fitSingle = false;
 
 	let shown = 0;
 	$: current = media[Math.min(shown, media.length - 1)];
@@ -16,7 +18,7 @@
 </script>
 
 <div class="gallery">
-	<div class="stage">
+	<div class="stage" class:fit={fitSingle && media.length === 1 && current.type === 'image'}>
 		{#if !current}
 			<div class="empty"></div>
 		{:else if current.type === 'youtube'}
@@ -43,6 +45,8 @@
 	}
 	.stage {
 		aspect-ratio: 16 / 9;
+		width: 100%;
+		max-height: 55vh;
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -50,6 +54,15 @@
 		border-radius: 4px;
 		background: var(--bg-sunken-2);
 		box-shadow: 0 0 2px 1px rgba(0, 0, 0, .5);
+	}
+	.stage.fit {
+		aspect-ratio: auto;
+		width: fit-content;
+		max-width: 100%;
+		max-height: none;
+	}
+	.stage.fit img {
+		max-height: 55vh;
 	}
 	.stage img {
 		max-width: 100%;

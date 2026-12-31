@@ -238,6 +238,8 @@ body::-webkit-scrollbar, .hide-scroll::-webkit-scrollbar { /* WebKit */
 	font: inherit;
 	outline: none;
 }
+/* The whole field shows the focus outline, so the input inside never does. */
+.page-toolbar .toolbar-search input:focus-visible { outline: none; }
 .toolbar-search:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
 .page-toolbar .toolbar-select {
 	min-inline-size: 0;
@@ -264,6 +266,74 @@ body::-webkit-scrollbar, .hide-scroll::-webkit-scrollbar { /* WebKit */
 }
 @container page-toolbar (max-width: 68rem) {
 	.page-toolbar .toolbar-label { display: none; }
+}
+
+/* Item rows in as many columns as fit. */
+.item-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
+	column-gap: .5rem;
+}
+
+/* The path back from something opened inside a page. */
+.page-crumbs {
+	display: flex;
+	align-items: center;
+	flex: 1;
+	gap: .4rem;
+	min-inline-size: 0;
+}
+.page-toolbar .page-crumbs > button {
+	flex: none;
+	padding: .6rem .25rem;
+	border: 1px solid transparent;
+	border-radius: 4px;
+	background: none;
+	color: var(--text);
+	font: inherit;
+	font-size: 1em;
+	line-height: 1.2;
+	cursor: pointer;
+}
+.page-toolbar .page-crumbs > button:hover { background: var(--control); }
+.page-crumbs > svg { flex: none; }
+.page-crumbs > h2 {
+	margin: 0;
+	overflow: hidden;
+	font-size: 1em;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* A Workshop item: header and description beside a side column of actions and details. */
+.item-page { container: item-page / inline-size; }
+.item-layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 17rem;
+	grid-template-rows: auto 1fr;
+	grid-template-areas: 'header side' 'body side';
+	gap: 1.5rem 2.5rem;
+	max-inline-size: 84rem;
+	margin-inline: auto;
+}
+.item-header { grid-area: header; min-inline-size: 0; }
+.item-side { grid-area: side; min-inline-size: 0; }
+.item-body { grid-area: body; min-inline-size: 0; }
+.item-layout.single {
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-areas: 'header' 'body';
+}
+@media (min-height: 800px) {
+	.item-side { position: sticky; inset-block-start: 0; align-self: start; }
+}
+@container item-page (max-width: 50rem) {
+	.item-layout {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: none;
+		grid-template-areas: 'header' 'side' 'body';
+	}
+	.item-side { position: static; }
 }
 
 section .panel.page-selection {

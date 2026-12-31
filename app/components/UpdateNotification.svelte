@@ -108,7 +108,7 @@
 	}
 
 	function failedTooltip(node) {
-		const instance = tippy(node, {
+		const instance = tippy(/** @type {Element} */ (node), {
 			content: $_('update_check_failed'),
 			interactive: false,
 		});
@@ -120,7 +120,7 @@
 	}
 
 	function tooltip(node, version) {
-		const instance = tippy(node, {
+		const instance = tippy(/** @type {Element} */ (node), {
 			content: $_('update_available', { values: { version } }),
 			interactive: false,
 			showOnCreate: true,

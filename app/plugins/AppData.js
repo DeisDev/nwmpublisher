@@ -1,8 +1,9 @@
 window.__NWMPUBLISHER__ = async appDataCallback => {
 	{
-		const AppDataPtr = {};
-		window.AppData = new Proxy(AppDataPtr, {
-			get: function(_, key) { return _._[key]; }
+		/** @type {import('../types').AppInfo} */
+		let appData;
+		window.AppData = new Proxy(/** @type {import('../types').AppInfo} */ ({}), {
+			get: function(_, key) { return appData[key]; }
 		});
 
 		function updateAppData(newAppData) {
@@ -13,7 +14,7 @@ window.__NWMPUBLISHER__ = async appDataCallback => {
 			window.AppSettings = newAppData.settings;
 
 			delete newAppData.settings;
-			AppDataPtr._ = Object.freeze(newAppData);
+			appData = Object.freeze(newAppData);
 
 			if (appDataCallback) appDataCallback();
 		}
@@ -30,10 +31,9 @@ window.__WS_DEAD__ = JSON.parse('{$_WS_DEAD_$}');
 window.__WS_DEAD__.dead = true;
 delete window.__WS_DEAD__.id;
 delete window.__WS_DEAD__.title;
-delete window.__WS_DEAD__.searchTitle;
 delete window.__WS_DEAD__.localFile;
 
-window.PATH_SEPARATOR = {$_PATH_SEPARATOR_$};
+window.PATH_SEPARATOR = JSON.parse('{$_PATH_SEPARATOR_$}');
 
 window.DEFAULT_IGNORE_GLOBS = JSON.parse('{$_DEFAULT_IGNORE_GLOBS_$}');
 

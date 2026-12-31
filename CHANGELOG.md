@@ -14,10 +14,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - See extraction progress and errors when you open a `.gma` file on Windows or Linux.
 - Drop `.gma` files on the nwmpublisher program or its shortcut to extract them on Windows.
 - Open a guide to the files Garry's Mod accepts when it rejects files in your addon.
+- See what changed since your last upload, with the right update option chosen for you, and when the addon was updated on Steam since then.
+- Add your Git commits since the last upload to the changelog.
+- Fill in the title, type, tags, and ignored file patterns from `addon.json` when you publish. You can turn this off in Settings.
+- Search the files inside an addon by name or path.
+- Sort Installed Addons by name, size, or most recently installed.
+- Press `?` to see the keyboard shortcuts.
+- Press Ctrl+Enter to publish or update an addon.
+- Change the title of a published addon.
+- Add, replace, and remove a published addon's screenshots and videos.
+- Set a published addon's content labels.
+- Delete an addon from the Workshop.
+
+### Changed
+
+- Make the message that asks for a GitHub star after publishing easier to read.
+- Improve ignored file patterns. Check yours before your next upload, because they may now match more files.
+- Show an addon's files faster when you open it.
+- Make the app start faster and respond better, especially on slower computers.
+- Give the Addon Size Analyzer a cleaner look.
+- Give the description and changelog editors a simpler toolbar, and let you hide the preview.
+- Make an addon's Settings tab easier to use, and show its Workshop details on every tab.
+- Give Browse, Collections, and addon details a cleaner layout.
 
 ### Fixed
 
 - Fix `.gma` files not opening with nwmpublisher on Windows when the nightly app is also installed.
+- Fix Space not opening the quick look for the addon under your mouse in Browse.
+- Fix author names in Browse sometimes taking 10 seconds to appear.
+- Fix the Addon Size Analyzer shifting and showing scrollbars when you hover over addons near the window edge.
+- Fix the app freezing after you save an addon's Workshop settings.
+- Fix the author link in an addon's details.
+- Fix the sidebar pages not being reachable with the keyboard.
+- Fix language names not being translated in Korean when you translate a description.
+- Fix the publish window closing when you cancel choosing an icon.
+- Fix the app forgetting a published addon's folder if you didn't upload or the folder was missing.
+- Fix some images not showing in addon descriptions, and extra gaps after headings and lists.
 
 ## [3.10.1] - 2026-12-29
 

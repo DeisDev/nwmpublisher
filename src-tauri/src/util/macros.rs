@@ -56,20 +56,6 @@ macro_rules! json {
 }
 
 #[macro_export]
-macro_rules! mutex_wait {
-	( $mutex:expr, $loop:block ) => {
-		loop {
-			if let Some(lock) = $mutex.try_lock() {
-				if lock.is_some() {
-					break;
-				}
-			}
-			$loop
-		}
-	};
-}
-
-#[macro_export]
 macro_rules! try_block {
 	( $code:block ) => {
 		(|| -> Result<(), anyhow::Error> {

@@ -12,6 +12,7 @@ use steamworks::PublishedFileId;
 
 use crate::{
 	gma::{
+		addon_json::{canonical, AddonJson, AddonJsonError, MAX_TAGS},
 		filename::{valid_metadata_file_name, DEFAULT_METADATA_FILE_NAME},
 		write::{package_archive, PackageRequest, ADDON_TAGS, ADDON_TYPES},
 		ExtractDestination, ExtractGMAMut, ExtractOptions,
@@ -25,7 +26,6 @@ use crate::{
 pub static CLI_MODE: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::args_os().len() > 1);
 
 const STEAM_CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
-const MAX_TAGS: usize = 3;
 const ACTIONS: [&str; 5] = ["extract", "pack", "list", "info", "publish"];
 
 #[cfg(target_os = "windows")]
@@ -445,17 +445,6 @@ fn info(path: &Path) -> Result<(), String> {
 	write_output(lines)
 }
 
-#[derive(Default, serde::Deserialize)]
-struct AddonJson {
-	title: Option<String>,
-	#[serde(rename = "type")]
-	addon_type: Option<String>,
-	#[serde(default)]
-	tags: Vec<String>,
-	#[serde(default)]
-	ignore: Vec<String>,
-}
-
 struct AddonDetails {
 	folder: PathBuf,
 	title: String,
@@ -464,19 +453,13 @@ struct AddonDetails {
 	ignore: Vec<String>,
 }
 
-fn canonical(values: &[&'static str], value: &str) -> Option<String> {
-	values.iter().find(|candidate| candidate.eq_ignore_ascii_case(value.trim())).map(|candidate| (*candidate).to_owned())
-}
-
 /// Reads an addon folder the way gmad does: addon.json supplies the details, and arguments override them.
 fn addon_details(folder: &Path, matches: &ArgMatches) -> Result<AddonDetails, String> {
 	let folder = dunce::canonicalize(folder).map_err(|error| IoError::new("open addon folder", folder, error).to_string())?;
-	let json_path = folder.join("addon.json");
-	let json = match std::fs::read_to_string(&json_path) {
-		Ok(text) => serde_json::from_str::<AddonJson>(text.strip_prefix('\u{feff}').unwrap_or(&text))
-			.map_err(|error| english::format("cli.addon_json_invalid", &[("path", &json_path.display().to_string()), ("error", &error.to_string())]))?,
-		Err(error) if error.kind() == std::io::ErrorKind::NotFound => AddonJson::default(),
-		Err(error) => return Err(IoError::new("read addon.json", &json_path, error).to_string()),
+	let json = match AddonJson::read(&folder) {
+		Ok(json) => json.unwrap_or_default(),
+		Err(AddonJsonError::Invalid(path, error)) => return Err(english::format("cli.addon_json_invalid", &[("path", &path.display().to_string()), ("error", &error.to_string())])),
+		Err(AddonJsonError::Read(error)) => return Err(error.to_string()),
 	};
 
 	let title = matches
@@ -519,14 +502,13 @@ fn pack(folder: &Path, matches: &ArgMatches) -> Result<(), String> {
 			_ => return Err(english::message("ERR_PACKAGE_DESTINATION")),
 		},
 	};
-	let (mut ignore, performance) = {
+	let (ignore, performance) = {
 		let settings = app_data!().settings.read();
-		(settings.ignore_globs.clone(), settings.performance())
+		(settings.ignore_for(&folder), settings.performance())
 	};
-	ignore.extend(addon_ignore);
 
 	let transaction = crate::transactions::new_publish();
-	let request = PackageRequest { content_path: folder, destination, title, addon_type, tags };
+	let request = PackageRequest { content_path: folder, destination, title, addon_type, tags, ignore: addon_ignore };
 	match package_archive(request, ignore, performance, &transaction) {
 		Ok(path) => {
 			transaction.finished(());
@@ -566,6 +548,7 @@ fn publish(folder: &Path, matches: &ArgMatches) -> Result<(), String> {
 		content_path_src: folder,
 		icon_path: matches.get_one::<PathBuf>("icon").cloned().map(IconInput::Path),
 		title,
+		rename: false,
 		description,
 		tags,
 		addon_type,

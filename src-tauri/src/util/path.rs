@@ -228,20 +228,16 @@ fn host_environment(environment: impl IntoIterator<Item = (String, String)>, app
 pub fn open_file_location<P: AsRef<Path>>(path: P) {
 	let path = dunce::canonicalize(path.as_ref()).unwrap_or_else(|_| path.as_ref().to_path_buf());
 
-	if (|| {
-		#[cfg(target_os = "windows")]
-		{
-			use std::os::windows::process::CommandExt;
-			// Explorer splits its arguments on commas, so the path needs its own quotes.
-			return std::process::Command::new("explorer").raw_arg(format!("/select,\"{}\"", path.display())).spawn();
-		}
+	#[cfg(target_os = "windows")]
+	let opened = {
+		use std::os::windows::process::CommandExt;
+		// Explorer splits its arguments on commas, so the path needs its own quotes.
+		std::process::Command::new("explorer").raw_arg(format!("/select,\"{}\"", path.display())).spawn()
+	};
+	#[cfg(target_os = "macos")]
+	let opened = std::process::Command::new("open").arg("-R").arg(&path).spawn();
 
-		#[cfg(target_os = "macos")]
-		return std::process::Command::new("open").arg("-R").arg(&path).spawn();
-
-		#[allow(unreachable_code)]
-		Err(std::io::Error::other("Unsupported OS"))
-	})().is_err() {
+	if opened.is_err() {
 		show_file_location_dialog(&path);
 	}
 }

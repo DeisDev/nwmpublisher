@@ -2,8 +2,10 @@
 	import { onDestroy, tick } from 'svelte';
 	import { closeDialog, openDialog } from '../modals.js';
 
+	/** @type {string | null} */
 	export let id = null;
 	export let active = false;
+	/** @type {(() => unknown) | null} */
 	export let cancel = null;
 	export let padding = null;
 	export let labelledby = null;
@@ -47,7 +49,8 @@
 	});
 </script>
 
-<dialog {id} bind:this={dialog} aria-labelledby={labelledby} aria-describedby={describedby} on:cancel={requestCancel} on:close={closed} on:click={clickOutside}>
+<!-- Closing a file picker inside the modal also sends a cancel event, which bubbles up to here. -->
+<dialog {id} bind:this={dialog} aria-labelledby={labelledby} aria-describedby={describedby} on:cancel|self={requestCancel} on:close={closed} on:click={clickOutside}>
 	<div class="hide-scroll" style={padding ? ('padding:' + padding) : null}>
 		<slot></slot>
 	</div>

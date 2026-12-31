@@ -11,7 +11,9 @@
 	export let workshop;
 	export let columns = [];
 	export let template = '';
+	/** @type {((event: MouseEvent, workshop: Promise<import('../types').WorkshopItem> | null, installed: Promise<import('../types').GmaFile> | null) => unknown) | null} */
 	export let onClick = null;
+	/** @type {(() => import('../types').MenuItem[]) | null} */
 	export let contextItems = null;
 	export let selecting = false;
 	export let selected = false;

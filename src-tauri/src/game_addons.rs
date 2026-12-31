@@ -1,4 +1,5 @@
 use std::{
+	cmp::Reverse,
 	collections::{BinaryHeap, HashMap, HashSet},
 	fs::DirEntry,
 	path::{Path, PathBuf},
@@ -180,6 +181,16 @@ impl GameAddons {
 		Some(modified.duration_since(SystemTime::UNIX_EPOCH).map(|dur| dur.as_secs()).unwrap_or(0))
 	}
 
+	/// Steam replaces an item's archive with every update but keeps its folder. Not every Linux file system stores creation times.
+	fn installed_at(path: &Path) -> Option<u64> {
+		let created_path = if GameAddons::workshop_content_id(path).is_some() { path.parent()? } else { path };
+		let created = created_path.metadata().and_then(|metadata| metadata.created());
+		match created {
+			Ok(created) => Some(created.duration_since(SystemTime::UNIX_EPOCH).map(|dur| dur.as_secs()).unwrap_or(0)),
+			Err(_) => GameAddons::modified(path),
+		}
+	}
+
 	/// Adds or replaces an item Steam finished installing, without rescanning the game folders.
 	pub fn item_installed(&'static self, id: PublishedFileId) {
 		if matches!(Discovered::from(self.discovered.load(Ordering::Acquire)), Discovered::No) {
@@ -200,6 +211,7 @@ impl GameAddons {
 			gma.set_ws_id(id);
 			ignore! { gma.metadata() };
 			gma.modified = GameAddons::modified(&path);
+			gma.installed = GameAddons::installed_at(&path);
 			let addon: Arc<Addon> = Arc::new(gma.into());
 			{
 				let mut pages = self.pages.write();
@@ -334,6 +346,7 @@ impl GameAddons {
 
 			while let Ok(mut gma) = rx.recv() {
 				gma.modified = GameAddons::modified(&gma.path);
+				gma.installed = GameAddons::installed_at(&gma.path);
 
 				if let Some(id) = gma.id {
 					ids.push(id);
@@ -361,7 +374,7 @@ impl GameAddons {
 			let settings = app_data!().settings.read();
 			(settings.installed_addons_sort, settings.installed_addons_types.clone())
 		};
-		browse_installed_addons(1, sort, types, String::new(), None); // Download the first page first
+		installed_page(1, sort, types, String::new(), None); // Download the first page first
 		steam!().fetch_workshop_items(ids); // Download the rest in the background too
 	}
 
@@ -386,8 +399,15 @@ impl GameAddons {
 	}
 
 	pub fn get_addons(&self) -> RwLockReadGuard<'_, Vec<Arc<Addon>>> {
-		self.discover_addons();
-		self.pages.read()
+		loop {
+			let generation = self.generation.load(Ordering::Acquire);
+			self.discover_addons();
+			let pages = self.pages.read();
+			// The caches may have been cleared since the scan, which would look like there are no addons.
+			if self.generation.load(Ordering::Acquire) == generation {
+				return pages;
+			}
+		}
 	}
 
 	/// Installed addons without the ones unsubscribed during this run.
@@ -442,7 +462,14 @@ fn pending_removal(addon: &Addon, unsubscribed: &HashSet<PublishedFileId>) -> bo
 	GameAddons::workshop_content_id(&addon.installed().path).is_some_and(|id| unsubscribed.contains(&id))
 }
 
-/// Keeps the newest-first discovery order, grouping by type when sorting by type.
+/// The title its card shows: the current Workshop title once Steam has sent it, then the archive's own.
+fn sort_name(gma: &GMAFile, workshop_titles: &HashMap<PublishedFileId, String>) -> String {
+	let workshop = gma.id.and_then(|id| workshop_titles.get(&id)).map(String::as_str);
+	let archive = gma.metadata.as_ref().map(|metadata| metadata.title());
+	workshop.into_iter().chain(archive).map(str::trim).find(|title| !title.is_empty()).unwrap_or(&gma.extracted_name).to_lowercase()
+}
+
+/// Addons that sort the same keep the newest-first discovery order.
 fn select_installed_addons(
 	addons: &[Arc<Addon>],
 	sort: InstalledAddonsSort,
@@ -460,8 +487,12 @@ fn select_installed_addons(
 		.filter(|addon| only.is_none_or(|only| addon.installed().id.is_some_and(|id| only.contains(&id))))
 		.cloned()
 		.collect();
-	if sort == InstalledAddonsSort::Type {
-		selected.sort_by_key(addon_type);
+	match sort {
+		InstalledAddonsSort::Modified => {}
+		InstalledAddonsSort::Installed => selected.sort_by_key(|addon| Reverse(addon.installed().installed)),
+		InstalledAddonsSort::Name => selected.sort_by_cached_key(|addon| sort_name(addon.installed(), workshop_titles)),
+		InstalledAddonsSort::Size => selected.sort_by_key(|addon| Reverse(addon.installed().size)),
+		InstalledAddonsSort::Type => selected.sort_by_key(addon_type),
 	}
 	selected
 }
@@ -470,9 +501,18 @@ fn parse_ids(ids: &[String]) -> HashSet<PublishedFileId> {
 	ids.iter().filter_map(|id| id.parse().ok()).map(PublishedFileId).collect()
 }
 
+/// For commands that wait for discovery, so they do not hold up the thread that starts every command.
+async fn blocking<T: Send + 'static>(task: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+	tauri::async_runtime::spawn_blocking(task).await.map_err(|error| error.to_string())
+}
+
 /// `only_ids` keeps just the addons with those Workshop IDs.
 #[tauri::command]
-pub fn browse_installed_addons(page: u32, sort: InstalledAddonsSort, types: Vec<AddonType>, query: String, only_ids: Option<Vec<String>>) -> (usize, Vec<Arc<Addon>>) {
+pub async fn browse_installed_addons(page: u32, sort: InstalledAddonsSort, types: Vec<AddonType>, query: String, only_ids: Option<Vec<String>>) -> Result<(usize, Vec<Arc<Addon>>), String> {
+	blocking(move || installed_page(page, sort, types, query, only_ids)).await
+}
+
+fn installed_page(page: u32, sort: InstalledAddonsSort, types: Vec<AddonType>, query: String, only_ids: Option<Vec<String>>) -> (usize, Vec<Arc<Addon>>) {
 	let unsubscribed = game_addons!().unsubscribed.read().clone();
 	let only = only_ids.as_deref().map(parse_ids);
 	let selected = select_installed_addons(&game_addons!().get_addons(), sort, &types, &unsubscribed, &steam!().workshop_titles(), &query, only.as_ref());
@@ -483,16 +523,18 @@ pub fn browse_installed_addons(page: u32, sort: InstalledAddonsSort, types: Vec<
 }
 
 #[tauri::command]
-pub fn browse_all_installed_addons(sort: InstalledAddonsSort, types: Vec<AddonType>, query: String, only_ids: Option<Vec<String>>) -> Vec<Arc<Addon>> {
-	let unsubscribed = game_addons!().unsubscribed.read().clone();
-	let only = only_ids.as_deref().map(parse_ids);
-	select_installed_addons(&game_addons!().get_addons(), sort, &types, &unsubscribed, &steam!().workshop_titles(), &query, only.as_ref())
+pub async fn browse_all_installed_addons(sort: InstalledAddonsSort, types: Vec<AddonType>, query: String, only_ids: Option<Vec<String>>) -> Result<Vec<Arc<Addon>>, String> {
+	blocking(move || {
+		let unsubscribed = game_addons!().unsubscribed.read().clone();
+		let only = only_ids.as_deref().map(parse_ids);
+		select_installed_addons(&game_addons!().get_addons(), sort, &types, &unsubscribed, &steam!().workshop_titles(), &query, only.as_ref())
+	})
+	.await
 }
 
-// Async so that waiting for discovery at startup does not hold up the thread that runs sync commands.
 #[tauri::command]
 pub async fn installed_addons_count() -> Result<usize, String> {
-	tauri::async_runtime::spawn_blocking(|| game_addons!().visible_addons().len()).await.map_err(|error| error.to_string())
+	blocking(|| game_addons!().visible_addons().len()).await
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -529,7 +571,11 @@ fn installed_addon(path: &Path) -> Result<Arc<Addon>, CleanerError> {
 }
 
 #[tauri::command]
-pub fn installed_addon_removal(paths: Vec<PathBuf>) -> Vec<Option<Removal>> {
+pub async fn installed_addon_removal(paths: Vec<PathBuf>) -> Result<Vec<Option<Removal>>, String> {
+	blocking(move || removals(paths)).await
+}
+
+fn removals(paths: Vec<PathBuf>) -> Vec<Option<Removal>> {
 	game_addons!().discover_addons();
 	let known = game_addons!().paths.read();
 	let mut canonical: Option<HashMap<PathBuf, Arc<Addon>>> = None;
@@ -936,7 +982,11 @@ pub async fn sync_subscriptions(
 }
 
 #[tauri::command]
-pub fn get_installed_addon(path: PathBuf) -> Option<Arc<Addon>> {
+pub async fn get_installed_addon(path: PathBuf) -> Result<Option<Arc<Addon>>, String> {
+	blocking(move || addon_at(path)).await
+}
+
+fn addon_at(path: PathBuf) -> Option<Arc<Addon>> {
 	game_addons!().discover_addons();
 
 	if let Some(cached) = game_addons!().external.read().get(&path) {
@@ -967,12 +1017,12 @@ pub fn get_installed_addon(path: PathBuf) -> Option<Arc<Addon>> {
 }
 
 #[tauri::command]
-pub fn installed_addons_by_id(ids: Vec<String>) -> Vec<Arc<Addon>> {
+pub async fn installed_addons_by_id(ids: Vec<String>) -> Result<Vec<Arc<Addon>>, String> {
 	let ids = parse_ids(&ids);
-	game_addons!().visible_addons().into_iter().filter(|addon| addon.installed().id.is_some_and(|id| ids.contains(&id))).collect()
+	blocking(move || game_addons!().visible_addons().into_iter().filter(|addon| addon.installed().id.is_some_and(|id| ids.contains(&id))).collect()).await
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn downloader_extract_gmas(paths: Vec<PathBuf>) {
 	let destination = app_data!().settings.read().extract_destination.clone();
 	let options = ExtractOptions::from_settings();
@@ -1017,7 +1067,11 @@ fn separate_folders(destination: ExtractDestination) -> ExtractDestination {
 
 /// Queues installed addons in the Downloader's extraction list. Returns how many were queued; copies of one Workshop item are extracted once.
 #[tauri::command]
-pub fn extract_installed_addons(paths: Vec<PathBuf>, destination: ExtractDestination) -> usize {
+pub async fn extract_installed_addons(paths: Vec<PathBuf>, destination: ExtractDestination) -> Result<usize, String> {
+	blocking(move || queue_extractions(paths, destination)).await
+}
+
+fn queue_extractions(paths: Vec<PathBuf>, destination: ExtractDestination) -> usize {
 	let destination = separate_folders(destination);
 	let options = ExtractOptions::from_settings();
 	let mut ids = HashSet::new();
@@ -1048,6 +1102,15 @@ pub fn extract_installed_addons(paths: Vec<PathBuf>, destination: ExtractDestina
 		queued += 1;
 	}
 	queued
+}
+
+/// Scans the game folders again after the game path changed, without making the caller wait.
+pub fn rediscover() {
+	std::thread::spawn(|| {
+		free_caches();
+		game_addons!().discover_addons();
+		webview_emit!("InstalledAddonsRefreshed");
+	});
 }
 
 pub fn free_caches() {
@@ -1140,6 +1203,7 @@ mod tests {
 				version: 3,
 				extracted_name: name.into(),
 				modified: None,
+				installed: None,
 				membuffer: None,
 				spool: None,
 			}))
@@ -1162,6 +1226,37 @@ mod tests {
 	}
 
 	#[test]
+	fn installed_addons_sort_by_name_size_and_install_date() {
+		let addon = |title: &str, id: u64, size: u64, installed: Option<u64>| -> Arc<Addon> {
+			Arc::new(Addon::Installed(GMAFile {
+				path: PathBuf::from(format!("{id}.gma")),
+				size,
+				id: Some(PublishedFileId(id)),
+				metadata: Some(crate::gma::GMAMetadata::Standard { title: title.into(), addon_type: "map".into(), tags: Vec::new(), ignore: Vec::new() }),
+				entries: None,
+				pointers: Default::default(),
+				version: 3,
+				extracted_name: "extracted".into(),
+				modified: None,
+				installed,
+				membuffer: None,
+				spool: None,
+			}))
+		};
+		let addons = [addon("banana", 1, 5, Some(10)), addon("Zebra", 2, 9, None), addon(" ", 3, 5, Some(30)), addon("Cherry", 4, 1, Some(20))];
+		let workshop_titles = HashMap::from([(PublishedFileId(2), "Apple".to_owned())]);
+		let ids = |sort| {
+			select_installed_addons(&addons, sort, &AddonType::ALL, &HashSet::new(), &workshop_titles, "", None)
+				.iter()
+				.map(|addon| addon.installed().id.unwrap().0)
+				.collect::<Vec<_>>()
+		};
+		assert_eq!(ids(InstalledAddonsSort::Name), [2, 1, 4, 3]);
+		assert_eq!(ids(InstalledAddonsSort::Size), [2, 1, 3, 4]);
+		assert_eq!(ids(InstalledAddonsSort::Installed), [3, 4, 1, 2]);
+	}
+
+	#[test]
 	fn installed_addons_search_matches_every_word_against_names_titles_and_ids() {
 		let addon = |title: &str, path: &str, id: Option<u64>| -> Arc<Addon> {
 			Arc::new(Addon::Installed(GMAFile {
@@ -1174,6 +1269,7 @@ mod tests {
 				version: 3,
 				extracted_name: title.to_lowercase().replace(' ', "_"),
 				modified: None,
+				installed: None,
 				membuffer: None,
 				spool: None,
 			}))

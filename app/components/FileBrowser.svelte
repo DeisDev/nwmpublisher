@@ -8,27 +8,41 @@
 	import FileDown from '@lucide/svelte/icons/file-down';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Folder from '@lucide/svelte/icons/folder';
+	import Search from '@lucide/svelte/icons/search';
 	import FolderAdd from '@lucide/svelte/icons/folder-plus';
+	import FolderX from '@lucide/svelte/icons/folder-x';
 	import { afterUpdate, onDestroy } from 'svelte';
 	import Dead from './Dead.svelte';
 	import RejectedFiles from './RejectedFiles.svelte';
 	import * as dialog from '@tauri-apps/plugin-dialog';
 	import { taskError } from '../transactions.js';
 	import { elementAtDrop } from '../settings.js';
+	import { ignoreMenu } from '../ignored-patterns.js';
 	import { TauriEvent } from '@tauri-apps/api/event';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 
 	export let browsePath;
+	/** @type {import('svelte/store').Readable<{ path: string, size: number }[]> | null} */
 	export let entriesList = null;
 	export let openEntry;
+	/** @type {((path: string) => void) | null} */
 	export let previewEntry = null;
 	export let entryAction = 'extract';
+	/** @type {string | null} */
 	export let selectedPath = null;
 	export let open;
 	export let background = false;
+	/** @type {((path: string) => void) | null} */
 	export let fileSelect = null;
 	export let dropActive = false;
+	/** @type {string[] | null} */
 	export let rejectedFiles = null;
+	export let folderMissing = false;
+	/** @type {(() => void) | null} */
+	export let editIgnored = null;
+	/** @type {((pattern: string, allAddons?: boolean) => void) | null} */
+	export let ignore = null;
+	export let ignoredCount = 0;
 
 	let browsing = {
 		dirs: Object.create(null),
@@ -38,7 +52,40 @@
 		total_files: 0,
 	};
 
+	// Rendering every match of a short search in a large addon would freeze the window.
+	const MAX_MATCHES = 500;
+	let allFiles = [];
+	let query = '';
+	let root;
+	let searchInput;
+	// Ignoring files reloads the list, which should stay in the same folder.
+	let openFolder = '';
+	$: browsePath, (query = '', openFolder = '');
+	$: words = query.toLowerCase().split(/\s+/).filter(Boolean);
+	$: searching = words.length > 0;
+	$: matches = searching ? allFiles.filter(file => words.every(word => file.path.toLowerCase().includes(word))) : [];
+	$: matchedSize = matches.reduce((size, file) => size + file.size, 0);
+	$: shownFiles = searching ? matches.slice(0, MAX_MATCHES) : browsing.files;
+
+	function onWindowKeydown(event) {
+		if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'f') return;
+		if (!searchInput || root.offsetParent === null) return;
+		if (event.target !== document.body && event.target.closest?.('dialog') !== root.closest('dialog')) return;
+		event.preventDefault();
+		searchInput.focus();
+		searchInput.select();
+	}
+
+	// Escape clears the search first, so it does not close the dialog around it.
+	function searchKeydown(event) {
+		if (event.key !== 'Escape' || !query) return;
+		event.preventDefault();
+		event.stopPropagation();
+		query = '';
+	}
+
 	function initBrowser(fileEntries) {
+		allFiles = [];
 		const entries = {
 			dirs: Object.create(null),
 			files: [],
@@ -76,18 +123,29 @@
 			const name = components[components.length-1];
 			const [icon, type, extension] = getFileTypeInfo(name);
 
-			path.files.push({
+			const file = {
 				path: entry.path,
+				folder: components.slice(0, -1).join('/'),
 				name,
 				icon,
 				type,
 				extension,
 				size: entry.size,
 				typeTip: $_('file_types.' + type, { values: { extension } }),
-			});
+			};
+			path.files.push(file);
+			allFiles.push(file);
 		}
 
 		browsing = createDirShortcuts(entries, '');
+		if (ignore) reopenFolder();
+	}
+
+	function reopenFolder() {
+		const next = Object.entries(browsing.dirs).find(([dir, entries]) => dir !== '../' && (openFolder + '/').startsWith(entries.path + '/'));
+		if (!next) return;
+		browsing = next[1];
+		reopenFolder();
 	}
 
 	function createDirShortcuts(entries, path) {
@@ -122,11 +180,13 @@
 	function browseDirectory() {
 		const path = this.dataset.path;
 		browsing = browsing.dirs[path];
+		openFolder = browsing.path;
 	}
 
 	function goUp() {
 		if ("../" in browsing.dirs) {
 			browsing = browsing.dirs['../'];
+			openFolder = browsing.path;
 		}
 	}
 
@@ -200,7 +260,9 @@
 	}
 </script>
 
-<main id="file-browser" use:folderDrop={dropActive && !!fileSelect}>
+<svelte:window on:keydown={onWindowKeydown}/>
+
+<main id="file-browser" bind:this={root} use:folderDrop={dropActive && !!fileSelect}>
 	<div id="nav">
 		{#if browsePath}
 			<button type="button" id="up" class="control" aria-label={$_('go_up')} on:click={goUp}><ChevronUp class="icon" size="1rem"/></button>
@@ -220,16 +282,29 @@
 		{/if}
 	</div>
 
+	{#if browsePath && !rejectedFiles && allFiles.length}
+		<div class="search">
+			<Search size="1rem" aria-hidden="true"/>
+			<input type="search" bind:value={query} bind:this={searchInput} placeholder={$_('file_browser_search')} aria-label={$_('file_browser_search')} on:keydown={searchKeydown}/>
+		</div>
+	{/if}
+
 	<div id="entries" class="hide-scroll" class:background={background}>
-		{#if !browsePath && fileSelect}
-			<button type="button" id="file-select" on:click={selectFile}>
+		{#if (!browsePath || folderMissing) && fileSelect}
+			<button type="button" id="file-select" class:missing={folderMissing} on:click={selectFile}>
 				<span>
-					<FolderAdd class="icon" size="4rem" stroke-width="1"/>
+					{#if folderMissing}
+						<FolderX class="icon" size="4rem" stroke-width="1"/>
+						<strong>{$_('file_browser_missing')}</strong>
+						<small>{$_('file_browser_missing_help')}</small>
+					{:else}
+						<FolderAdd class="icon" size="4rem" stroke-width="1"/>
+					{/if}
 					<span>{$_('file_browser_select')}</span>
 				</span>
 			</button>
 		{:else if rejectedFiles}
-			<RejectedFiles files={rejectedFiles}/>
+			<RejectedFiles files={rejectedFiles} {editIgnored} {ignore}/>
 		{:else if browsing.total_files === 0}
 			<div id="no-files">
 				<div>
@@ -237,12 +312,14 @@
 					<div>{$_('no_files_found')}</div>
 				</div>
 			</div>
+		{:else if searching && !matches.length}
+			<p class="no-matches" role="status">{$_('file_browser_no_matches')}</p>
 		{:else}
 			<table>
 				<tbody>
-					{#each Object.entries(browsing.dirs) as [dir, entries]}
+					{#each searching ? [] : Object.entries(browsing.dirs) as [dir, entries]}
 						{#if dir !== "../"}
-							<tr on:click={browseDirectory} data-path={dir}>
+							<tr on:click={browseDirectory} data-path={dir} use:ignoreMenu={{ path: entries.path, isFolder: true, ignore }}>
 								<td><img use:tippyFollow={$_('file_types.folder')} src="/img/silkicons/folder.png" alt=""/></td>
 								<td>
 									<button type="button" class="file-name" data-path={dir} on:click|stopPropagation={browseDirectory}>
@@ -259,10 +336,10 @@
 							</tr>
 						{/if}
 					{/each}
-					{#each browsing.files as entry}
-						<tr class:selected={selectedPath === entry.path} on:click={() => (previewEntry ?? openEntry)(entry.path)}>
+					{#each shownFiles as entry (entry.path)}
+						<tr class:selected={selectedPath === entry.path} use:ignoreMenu={{ path: entry.path, ignore }} on:click={() => (previewEntry ?? openEntry)(entry.path)}>
 							<td><img class="icon" use:tippyFollow={entry.typeTip} src="/img/silkicons/{entry.icon}" alt=""/></td>
-							<td><button type="button" class="file-name" on:click|stopPropagation={() => (previewEntry ?? openEntry)(entry.path)}>{entry.name}</button></td>
+							<td><button type="button" class="file-name" on:click|stopPropagation={() => (previewEntry ?? openEntry)(entry.path)}>{#if searching && entry.folder}<span class="shortcut">{entry.folder}/</span>{/if}{entry.name}</button></td>
 							<td><span>{entry.typeTip}</span></td>
 							<td><span>{$formatSize(entry.size)}</span></td>
 							{#if previewEntry}
@@ -277,7 +354,11 @@
 
 	{#if !rejectedFiles}
 		<div id="ribbon">
-			{browsing.total_files === 1 ? $_('items_one') : $_('items_num', { values: { n: browsing.total_files } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$_('items_shown', { values: { n: browsing.files.length + countDirs(browsing.dirs) } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$formatSize(browsing.size)}
+			{#if searching}
+				{$_('file_browser_matches', { values: { count: matches.length, total: allFiles.length } })}{#if matches.length > shownFiles.length}&nbsp;&nbsp;∣&nbsp;&nbsp;{$_('items_shown', { values: { n: shownFiles.length } })}{/if}&nbsp;&nbsp;∣&nbsp;&nbsp;{$formatSize(matchedSize)}
+			{:else}
+				<span>{browsing.total_files === 1 ? $_('items_one') : $_('items_num', { values: { n: browsing.total_files } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$_('items_shown', { values: { n: browsing.files.length + countDirs(browsing.dirs) } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$formatSize(browsing.size)}{#if ignoredCount}&nbsp;&nbsp;∣&nbsp;&nbsp;<button type="button" class="ignored" on:click={editIgnored}>{$_('ignored_patterns.ignored_count', { values: { count: ignoredCount } })}</button>{/if}</span>
+			{/if}
 		</div>
 	{/if}
 </main>
@@ -285,12 +366,14 @@
 <style>
 	.file-name { display: block; width: 100%; font: inherit; text-align: start; overflow-wrap: anywhere; }
 	.file-name, .entry-action { color: inherit; background: transparent; border: 0; padding: 0; cursor: pointer; }
+	.ignored { padding: 0; border: 0; background: none; color: var(--link); font: inherit; cursor: pointer; }
+	.ignored:hover { text-decoration: underline; }
 	.entry-action { display: flex; align-items: center; padding: .2rem; border-radius: 4px; }
 	.entry-action:hover { background: var(--control); }
 	button:focus-visible { outline: 2px solid #127cff; }
 	#entries > table tr.selected { background: var(--control); }
 
-	#entries > table th, #entries > table td, #entries > table td > span, #entries > table td > img {
+	#entries > table td, #entries > table td > span, #entries > table td > img {
 		vertical-align: middle;
 	}
 	#entries > table tr {
@@ -346,6 +429,29 @@
 		box-shadow: inset 0 0 6px 2px rgb(0 0 0 / 20%);
 		border: 1px solid var(--border-sunken);
 	}
+	.search {
+		display: flex;
+		align-items: center;
+		gap: .45rem;
+		padding-inline: .6rem;
+		border-block-start: 1px solid var(--border);
+		background: var(--bg-sunken);
+		color: var(--text-muted);
+	}
+	.search:focus-within { box-shadow: inset 0 0 0 2px #127cff; }
+	.search > :global(svg) { flex: none; }
+	.search input {
+		flex: 1;
+		min-width: 0;
+		padding: .5rem 0;
+		border: 0;
+		outline: none;
+		background: transparent;
+		color: var(--text);
+		font: inherit;
+		font-size: .85em;
+	}
+	.no-matches { margin: 0; padding: 2rem 1rem; color: var(--text-muted); text-align: center; }
 	#entries .shortcut {
 		opacity: .5;
 	}
@@ -383,10 +489,6 @@
 		flex: 1;
 		white-space: nowrap;
 		width: 0;
-		-ms-scroll-translation: vertical-to-horizontal;
-		-webkit-scroll-translation: vertical-to-horizontal;
-		-moz-scroll-translation: vertical-to-horizontal;
-		scroll-translation: vertical-to-horizontal;
 	}
 	#ribbon {
 		position: relative;
@@ -417,8 +519,23 @@
 		color: inherit;
 		font: inherit;
 	}
-	#file-select:hover, #file-select:focus-visible {
+	#file-select:hover, #file-select:focus-visible, #file-select.missing {
 		opacity: 1;
+	}
+	#file-select strong, #file-select small {
+		display: block;
+	}
+	#file-select strong {
+		font-size: 1.3em;
+	}
+	#file-select small {
+		margin: .4rem 0 1.25rem;
+		font-size: .95em;
+		color: var(--text-muted);
+	}
+	#file-select.missing > span > span {
+		font-size: 1em;
+		color: var(--link);
 	}
 	#file-select > span, #no-files > div {
 		text-align: center;

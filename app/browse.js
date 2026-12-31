@@ -165,7 +165,7 @@ let requestCounter = Date.now();
  * Pages through Steam with the cursor each page returns; `onPage` receives each page's scan counts.
  * After several scans in a row find nothing, it waits for `resume()` so strict filters do not scan the whole Workshop.
  */
-export function browsePager(query, { onPage, onPause } = {}) {
+export function browsePager(query, { onPage = null, onPause = null } = {}) {
 	const request = requestFor(query);
 	const id = ++requestCounter;
 	const cursors = [null];
@@ -210,6 +210,7 @@ export const subscribedIds = writable(new Set());
 export const installedIds = writable(new Set());
 export const favoriteIds = writable(null);
 export const authors = writable(new Map());
+/** @type {import('svelte/store').Writable<{ action: string, completed: number, total: number, retryIn: number | null, stoppable: boolean, quiet: boolean } | null>} */
 export const browseJob = writable(null);
 
 export async function loadSubscribed() {
@@ -281,7 +282,7 @@ async function runJob(action, total, command, args, stoppable = true, quiet = fa
 		return null;
 	}
 	browseJob.set({ action, completed: 0, total, retryIn: null, stoppable, quiet });
-	const onProgress = new Channel(progress => browseJob.update(job => job && { ...job, ...progress }));
+	const onProgress = new Channel((/** @type {{ completed: number, total: number, retryIn: number | null }} */ progress) => browseJob.update(job => job && { ...job, ...progress }));
 	try {
 		return await invoke(command, { ...args, onProgress });
 	} finally {
@@ -537,7 +538,10 @@ export const browseRequest = writable(null);
 /** The page a link left for Browse, as `{ name, back }`, until Browse is left again. */
 export const browseOrigin = writable(null);
 
-/** Switches to Browse and opens the item there; without an ID it only switches. */
+/**
+ * Switches to Browse and opens the item there; without an ID it only switches.
+ * @param {string | number | null} [id]
+ */
 export function showInBrowse(id = null) {
 	browseRequest.set({ reference: id == null ? null : String(id) });
 }

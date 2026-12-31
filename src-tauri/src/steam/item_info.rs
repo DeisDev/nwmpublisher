@@ -6,7 +6,7 @@ use std::{
 
 use chrono::{DateTime, Utc};
 use parking_lot::Mutex;
-use steamworks::{Client, PersonaChange, PersonaStateChange, PublishedFileId, QueryResult, QueryResults, SteamError, SteamId};
+use steamworks::{Client, PublishedFileId, QueryResult, QueryResults, SteamError, SteamId};
 
 use crate::{
 	gma::{workshop::{WorkshopIcon, WorkshopInfo, WorkshopItemDetails}, ExtractOptions},
@@ -97,20 +97,16 @@ fn query(client: &Client, id: PublishedFileId, deadline: Instant, cancelled: &dy
 }
 
 fn owner_name(client: &Client, owner: SteamId, deadline: Instant, cancelled: &dyn Fn() -> bool, pump: &mut dyn FnMut()) -> Wait<Option<String>> {
-	let reply = Reply::new();
-	let sender = reply.clone();
-	let _callback = client.register_callback(move |change: PersonaStateChange| {
-		if change.steam_id == owner && change.flags & PersonaChange::NAME == PersonaChange::NAME {
-			sender.send(());
-		}
-	});
 	let friends = client.friends();
-	if friends.request_user_information(owner, true) {
-		match reply.wait(deadline, cancelled, pump) {
-			Wait::Ready(()) => {}
-			Wait::TimedOut => return Wait::TimedOut,
-			Wait::Cancelled => return Wait::Cancelled,
+	// Not a callback, because extractions running together would replace each other's. Steam answers false once it has the name.
+	while friends.request_user_information(owner, true) {
+		if cancelled() {
+			return Wait::Cancelled;
 		}
+		if Instant::now() >= deadline {
+			return Wait::TimedOut;
+		}
+		pump();
 	}
 	let name = friends.get_friend(owner).name();
 	Wait::Ready((!name.is_empty() && name != "[unknown]").then_some(name))

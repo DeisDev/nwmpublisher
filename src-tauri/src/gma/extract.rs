@@ -466,6 +466,7 @@ mod tests {
 			version: 3,
 			extracted_name: "test".into(),
 			modified: None,
+			installed: None,
 			membuffer: Some(bytes.into()),
 			spool: None,
 		};

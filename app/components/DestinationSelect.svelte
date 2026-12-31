@@ -16,6 +16,8 @@
 	export let extractedName = null;
 	export let forceCreateFolder = false;
 
+	/** The chosen destination, its path, and whether to create a folder for the addon.
+	 * @type {[string | null, string | null, boolean]} */
 	let extractPath = [null, null, AppSettings.create_folder_on_extract];
 	let extractPathInput;
 
@@ -66,6 +68,7 @@
 			this.value = extractPath[1];
 		}
 	}
+	/** @this {HTMLInputElement} */
 	function extractDestLostFocus() {
 		if (this.value.length > 0 && !!extractPath[1]) {
 			this.value = '';
@@ -138,7 +141,7 @@
 	{/if}
 
 	<div id="destinations">
-		<button type="button" class="destination" class:active={extractPath[0] === 'browse'} aria-pressed={extractPath[0] === 'browse'} on:hover={extractDestHover} on:click={extractDestBrowse} data-dest="browse">
+		<button type="button" class="destination" class:active={extractPath[0] === 'browse'} aria-pressed={extractPath[0] === 'browse'} on:click={extractDestBrowse} data-dest="browse">
 			<Folder class="icon"/>
 			<span>{$_('browse')}</span>
 		</button>

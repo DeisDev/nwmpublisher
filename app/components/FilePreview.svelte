@@ -8,9 +8,12 @@
 	import Loading from './Loading.svelte';
 	import SyntaxText from './SyntaxText.svelte';
 
+	/** @type {string | null} */
 	export let gmaPath = null;
+	/** @type {string | null} */
 	export let contentPath = null;
 	export let entryPath;
+	export let addonIgnore = [];
 	export let close;
 	export let openEntry;
 
@@ -22,7 +25,7 @@
 	$: isText = preview && ['lua', 'text'].includes(preview.kind);
 	$: source = isText ? preview.data.replace(/\r\n?/g, '\n') : '';
 	$: tokens = preview?.kind === 'lua' ? highlightLua(source) : [{ text: source, kind: '' }];
-	$: numbers = new Intl.NumberFormat($locale, { useGrouping: false });
+	$: numbers = new Intl.NumberFormat($locale === 'kr' ? 'ko' : ($locale ?? 'en'), { useGrouping: false });
 	$: lineNumbers = source.split('\n').map((_, index) => numbers.format(index + 1)).join('\n');
 
 	function release() {
@@ -36,7 +39,7 @@
 		preview = error = null;
 		try {
 			const result = contentPath
-				? await invoke('preview_folder_entry', { contentPath, entryPath })
+				? await invoke('preview_folder_entry', { contentPath, entryPath, addonIgnore })
 				: await invoke('preview_gma_entry', { gmaPath, entryPath });
 			if (current !== request) return;
 			if (!['lua', 'text'].includes(result.kind)) {

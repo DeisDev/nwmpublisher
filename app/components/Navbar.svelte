@@ -6,6 +6,7 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import { listen } from '@tauri-apps/api/event';
 	import Settings from './Settings.svelte';
+	import Shortcuts from './Shortcuts.svelte';
 	import { playSound } from '../sounds';
 	import UpdateNotification from './UpdateNotification.svelte';
 
@@ -63,13 +64,13 @@
 
 <nav>
 	{#await steamUser}
-		<img src="/img/steam_anonymous.jpg" id="avatar"/>
+		<img src="/img/steam_anonymous.jpg" id="avatar" alt=""/>
 		<span id="greeting">{$_('loading')}</span>
 	{:then [name, avatar]}
-		<img src="data:image/png;base64,{avatar}" id="avatar"/>
+		<img src={avatar ? `data:image/png;base64,${avatar}` : '/img/steam_anonymous.jpg'} id="avatar" alt=""/>
 		<span id="greeting">{$_('greetings.' + timeOfDay, { values: { name } })}</span>
 	{:catch}
-		<img src="/img/steam_anonymous.jpg" id="avatar"/>
+		<img src="/img/steam_anonymous.jpg" id="avatar" alt=""/>
 		<span id="greeting">{$_('greetings.' + timeOfDay + '.anon')}</span>
 	{/await}
 
@@ -80,6 +81,8 @@
 	{:else}
 		<span class="nav-icon" use:tippy={'❌ ' + $_('steam_disconnected')}><TriangleAlert class="icon error" id="steam-connection" size="1.5rem" stroke-width="1.5"/></span>
 	{/if}
+
+	<Shortcuts/>
 
 	<Settings/>
 </nav>

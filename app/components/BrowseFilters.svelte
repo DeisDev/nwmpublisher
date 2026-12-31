@@ -146,11 +146,11 @@
 		flex: 0 0 16rem;
 		overflow-x: hidden;
 		overflow-y: auto;
-		padding: 0 1rem 1.5rem 1.5rem;
+		padding: 1rem 1rem 1.5rem 1.5rem;
 		border-inline-end: 1px solid var(--border);
 	}
 	fieldset {
-		margin: 0 0 1rem;
+		margin: 0 0 1.5rem;
 		padding: 0;
 		border: 0;
 		min-width: 0;

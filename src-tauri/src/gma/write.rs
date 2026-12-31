@@ -24,6 +24,21 @@ fn check_cancelled(transaction: &Transaction) -> Result<(), GMAError> {
 	}
 }
 
+/// A file as it was written into an archive.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PackedFile {
+	pub path: String,
+	pub size: u64,
+	/// Nanoseconds since the Unix epoch, if the file system records it.
+	pub modified: Option<u64>,
+	pub crc: u32,
+}
+
+pub(crate) fn modified_nanos(metadata: &std::fs::Metadata) -> Option<u64> {
+	let modified = metadata.modified().ok()?.duration_since(SystemTime::UNIX_EPOCH).ok()?;
+	u64::try_from(modified.as_nanos()).ok()
+}
+
 static PACKING_JOBS: std::sync::LazyLock<(Mutex<usize>, Condvar)> = std::sync::LazyLock::new(|| (Mutex::new(0), Condvar::new()));
 
 pub(crate) struct PackingSlot;
@@ -83,6 +98,7 @@ impl GMAFile {
 			version: 3,
 			extracted_name: String::new(),
 			modified: None,
+			installed: None,
 			membuffer: None,
 			spool: None,
 		}
@@ -94,7 +110,7 @@ impl GMAFile {
 		))
 	}
 
-	pub fn create(&self, manifest: ContentManifest, transaction: Transaction, buffer_size: usize) -> Result<(), GMAError> {
+	pub fn create(&self, manifest: ContentManifest, transaction: Transaction, buffer_size: usize) -> Result<Vec<PackedFile>, GMAError> {
 		check_cancelled(&transaction)?;
 		let mut f = self.write()?;
 		let mut buffer = vec![0; buffer_size];
@@ -164,6 +180,7 @@ impl GMAFile {
 			f.write_u32::<LittleEndian>(0).map_err(|error| GMAError::io("write archive", &self.path, error))?;
 		}
 		f.write_u32::<LittleEndian>(0).map_err(|error| GMAError::io("write archive", &self.path, error))?;
+		let mut packed = Vec::with_capacity(entries.len());
 		for (index, entry) in entries.iter().enumerate() {
 			check_cancelled(&transaction)?;
 			let mut source = File::open(&entry.source_path).map_err(|error| GMAError::io("read source file", &entry.source_path, error))?;
@@ -179,6 +196,7 @@ impl GMAFile {
 				.map_err(|error| GMAError::io("write archive", &self.path, error))?;
 			f.write_u32::<LittleEndian>(crc).map_err(|error| GMAError::io("write archive", &self.path, error))?;
 			f.seek(std::io::SeekFrom::Start(end)).map_err(|error| GMAError::io("seek archive", &self.path, error))?;
+			packed.push(PackedFile { path: entry.archive_path.clone(), size, modified: modified_nanos(&after), crc });
 			transaction.progress((index + 1) as f64 / entries.len() as f64);
 		}
 		f.flush().map_err(|error| GMAError::io("flush archive", &self.path, error))?;
@@ -190,7 +208,7 @@ impl GMAFile {
 		f.flush().map_err(|error| GMAError::io("flush archive", &self.path, error))?;
 		check_cancelled(&transaction)?;
 
-		Ok(())
+		Ok(packed)
 	}
 }
 
@@ -205,6 +223,9 @@ pub struct PackageRequest {
 	pub(crate) title: String,
 	pub(crate) addon_type: String,
 	pub(crate) tags: Vec<String>,
+	/// Patterns for this addon, on top of the ones in Settings.
+	#[serde(default)]
+	pub(crate) ignore: Vec<String>,
 }
 
 #[tauri::command]
@@ -215,7 +236,7 @@ pub fn package_addon(request: PackageRequest) -> u32 {
 	std::thread::spawn(move || {
 		let (ignore, performance) = {
 			let settings = app_data!().settings.read();
-			(settings.ignore_globs.clone(), settings.performance())
+			(settings.ignore_for(&request.content_path), settings.performance())
 		};
 		match package_archive(request, ignore, performance, &transaction) {
 			Ok(path) => transaction.finished(serde_json::json!({ "path": path })),
@@ -226,9 +247,10 @@ pub fn package_addon(request: PackageRequest) -> u32 {
 	id
 }
 
-pub(crate) fn package_archive(request: PackageRequest, ignore: Vec<String>, performance: Performance, transaction: &Transaction) -> Result<PathBuf, GMAError> {
+pub(crate) fn package_archive(request: PackageRequest, mut ignore: Vec<String>, performance: Performance, transaction: &Transaction) -> Result<PathBuf, GMAError> {
 	check_cancelled(transaction)?;
-	let PackageRequest { content_path, destination, title, addon_type, tags } = request;
+	let PackageRequest { content_path, destination, title, addon_type, tags, ignore: addon_ignore } = request;
+	ignore.extend(addon_ignore);
 	if title.trim().is_empty() || title.contains('\0')
 		|| !ADDON_TYPES.contains(&addon_type.as_str())
 		|| tags.len() > 3 || tags.iter().any(|tag| !ADDON_TAGS.contains(&tag.as_str()))
@@ -286,6 +308,7 @@ mod tests {
 			title: "Local addon".into(),
 			addon_type: "tool".into(),
 			tags: vec!["build".into()],
+			ignore: Vec::new(),
 		}
 	}
 
@@ -455,6 +478,7 @@ mod tests {
 			version: 3,
 			extracted_name: "test".into(),
 			modified: None,
+			installed: None,
 			membuffer: None,
 			spool: None,
 		};

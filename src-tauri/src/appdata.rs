@@ -108,6 +108,16 @@ pub enum WorkshopUpdateMode {
 	Package,
 }
 
+/// How Git commits are written when inserted into a changelog.
+#[derive(Debug, Default, Serialize, Deserialize, Clone, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum ChangelogCommitStyle {
+	#[default]
+	Subjects,
+	Hashes,
+	Messages,
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum PreviewLayout {
@@ -274,6 +284,17 @@ impl ChangelogSettings {
 	}
 }
 
+impl Settings {
+	/// Drops what was saved for a Workshop addon. Preferences saved for its folder stay with the folder.
+	pub fn forget_addon(&mut self, id: PublishedFileId) {
+		let key = format!("workshop:{}", id.0);
+		self.changelogs.addons.remove(&key);
+		self.changelogs.drafts.remove(&key);
+		self.translations.remove(&key);
+		self.my_workshop_local_paths.remove(&id);
+	}
+}
+
 pub fn changelog_key(addon_id: Option<PublishedFileId>, content_path: Option<PathBuf>) -> Result<String, String> {
 	if let Some(id) = addon_id {
 		if id.0 == 0 {
@@ -336,6 +357,9 @@ pub enum CollectionsSort {
 #[serde(rename_all = "snake_case")]
 pub enum InstalledAddonsSort {
 	Modified,
+	Installed,
+	Name,
+	Size,
 	Type,
 }
 
@@ -414,6 +438,9 @@ pub struct Settings {
 	pub extract_workshop_icon: bool,
 
 	pub ignore_globs: Vec<String>,
+	/// Patterns for one addon only, by the `changelog_key` of its folder.
+	pub folder_ignore_globs: HashMap<String, Vec<String>>,
+	pub read_addon_json: bool,
 
 	pub my_workshop_local_paths: HashMap<PublishedFileId, PathBuf>,
 	pub my_workshop_visibility: Vec<WorkshopVisibility>,
@@ -441,6 +468,7 @@ pub struct Settings {
 	pub github_star_prompt_seen: bool,
 	pub ignored_update_version: Option<String>,
 	pub changelogs: ChangelogSettings,
+	pub changelog_commit_style: ChangelogCommitStyle,
 	pub translations: HashMap<String, Translations>,
 
 	pub language: Option<String>,
@@ -453,6 +481,7 @@ pub struct Settings {
 	pub addon_cleaner_permanent_delete: bool,
 	pub addon_delete_mode: AddonDeleteMode,
 	pub unsubscribe_delete_files: bool,
+	pub bbcode_show_preview: bool,
 	pub bbcode_preview_layout: PreviewLayout,
 	pub bbcode_preview_first: bool,
 	pub bbcode_preview_split: f64,
@@ -511,6 +540,8 @@ impl Default for Settings {
 			extract_workshop_icon: false,
 
 			ignore_globs: Vec::new(),
+			folder_ignore_globs: HashMap::new(),
+			read_addon_json: true,
 			my_workshop_local_paths: HashMap::new(),
 			my_workshop_visibility: vec![
 				WorkshopVisibility::Public,
@@ -547,6 +578,7 @@ impl Default for Settings {
 			github_star_prompt_seen: false,
 			ignored_update_version: None,
 			changelogs: ChangelogSettings::default(),
+			changelog_commit_style: ChangelogCommitStyle::default(),
 			translations: HashMap::new(),
 
 			language: None,
@@ -558,6 +590,7 @@ impl Default for Settings {
 			addon_cleaner_permanent_delete: false,
 			addon_delete_mode: AddonDeleteMode::Ask,
 			unsubscribe_delete_files: false,
+			bbcode_show_preview: true,
 			bbcode_preview_layout: PreviewLayout::Horizontal,
 			bbcode_preview_first: false,
 			bbcode_preview_split: 0.5,
@@ -663,13 +696,48 @@ impl Settings {
 		Ok(())
 	}
 
+	/// The saved patterns that apply to an addon folder. Its addon.json can add more.
+	pub fn ignore_for(&self, content_path: &Path) -> Vec<String> {
+		let mut ignore = self.ignore_globs.clone();
+		// A folder that can't be identified can't be packed either, which reports the error.
+		if let Ok(key) = changelog_key(None, Some(content_path.to_owned())) {
+			ignore.extend(self.folder_ignore_globs.get(&key).cloned().unwrap_or_default());
+		}
+		ignore
+	}
+
+	fn remember_addon_path(&mut self, id: PublishedFileId, path: Option<PathBuf>) -> Result<(), String> {
+		match path {
+			Some(path) if path.is_absolute() && path.is_dir() => { self.my_workshop_local_paths.insert(id, path); }
+			Some(_) => return Err("ERR_INVALID_CONTENT_PATH".into()),
+			None => { self.my_workshop_local_paths.remove(&id); }
+		}
+		Ok(())
+	}
+
+	/// Returns the folder's patterns, and whether they changed.
+	fn change_folder_ignore(&mut self, key: String, pattern: String, ignored: bool) -> (Vec<String>, bool) {
+		let mut patterns = self.folder_ignore_globs.remove(&key).unwrap_or_default();
+		let changed = patterns.contains(&pattern) != ignored;
+		if changed && ignored {
+			patterns.push(pattern);
+		} else if changed {
+			patterns.retain(|other| *other != pattern);
+		}
+		if !patterns.is_empty() {
+			self.folder_ignore_globs.insert(key, patterns.clone());
+		}
+		(patterns, changed)
+	}
+
 	fn mark_github_star_prompt_seen(&mut self) -> bool {
 		!std::mem::replace(&mut self.github_star_prompt_seen, true)
 	}
 
 	pub fn sanitize(&mut self) {
 		self.destinations.retain(|dir| dir.is_absolute() && dir.is_dir());
-		self.my_workshop_local_paths.retain(|_, dir| dir.is_absolute() && dir.is_dir());
+		// Missing folders are kept: the drive may be unplugged, and the publisher says when one can't be found.
+		self.my_workshop_local_paths.retain(|_, dir| dir.is_absolute());
 		let mut mirrors = HashSet::new();
 		self.collections_mirrors.retain(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()) && mirrors.insert(id.clone()));
 		let mut hosts = HashSet::new();
@@ -883,7 +951,7 @@ impl<R: tauri::Runtime> tauri::plugin::Plugin<R> for Plugin {
 					&crate::escape_single_quoted_json(serde_json::ser::to_string(&default_ignore).unwrap()),
 					1,
 				)
-				.replacen("{$_PATH_SEPARATOR_$}", &serde_json::ser::to_string(&PATH_SEPARATOR).unwrap(), 1),
+				.replacen("{$_PATH_SEPARATOR_$}", &crate::escape_single_quoted_json(serde_json::ser::to_string(&PATH_SEPARATOR).unwrap()), 1),
 		)
 	}
 
@@ -921,7 +989,7 @@ fn patched_settings(settings: &Settings, patch: serde_json::Map<String, serde_js
 	let metadata_name = patch.contains_key("extract_metadata_filename");
 	let preview_split = patch.contains_key("bbcode_preview_split");
 	for (key, value) in patch {
-		if !fields.contains_key(&key) || matches!(key.as_str(), "window_size" | "window_maximized" | "changelogs" | "translations" | "my_workshop_local_paths" | "github_star_prompt_seen") {
+		if !fields.contains_key(&key) || matches!(key.as_str(), "window_size" | "window_maximized" | "changelogs" | "translations" | "my_workshop_local_paths" | "folder_ignore_globs" | "github_star_prompt_seen") {
 			return Err(format!("ERR_SETTINGS_FIELD:{}", key));
 		}
 		if let Some(range) = performance_range(&key) {
@@ -947,9 +1015,7 @@ pub fn update_settings(patch: serde_json::Map<String, serde_json::Value>) -> Res
 		let old_gmod = settings.gmod.clone();
 		let old_logs = settings.logs_dir();
 		*settings = patched_settings(settings, patch)?;
-		let source_paths = settings.my_workshop_local_paths.clone();
 		settings.sanitize();
-		settings.my_workshop_local_paths = source_paths;
 		let logs = settings.logs_dir();
 		if logs != old_logs {
 			crate::logging::relocate(logs).map_err(|error| format!("ERR_LOG_MOVE:{}", error))?;
@@ -957,8 +1023,7 @@ pub fn update_settings(patch: serde_json::Map<String, serde_json::Value>) -> Res
 		Ok(old_gmod != settings.gmod)
 	})?;
 	if rediscover_addons {
-		game_addons!().refresh();
-		webview_emit!("InstalledAddonsRefreshed");
+		crate::game_addons::rediscover();
 	}
 	app_data!().send();
 	Ok(true)
@@ -1002,6 +1067,23 @@ pub fn recover_settings(use_backup: bool) -> Result<(), String> {
 	// Failures are logged; recovery itself succeeded.
 	crate::logging::relocate(app_data!().logs_dir()).ok();
 	Ok(())
+}
+
+#[tauri::command]
+pub fn get_folder_ignore(content_path: PathBuf) -> Result<Vec<String>, String> {
+	let key = changelog_key(None, Some(content_path))?;
+	Ok(app_data!().settings.read().folder_ignore_globs.get(&key).cloned().unwrap_or_default())
+}
+
+#[tauri::command]
+pub fn change_folder_ignore(content_path: PathBuf, pattern: String, ignored: bool) -> Result<(Vec<String>, bool), String> {
+	let key = changelog_key(None, Some(content_path))?;
+	change_settings(|next| Ok(next.change_folder_ignore(key, pattern, ignored)))
+}
+
+#[tauri::command]
+pub fn remember_addon_path(addon_id: PublishedFileId, path: Option<PathBuf>) -> Result<(), String> {
+	change_settings(|next| next.remember_addon_path(addon_id, path))
 }
 
 #[tauri::command]
@@ -1058,8 +1140,7 @@ pub fn migrate_legacy_settings() -> Result<(), String> {
 	crate::logging::relocate(app_data!().logs_dir()).ok();
 
 	if rediscover_addons {
-		game_addons!().refresh();
-		webview_emit!("InstalledAddonsRefreshed");
+		crate::game_addons::rediscover();
 	}
 
 	webview_emit!("UpdateAppData", &*crate::APP_DATA);
@@ -1315,6 +1396,10 @@ mod tests {
 		let settings = super::patched_settings(&defaults, serde_json::from_value(patch).unwrap()).unwrap();
 		let loaded: Settings = serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
 		assert_eq!(loaded.installed_addons_sort, InstalledAddonsSort::Type);
+		for (value, sort) in [("installed", InstalledAddonsSort::Installed), ("name", InstalledAddonsSort::Name), ("size", InstalledAddonsSort::Size)] {
+			let settings = super::patched_settings(&defaults, serde_json::from_value(serde_json::json!({ "installed_addons_sort": value })).unwrap()).unwrap();
+			assert_eq!(settings.installed_addons_sort, sort);
+		}
 		assert_eq!(loaded.installed_addons_types, [AddonType::Map, AddonType::ServerContent, AddonType::Other]);
 		assert!(loaded.extract_workshop_icon && !loaded.sounds);
 		for patch in [serde_json::json!({"installed_addons_sort": "invalid"}), serde_json::json!({"installed_addons_types": ["Map"]})] {
@@ -1500,6 +1585,17 @@ mod tests {
 	}
 
 	#[test]
+	fn show_preview_defaults_on_and_round_trips() {
+		let defaults: Settings = serde_json::from_str(r#"{"sounds":false}"#).unwrap();
+		assert!(defaults.bbcode_show_preview);
+		let patch = serde_json::json!({"bbcode_show_preview": false});
+		let settings = super::patched_settings(&defaults, serde_json::from_value(patch).unwrap()).unwrap();
+		let loaded: Settings = serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
+		assert!(!loaded.bbcode_show_preview);
+		assert!(!loaded.sounds);
+	}
+
+	#[test]
 	fn preview_steam_colors_default_on_and_round_trip() {
 		let defaults: Settings = serde_json::from_str(r#"{"sounds":false}"#).unwrap();
 		assert!(defaults.bbcode_steam_colors);
@@ -1609,6 +1705,15 @@ mod tests {
 	}
 
 	#[test]
+	fn reading_addon_json_defaults_on_and_can_be_disabled() {
+		let defaults: Settings = serde_json::from_str("{}").unwrap();
+		assert!(defaults.read_addon_json);
+		let settings = super::patched_settings(&defaults, serde_json::from_value(serde_json::json!({"read_addon_json": false})).unwrap()).unwrap();
+		let loaded: Settings = serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
+		assert!(!loaded.read_addon_json);
+	}
+
+	#[test]
 	fn theme_defaults_to_system_and_round_trips() {
 		let defaults: Settings = serde_json::from_str("{}").unwrap();
 		assert_eq!(defaults.theme, super::Theme::System);
@@ -1703,6 +1808,16 @@ mod tests {
 	}
 
 	#[test]
+	fn changelog_commit_style_defaults_and_is_preserved_in_settings() {
+		let settings: Settings = serde_json::from_str("{}").unwrap();
+		assert_eq!(serde_json::to_value(&settings).unwrap()["changelog_commit_style"], "subjects");
+		for style in ["subjects", "hashes", "messages"] {
+			let settings: Settings = serde_json::from_value(serde_json::json!({"changelog_commit_style": style})).unwrap();
+			assert_eq!(serde_json::to_value(&settings).unwrap()["changelog_commit_style"], style);
+		}
+	}
+
+	#[test]
 	fn workshop_update_mode_is_preserved_in_settings() {
 		for mode in ["description", "package"] {
 			let settings: Settings = serde_json::from_value(serde_json::json!({"workshop_update_mode": mode})).unwrap();
@@ -1785,6 +1900,25 @@ mod tests {
 	}
 
 	#[test]
+	fn folder_ignore_patterns_apply_to_one_folder() {
+		let (folder, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+		let key = changelog_key(None, Some(folder.path().to_owned())).unwrap();
+		let mut settings = Settings { ignore_globs: vec!["*.bak".into()], ..Default::default() };
+		assert_eq!(settings.change_folder_ignore(key.clone(), "dev".into(), true), (vec!["dev".into()], true));
+		assert!(!settings.change_folder_ignore(key.clone(), "dev".into(), true).1);
+		let settings_file = folder.path().join("settings.json");
+		settings.save_to(&settings_file).unwrap();
+		let mut settings = Settings::load(&settings_file, false).unwrap();
+		assert_eq!(settings.ignore_for(&folder.path().join(".")), ["*.bak", "dev"]);
+		assert_eq!(settings.ignore_for(other.path()), ["*.bak"]);
+		assert_eq!(settings.ignore_for(&folder.path().join("missing")), ["*.bak"]);
+		let patch = serde_json::json!({ "folder_ignore_globs": {} }).as_object().unwrap().clone();
+		assert!(super::patched_settings(&settings, patch).is_err());
+		assert_eq!(settings.change_folder_ignore(key.clone(), "dev".into(), false), (vec![], true));
+		assert!(settings.folder_ignore_globs.is_empty());
+	}
+
+	#[test]
 	fn changelog_settings_survive_reload_and_first_publish() {
 		let folder = tempfile::tempdir().unwrap();
 		let key = changelog_key(None, Some(folder.path().to_owned())).unwrap();
@@ -1806,6 +1940,45 @@ mod tests {
 			assert_eq!(loaded.changelogs.preferences(&key).template, "[h1]Changes[/h1]\n");
 		}
 		assert!(loaded.changelogs.editor("workshop:456".into()).text.is_empty());
+	}
+
+	#[test]
+	fn forgetting_an_addon_keeps_its_folder_preferences_and_other_addons() {
+		let id = PublishedFileId(123);
+		let mut settings = Settings::default();
+		for key in ["workshop:123", "workshop:456", "path:source"] {
+			settings.changelogs.addons.insert(key.into(), ChangelogDefaults::default());
+			settings.changelogs.drafts.insert(key.into(), "Draft".into());
+			settings.translations.insert(key.into(), Default::default());
+		}
+		settings.folder_ignore_globs.insert("path:source".into(), vec!["*.psd".into()]);
+		settings.my_workshop_local_paths.insert(id, "source".into());
+		settings.my_workshop_local_paths.insert(PublishedFileId(456), "other".into());
+
+		settings.forget_addon(id);
+		assert!(!settings.changelogs.addons.contains_key("workshop:123"));
+		assert!(!settings.changelogs.drafts.contains_key("workshop:123"));
+		assert!(!settings.translations.contains_key("workshop:123"));
+		assert_eq!(settings.my_workshop_local_paths.into_keys().collect::<Vec<_>>(), [PublishedFileId(456)]);
+		assert_eq!((settings.changelogs.addons.len(), settings.changelogs.drafts.len(), settings.translations.len()), (2, 2, 2));
+		assert_eq!(settings.folder_ignore_globs.len(), 1);
+	}
+
+	#[test]
+	fn addon_paths_are_remembered_replaced_and_cleared() {
+		let id = PublishedFileId(123);
+		let (first, second) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+		let mut settings = Settings::default();
+		settings.remember_addon_path(id, Some(first.path().into())).unwrap();
+		settings.remember_addon_path(id, Some(second.path().into())).unwrap();
+		assert!(settings.remember_addon_path(id, Some("relative".into())).is_err());
+		assert!(settings.remember_addon_path(id, Some(second.path().join("missing"))).is_err());
+		assert_eq!(settings.my_workshop_local_paths[&id], second.path());
+		drop(second);
+		settings.sanitize();
+		assert!(settings.my_workshop_local_paths.contains_key(&id));
+		settings.remember_addon_path(id, None).unwrap();
+		assert!(settings.my_workshop_local_paths.is_empty());
 	}
 
 	#[test]

@@ -49,7 +49,7 @@ const pages = [
 	{
 		path: '',
 		// Set this when the home page's content changes, not on every build.
-		updated: '2026-12-30',
+		updated: '2026-12-31',
 		title: website.title,
 		description: website.description,
 		image,

@@ -31,10 +31,14 @@ class DeferredPromise {
 	}
 }
 
+/** Steam's own lists can still include an addon for a while after it is deleted. */
+export const deletedAddons = new Set();
+
 class Steam {
 	constructor() {
 		this.Addons = {};
 		this.Workshop = {};
+		this.workshopRequests = [];
 		this.SteamUsers = {};
 
 		this.MyWorkshop = [];
@@ -85,9 +89,15 @@ class Steam {
 		return this.Addons[path];
 	}
 
+	// Pages ask for one item per card, so items asked for together are sent as one request.
+	fetchWorkshopAddon(id) {
+		if (this.workshopRequests.push(id) > 1) return;
+		queueMicrotask(() => invoke("fetch_workshop_items", { items: this.workshopRequests.splice(0) }));
+	}
+
 	getWorkshopAddon(id, deadCallback) {
 		if (this.Workshop[id] == null) {
-			invoke("fetch_workshop_item", { item: id });
+			this.fetchWorkshopAddon(id);
 			this.Workshop[id] = new DeferredPromise();
 		}
 		if (deadCallback) {
@@ -97,10 +107,6 @@ class Steam {
 			});
 		}
 		return this.Workshop[id];
-	}
-
-	async lockWorkshopAddons(lock) {
-		await invoke("lock_fetch_workshop_items", { lock });
 	}
 
 	getSteamUser(steamid64) {
@@ -276,7 +282,7 @@ invoke('workshop_item_channel').then(transaction_id => {
 	const transaction = new Transaction(transaction_id);
 	transaction.listen(event => {
 		if (event.stream) {
-			steam.workshopItemReceived(event.data.workshop);
+			steam.workshopItemReceived(/** @type {import('./types').Addon} */ (event.data).workshop);
 		}
 	});
 });

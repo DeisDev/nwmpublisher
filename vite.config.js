@@ -10,7 +10,7 @@ const appLanguages = {};
 		const file = languageFiles[i];
 		const fileName = file.substr(0, file.length - 5);
 		const languageData = JSON.parse(fs.readFileSync('./i18n/' + file, { encoding: 'utf-8' }));
-		appLanguages[fileName] = languageData;
+		appLanguages[fileName] = languageData.LANGUAGE_NAME ?? fileName;
 	}
 }
 
@@ -37,6 +37,6 @@ export default defineConfig({
 		emptyOutDir: true,
 	},
 	define: {
-		'__NWMPUBLISHER_APP_LANGUAGES__': JSON.stringify(JSON.stringify(appLanguages))
+		'__NWMPUBLISHER_APP_LANGUAGES__': JSON.stringify(appLanguages)
 	}
 });
