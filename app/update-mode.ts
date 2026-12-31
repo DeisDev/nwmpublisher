@@ -1,5 +1,8 @@
 import type { FileChanges, WorkshopUpdateMode } from './types';
 
+/** An action in the publish menu. `local` only saves the .gma file. */
+export type PublishAction = WorkshopUpdateMode | 'local';
+
 export interface UpdateState {
 	/** The mode picked from the menu, which always wins. */
 	chosen: WorkshopUpdateMode | null;

@@ -7,6 +7,7 @@
 	import Modal from './Modal.svelte';
 	import IconCrop from './IconCrop.svelte';
 
+	/** @type {import('../types').OptimizedIcon | null} */
 	export let result = null;
 	export let busy = false;
 	export let disabled = false;

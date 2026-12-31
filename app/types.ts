@@ -221,6 +221,12 @@ export interface Addon {
 	workshop?: WorkshopItem;
 }
 
+/** The icon chosen in IconOptimizer.svelte. */
+export interface OptimizedIcon {
+	file: File;
+	dataUrl: string;
+}
+
 /** `CollectionEntry` in steam/collections.rs */
 export interface CollectionEntry {
 	id: string;
