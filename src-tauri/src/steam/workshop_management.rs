@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use steamworks::{AppIDs, FileType, PublishedFileId, QueryResult, QueryResults, SteamError, SteamId, UGCQueryType, UGCType};
 
 use super::{
+	upload_records::PageEdit,
 	workshop::{WorkshopItem, WorkshopVisibility},
 	workshop_media::{label_changes, page_extras, same_labels, update_page, ContentLabel, Media, MediaChanges, PageExtras, PageUpdate},
 };
@@ -412,14 +413,18 @@ fn save_settings(request: WorkshopSettingsRequest) -> Result<WorkshopSaveResult,
 		visibility,
 		error: None,
 	};
-	Ok(apply_settings_changes(
+	let edit = PageEdit::begin(id, Some(current.item.time_updated));
+	let before = result.dependencies.clone();
+	let result = apply_settings_changes(
 		result,
 		&added,
 		&removed,
 		update.visibility,
 		|child, add| change_dependency(id, child, add).map_err(|error| error.to_string()),
 		(!update.is_empty()).then_some(|| update_page(id, update)),
-	))
+	);
+	edit.finish(result.error.is_none() || result.dependencies != before);
+	Ok(result)
 }
 
 pub(super) struct ItemDetails {

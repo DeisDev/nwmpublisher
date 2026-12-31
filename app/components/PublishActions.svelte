@@ -5,6 +5,7 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import CloudUpload from '@lucide/svelte/icons/cloud-upload';
 	import Package from '@lucide/svelte/icons/package';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import Loading from './Loading.svelte';
 	import { tippy } from '../tippy';
 	import type { PublishAction } from '../update-mode';
@@ -19,6 +20,8 @@
 	/** Whether the chosen action is still being saved. */
 	export let saving = false;
 	export let label: string;
+	/** Something to know before publishing. */
+	export let notice: string | null = null;
 	/** Why this action was chosen. */
 	export let reason: string | null = null;
 	export let help: string;
@@ -54,7 +57,7 @@
 <svelte:window on:click={dismiss} on:focusin={dismiss} on:keydown|capture={onKeydown}/>
 
 <div id="publish-actions" bind:this={root}>
-	<button type="button" id="publish-btn" on:click={() => dispatch('publish')} disabled={!enabled} aria-keyshortcuts="Control+Enter Meta+Enter" use:tippy={`${$_('shortcuts.keys.ctrl')}+${$_('shortcuts.keys.enter')}`} aria-describedby={reason ? 'publish-reason publish-help' : 'publish-help'}>
+	<button type="button" id="publish-btn" on:click={() => dispatch('publish')} disabled={!enabled} aria-keyshortcuts="Control+Enter Meta+Enter" use:tippy={`${$_('shortcuts.keys.ctrl')}+${$_('shortcuts.keys.enter')}`} aria-describedby={[notice && 'publish-notice', reason && 'publish-reason', 'publish-help'].filter(Boolean).join(' ')}>
 		{#if publishing}
 			<Loading size="1.1rem"/>
 		{:else if action === 'local'}
@@ -75,6 +78,7 @@
 		<button type="button" aria-pressed={action === 'local'} on:click={() => select('local')} disabled={publishing || saving}>{$_('package_only')}</button>
 	</div>
 </div>
+{#if notice}<p id="publish-notice" role="status"><TriangleAlert size="1rem" aria-hidden="true"/><span>{notice}</span></p>{/if}
 {#if reason}<p id="publish-reason" role="status">{reason}</p>{/if}
 <p id="publish-help" aria-live="polite">{help}</p>
 {#if packagePath}
@@ -86,6 +90,22 @@
 {/if}
 
 <style>
+	#publish-notice {
+		display: flex;
+		gap: .5rem;
+		padding: .6rem .7rem;
+		background: color-mix(in srgb, var(--warning) 24%, var(--bg-panel));
+		border: 1px solid color-mix(in srgb, var(--warning) 70%, var(--bg-panel));
+		border-radius: .3rem;
+		font-size: .8em;
+	}
+	:global(:root[data-theme='light']) #publish-notice {
+		background: color-mix(in srgb, var(--warning) 14%, var(--bg-panel));
+	}
+	#publish-notice > :global(svg) {
+		flex-shrink: 0;
+		color: color-mix(in srgb, var(--warning) 60%, var(--text));
+	}
 	#publish-actions, p, .package-result {
 		flex-shrink: 0;
 		margin-bottom: .6rem;

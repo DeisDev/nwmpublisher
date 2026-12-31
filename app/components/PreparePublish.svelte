@@ -95,15 +95,14 @@
 	const folder = createAddonFolder({
 		checking() {
 			readyForPublish = false;
-			if ($updatingAddon) uploadCheck.expect();
-			else uploadCheck.reset();
+			uploadCheck.clearFiles(!!$updatingAddon);
 		},
 		details: fillDetails,
 		accepted(path) {
 			rememberPath(path);
 			checkChanges();
 		},
-		rejected: () => uploadCheck.reset(),
+		rejected: () => uploadCheck.clearFiles(),
 		checked: () => checkForm(),
 	});
 	const uploadCheck = createUploadCheck();
@@ -130,7 +129,7 @@
 	$: mode = updateMode({
 		chosen: manualMode,
 		saved: publishMode,
-		fileChanges: $uploadCheck.changes,
+		fileChanges: $uploadCheck.updatedOnSteam ? null : $uploadCheck.changes,
 		hasFolder: !!$folder.path && !$folder.missing,
 		packageChanged: iconBusy || (!!icon && icon !== publishedIcon) || (changelogEdited && changes.trim().length > 0) || tagKey(addonType, tags) !== originalTags,
 		detailsChanged: canUpdateTitle || canUpdateDescription || hasTranslations || titleError !== null || descriptionError !== null || translationsInvalid !== null,
@@ -146,7 +145,8 @@
 		: action === 'none' ? $_('no_changes')
 		: action === 'package' ? $_($updatingAddon ? 'package_update' : 'package_publish')
 		: $_(!canUpdateTitle && titleError === null ? 'update_description' : canUpdateDescription || hasTranslations ? 'update_addon_title_description' : 'update_addon_title');
-	$: publishReason = packageOnly || !$updatingAddon ? null
+	$: publishNotice = !packageOnly && $updatingAddon && $uploadCheck.updatedOnSteam ? $_('updated_on_steam') : null;
+	$: publishReason = packageOnly || !$updatingAddon || publishNotice ? null
 		: waitingForChanges ? $_('checking_changes')
 		: !$uploadCheck.changes ? null
 		: hasFileChanges($uploadCheck.changes) ? $_('files_changed', { values: { ...$uploadCheck.changes } })
@@ -224,6 +224,11 @@
 		Steam.MyWorkshop = [];
 	}
 
+	function workshopSettingsSaved() {
+		reloadMyWorkshop();
+		checkSteam();
+	}
+
 	// Drafts still being written would otherwise be saved again after the cleanup.
 	const settleDrafts = () => Promise.allSettled([changelogEditor.flush(), descriptionTab.flush()]);
 
@@ -238,6 +243,7 @@
 	function onWindowFocus() {
 		if (!$preparePublish || $isPublishing) return;
 		folder.recheckMissing();
+		if (!settingsBusy) checkSteam();
 		checkChanges(true);
 		changelogEditor?.refreshHistory();
 	}
@@ -310,7 +316,7 @@
 			await folder.check(path, { sound, reread: true });
 		} else {
 			folder.reset();
-			uploadCheck.reset();
+			uploadCheck.clearFiles();
 			rememberPath('');
 			checkForm(false);
 		}
@@ -331,9 +337,15 @@
 	}
 
 	function checkChanges(quiet = false) {
-		if ($updatingAddon && $folder.validated) uploadCheck.run($updatingAddon.id, $folder.validated, $folder.addonIgnore, quiet);
-		else uploadCheck.reset();
+		if ($updatingAddon && $folder.validated) uploadCheck.checkFiles($updatingAddon.id, $folder.validated, $folder.addonIgnore, quiet);
+		else uploadCheck.clearFiles();
 	}
+
+	function checkSteam() {
+		if ($updatingAddon) uploadCheck.checkSteam($updatingAddon.id);
+	}
+
+	$: if ($preparePublish && $updatingAddon) checkSteam();
 
 	function ignoredChanged() {
 		ignoreGlobs = AppSettings.ignore_globs;
@@ -381,7 +393,7 @@
 		packageOnly = next === 'local';
 		if (next === 'local') return;
 		if ($updatingAddon) manualMode = next;
-		if ($uploadCheck.changes || $uploadCheck.checking) return;
+		if ($uploadCheck.changes || $uploadCheck.checking || $uploadCheck.updatedOnSteam) return;
 		publishMode = next;
 		if (!$updatingAddon || next === AppSettings.workshop_update_mode) return;
 		savingPublishMode = true;
@@ -441,6 +453,8 @@
 					publishedIcon = uploadedIcon;
 					changelogEdited = false;
 					manualMode = null;
+					uploadCheck.reset();
+					checkSteam();
 					checkChanges();
 					changelogEditor.refreshHistory();
 				}
@@ -587,7 +601,7 @@
 
 		<AddonTags bind:tags/>
 
-		<PublishActions {action} published={!!$updatingAddon} active={$preparePublish} enabled={publishEnabled} publishing={$isPublishing} saving={savingPublishMode} label={publishLabel} reason={publishReason} help={publishHelp} packagePath={packageResult} on:publish={publish} on:select={event => selectAction(event.detail)}/>
+		<PublishActions {action} published={!!$updatingAddon} active={$preparePublish} enabled={publishEnabled} publishing={$isPublishing} saving={savingPublishMode} label={publishLabel} notice={publishNotice} reason={publishReason} help={publishHelp} packagePath={packageResult} on:publish={publish} on:select={event => selectAction(event.detail)}/>
 		<div class="file-options">
 			<div id="gma-name-container" use:tippy={$_('gma_file_name_tip')}>
 				<input type="text" id="gma-name" aria-label={$_('gma_file_name_placeholder')} placeholder={$_('gma_file_name_placeholder')} value={gmaName} on:input={onGmaNameInput}/>
@@ -620,7 +634,7 @@
 		</div>
 		<div id="publish-panel-settings" class="workspace-panel workshop-panel" role="tabpanel" aria-labelledby="publish-tab-settings" tabindex="0" hidden={activeTab !== 'settings'}>
 			{#if $updatingAddon}
-				<WorkshopSettings bind:this={workshopSettings} item={$updatingAddon} active={$preparePublish} visible={activeTab === 'settings'} beforeDelete={settleDrafts} disabled={$isPublishing || changelogSettingsBusy} bind:busy={settingsBusy} bind:dirty={settingsDirty} bind:loading={settingsLoading} on:details={event => workshopInfo = event.detail} on:saved={reloadMyWorkshop} on:deleted={addonDeleted}>
+				<WorkshopSettings bind:this={workshopSettings} item={$updatingAddon} active={$preparePublish} visible={activeTab === 'settings'} beforeDelete={settleDrafts} disabled={$isPublishing || changelogSettingsBusy} bind:busy={settingsBusy} bind:dirty={settingsDirty} bind:loading={settingsLoading} on:details={event => workshopInfo = event.detail} on:saved={workshopSettingsSaved} on:deleted={addonDeleted}>
 					<ChangelogDefaults id="addon-changelog" addonId={$updatingAddon.id} active={$preparePublish} disabled={$isPublishing || settingsBusy} bind:busy={changelogSettingsBusy} currentChangelog={changes} beforeSave={() => changelogEditor.flush()} on:saved={event => changelogEditor.applyDefaults(event.detail)}/>
 				</WorkshopSettings>
 			{:else}

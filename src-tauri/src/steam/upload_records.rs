@@ -5,8 +5,9 @@ use std::{
 	path::{Path, PathBuf},
 	sync::{
 		atomic::{AtomicU64, Ordering},
-		LazyLock,
+		mpsc, LazyLock,
 	},
+	time::Duration,
 };
 
 use parking_lot::Mutex;
@@ -28,6 +29,10 @@ struct UploadRecord {
 	source: PathBuf,
 	files: Vec<PackedFile>,
 	revision: Option<Revision>,
+	/// When Steam last updated the addon, as of this computer's last change to it. Missing in records from older versions,
+	/// and when Steam didn't say.
+	#[serde(default)]
+	steam_updated: Option<u32>,
 }
 
 #[derive(Debug, Default, Serialize, PartialEq)]
@@ -39,6 +44,10 @@ pub struct FileChanges {
 
 static RECORDS_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
 static LATEST_CHECK: AtomicU64 = AtomicU64::new(0);
+const STEAM_TIMEOUT: Duration = Duration::from_secs(5);
+// Steam may answer with the old time right after a change.
+const READ_ATTEMPTS: usize = 3;
+const READ_GAP: Duration = Duration::from_millis(500);
 
 fn directory() -> PathBuf {
 	app_data!().user_data_dir().join("uploads")
@@ -69,7 +78,92 @@ fn save(directory: &Path, id: PublishedFileId, record: &UploadRecord) -> Result<
 pub fn uploaded(id: PublishedFileId, source: &Path, files: Vec<PackedFile>, revision: Option<Revision>) -> Result<(), String> {
 	let _guard = RECORDS_LOCK.lock();
 	let source = dunce::canonicalize(source).map_err(|error| error.to_string())?;
-	save(&directory(), id, &UploadRecord { source, files, revision })
+	save(&directory(), id, &UploadRecord { source, files, revision, steam_updated: None })
+}
+
+/// When Steam last updated the addon, never from a cache. None when Steam can't be reached or doesn't show the addon.
+pub fn steam_updated(id: PublishedFileId) -> Option<u32> {
+	if !steam!().connected() {
+		return None;
+	}
+	let (sender, receiver) = mpsc::sync_channel(1);
+	steam!().client().ugc().query_item(id).ok()?.allow_cached_response(0).fetch(move |result| {
+		let _ = sender.send(result.ok().and_then(|results| results.get(0)).map(|item| item.time_updated));
+	});
+	receiver.recv_timeout(STEAM_TIMEOUT).ok().flatten().filter(|updated| *updated > 0)
+}
+
+/// Reads the time until it differs from `before`. None when Steam stops answering, `before` when it never differs.
+fn updated_after(before: Option<u32>, mut read: impl FnMut() -> Option<u32>, gap: Duration) -> Option<u32> {
+	for attempt in 0..READ_ATTEMPTS {
+		if attempt > 0 {
+			std::thread::sleep(gap);
+		}
+		let updated = read()?;
+		if Some(updated) != before {
+			return Some(updated);
+		}
+	}
+	before
+}
+
+/// None when it isn't known whether someone else updated the addon.
+fn is_outdated(saved: Option<u32>, steam: Option<u32>) -> Option<bool> {
+	Some(steam? > saved?)
+}
+
+/// Saves when Steam updated the addon, once everything of an upload has been sent. `before` is the time from before the upload.
+pub fn upload_finished(id: PublishedFileId, before: Option<u32>) -> Result<(), String> {
+	// Still the old time means Steam hasn't shown the upload yet, and saving that would later look like someone else's update.
+	let updated = updated_after(before, || steam_updated(id), READ_GAP).filter(|updated| Some(*updated) != before);
+	let _guard = RECORDS_LOCK.lock();
+	let Some(record) = load(&directory(), id)? else { return Ok(()) };
+	save(&directory(), id, &UploadRecord { steam_updated: updated, ..record })
+}
+
+/// A change by this app to an addon's Workshop page, which also changes its update time.
+pub struct PageEdit {
+	id: PublishedFileId,
+	/// The saved time, if nobody else had updated the addon before the change.
+	current: Option<u32>,
+}
+
+impl PageEdit {
+	/// Call before sending the change. `steam` is the addon's update time right now.
+	pub fn begin(id: PublishedFileId, steam: Option<u32>) -> Self {
+		let saved = load(&directory(), id).ok().flatten().and_then(|record| record.steam_updated);
+		Self { id, current: current_time(saved, steam) }
+	}
+
+	/// `confirmed` is false when Steam didn't say whether the change was made.
+	pub fn finish(self, confirmed: bool) {
+		let Some(saved) = self.current else { return };
+		let updated = time_after_edit(saved, updated_after(Some(saved), || steam_updated(self.id), READ_GAP), confirmed);
+		if updated == Some(saved) {
+			return;
+		}
+		if let Err(error) = replace_time(&directory(), self.id, saved, updated) {
+			eprintln!("Could not save the update time of Workshop item {}: {}", self.id.0, error);
+		}
+	}
+}
+
+fn current_time(saved: Option<u32>, steam: Option<u32>) -> Option<u32> {
+	saved.filter(|_| is_outdated(saved, steam) == Some(false))
+}
+
+/// The time to save after a change to an addon that was current before it.
+fn time_after_edit(saved: u32, steam: Option<u32>, confirmed: bool) -> Option<u32> {
+	steam.filter(|updated| confirmed || *updated == saved)
+}
+
+fn replace_time(directory: &Path, id: PublishedFileId, saved: u32, updated: Option<u32>) -> Result<(), String> {
+	let _guard = RECORDS_LOCK.lock();
+	match load(directory, id)? {
+		// An upload may have replaced the record in the meantime.
+		Some(record) if record.steam_updated == Some(saved) => save(directory, id, &UploadRecord { steam_updated: updated, ..record }),
+		_ => Ok(()),
+	}
 }
 
 /// Drops the record when it may no longer match what is on Steam.
@@ -83,8 +177,15 @@ pub fn forget(id: PublishedFileId) {
 	}
 }
 
+/// The last uploaded commit. None when someone else has updated the addon since, because their upload may include newer commits.
 pub fn revision(id: PublishedFileId) -> Result<Option<Revision>, String> {
-	Ok(load(&directory(), id)?.and_then(|record| record.revision))
+	let Some(UploadRecord { revision: Some(revision), steam_updated: saved, .. }) = load(&directory(), id)? else { return Ok(None) };
+	Ok(uploaded_revision(revision, saved, || steam_updated(id)))
+}
+
+fn uploaded_revision(revision: Revision, saved: Option<u32>, steam: impl FnOnce() -> Option<u32>) -> Option<Revision> {
+	let outdated = saved.is_some() && is_outdated(saved, steam()) == Some(true);
+	(!outdated).then_some(revision)
 }
 
 fn checksum(path: &Path, is_cancelled: &impl Fn() -> bool) -> Result<u32, GMAError> {
@@ -132,7 +233,7 @@ fn compare(record: &UploadRecord, source: &Path, manifest: &ContentManifest, is_
 		files.push(PackedFile { modified, ..file.clone() });
 	}
 	changes.removed = previous.len();
-	let refreshed = (refreshed && changes == FileChanges::default()).then(|| UploadRecord { source: source.to_owned(), files, revision: record.revision.clone() });
+	let refreshed = (refreshed && changes == FileChanges::default()).then(|| UploadRecord { source: source.to_owned(), files, revision: record.revision.clone(), steam_updated: record.steam_updated });
 	Ok((changes, refreshed))
 }
 
@@ -162,6 +263,17 @@ pub async fn upload_changes(addon_id: PublishedFileId, content_path: PathBuf, ad
 	.map_err(|error| error.to_string())?
 }
 
+/// Whether the addon was updated on Steam since the last upload from this computer. None when that isn't known.
+#[tauri::command]
+pub async fn updated_on_steam(addon_id: PublishedFileId) -> Result<Option<bool>, String> {
+	tauri::async_runtime::spawn_blocking(move || {
+		let Some(saved) = load(&directory(), addon_id)?.and_then(|record| record.steam_updated) else { return Ok(None) };
+		Ok(is_outdated(Some(saved), steam_updated(addon_id)))
+	})
+	.await
+	.map_err(|error| error.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -178,7 +290,7 @@ mod tests {
 				crc: checksum(&entry.source_path, &|| false).unwrap(),
 			})
 			.collect();
-		UploadRecord { source: source.to_owned(), files, revision: None }
+		UploadRecord { source: source.to_owned(), files, revision: None, steam_updated: Some(100) }
 	}
 
 	fn manifest(source: &Path) -> ContentManifest {
@@ -219,6 +331,7 @@ mod tests {
 		let (changes, refreshed) = compare(&record, root.path(), &manifest(root.path()), || false).unwrap();
 		assert_eq!(changes, FileChanges::default());
 		let refreshed = refreshed.unwrap();
+		assert_eq!(refreshed.steam_updated, Some(100));
 		assert!(compare(&refreshed, root.path(), &manifest(root.path()), || false).unwrap().1.is_none());
 
 		record.source = root.path().join("elsewhere");
@@ -232,12 +345,82 @@ mod tests {
 		let root = tempfile::tempdir().unwrap();
 		let id = PublishedFileId(7);
 		assert_eq!(load(root.path(), id).unwrap(), None);
-		let mut record = UploadRecord { source: root.path().to_owned(), files: Vec::new(), revision: Some(Revision { commit: "a".repeat(40) }) };
+		let mut record = UploadRecord { source: root.path().to_owned(), files: Vec::new(), revision: Some(Revision { commit: "a".repeat(40) }), steam_updated: Some(100) };
 		save(root.path(), id, &record).unwrap();
 		record.revision = None;
 		save(root.path(), id, &record).unwrap();
 		assert_eq!(load(root.path(), id).unwrap(), Some(record));
 		fs::write(path(root.path(), id), "{").unwrap();
 		assert!(load(root.path(), id).is_err());
+	}
+
+	fn commit() -> Revision {
+		Revision { commit: "a".repeat(40) }
+	}
+
+	#[test]
+	fn matching_times_are_current() {
+		assert_eq!(is_outdated(Some(100), Some(100)), Some(false));
+		assert_eq!(uploaded_revision(commit(), Some(100), || Some(100)), Some(commit()));
+	}
+
+	#[test]
+	fn newer_time_on_steam_means_someone_else_updated_the_addon() {
+		assert_eq!(is_outdated(Some(100), Some(101)), Some(true));
+		assert_eq!(uploaded_revision(commit(), Some(100), || Some(101)), None);
+	}
+
+	#[test]
+	fn records_without_an_update_time_still_work() {
+		let root = tempfile::tempdir().unwrap();
+		let id = PublishedFileId(7);
+		fs::write(path(root.path(), id), r#"{"source":"addon","files":[],"revision":null}"#).unwrap();
+		let record = load(root.path(), id).unwrap().unwrap();
+		assert_eq!(record, UploadRecord { source: "addon".into(), files: Vec::new(), revision: None, steam_updated: None });
+		assert_eq!(is_outdated(record.steam_updated, Some(101)), None);
+		assert_eq!(uploaded_revision(commit(), None, || unreachable!()), Some(commit()));
+	}
+
+	#[test]
+	fn nothing_is_known_when_steam_does_not_answer() {
+		assert_eq!(is_outdated(Some(100), None), None);
+		assert_eq!(uploaded_revision(commit(), Some(100), || None), Some(commit()));
+		assert_eq!(updated_after(Some(100), || None, Duration::ZERO), None);
+		// The change is known to be ours, but not when Steam made it.
+		assert_eq!(time_after_edit(100, None, true), None);
+	}
+
+	#[test]
+	fn waits_for_steam_to_show_the_change() {
+		let mut answers = [100, 100, 105].into_iter();
+		assert_eq!(updated_after(Some(100), || answers.next(), Duration::ZERO), Some(105));
+		assert_eq!(updated_after(Some(100), || Some(100), Duration::ZERO), Some(100));
+		assert_eq!(updated_after(None, || Some(100), Duration::ZERO), Some(100));
+	}
+
+	#[test]
+	fn edits_only_refresh_a_current_record() {
+		let root = tempfile::tempdir().unwrap();
+		let id = PublishedFileId(7);
+		let time = || load(root.path(), id).unwrap().unwrap().steam_updated;
+		save(root.path(), id, &UploadRecord { source: root.path().to_owned(), files: Vec::new(), revision: None, steam_updated: Some(100) }).unwrap();
+
+		let saved = current_time(Some(100), Some(100)).unwrap();
+		replace_time(root.path(), id, saved, time_after_edit(saved, Some(110), true)).unwrap();
+		assert_eq!(time(), Some(110));
+
+		// Someone else updated the addon at 120, so an edit at 130 must not hide that.
+		assert_eq!(current_time(time(), Some(120)), None);
+		assert_eq!(is_outdated(time(), Some(130)), Some(true));
+
+		// The record was replaced while the edit was running.
+		replace_time(root.path(), id, 100, Some(140)).unwrap();
+		assert_eq!(time(), Some(110));
+	}
+
+	#[test]
+	fn unconfirmed_edits_never_take_over_a_new_time() {
+		assert_eq!(time_after_edit(100, Some(110), false), None);
+		assert_eq!(time_after_edit(100, Some(100), false), Some(100));
 	}
 }

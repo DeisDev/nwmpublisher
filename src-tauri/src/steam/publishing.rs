@@ -4,7 +4,7 @@ use crate::{
 		manifest::{count_ignored, ContentManifest, IgnoredCounts, IgnoredFiles},
 		GMAEntry, GMAError, GMAFile, GMAMetadata,
 	},
-	steam::upload_records,
+	steam::upload_records::{self, PageEdit},
 	Transaction, GMOD_APP_ID,
 };
 use image::{DynamicImage, ImageError, ImageFormat};
@@ -731,10 +731,19 @@ pub fn publish_icon(icon_path: IconInput, upscale: bool, addon_id: PublishedFile
 			if transaction.aborted() {
 				return Ok(None);
 			}
+			let edit = PageEdit::begin(addon_id, upload_records::steam_updated(addon_id));
 			match steam!().update_icon(addon_id, preview, &transaction, &job) {
-				Ok(legal_agreement) => Ok(Some(legal_agreement)),
+				Ok(legal_agreement) => {
+					edit.finish(true);
+					Ok(Some(legal_agreement))
+				}
 				Err(PublishError::Cancelled) => Ok(None),
-				Err(error) => Err(error.to_string()),
+				Err(error) => {
+					if matches!(error, PublishError::Unknown) {
+						edit.finish(false);
+					}
+					Err(error.to_string())
+				}
 			}
 		});
 
@@ -767,7 +776,9 @@ pub fn publish_details(addon_id: PublishedFileId, title: Option<String>, descrip
 
 	std::thread::spawn(move || {
 		let job = match PublishJob::new(&transaction, Some(addon_id), None) { Ok(job) => job, Err(error) => return transaction.error(error, turbonone!()) };
-		let published = if title.is_some() || description.is_some() {
+		let edit = PageEdit::begin(addon_id, upload_records::steam_updated(addon_id));
+		let has_details = title.is_some() || description.is_some();
+		let published = if has_details {
 			transaction.status(if description.is_some() { "PUBLISH_UPDATING_DESCRIPTION" } else { "PUBLISH_UPDATING_TITLE" });
 			steam!().update(addon_id, WorkshopUpdateType::Details { title, description }, &transaction, &job)
 		} else {
@@ -781,6 +792,7 @@ pub fn publish_details(addon_id: PublishedFileId, title: Option<String>, descrip
 					crate::path::open("https://steamcommunity.com/workshop/workshoplegalagreement");
 				}
 				let (sent, translation_failures) = translations::publish(addon_id, &translations, &transaction);
+				edit.finish(has_details || !sent.is_empty());
 				let settings_error = crate::appdata::change_settings(|settings| {
 					translations::forget_published(&mut settings.translations, None, addon_id, &sent);
 					Ok(())
@@ -792,7 +804,10 @@ pub fn publish_details(addon_id: PublishedFileId, title: Option<String>, descrip
 				transaction.finished(result);
 			}
 			Err(PublishError::Cancelled) => { job.finish(&transaction, "cancelled", Vec::new()); transaction.cancelled(); },
-			Err(PublishError::Unknown) => job.uncertain(&transaction),
+			Err(PublishError::Unknown) => {
+				job.uncertain(&transaction);
+				edit.finish(false);
+			}
 			Err(error) => { transaction.error(error.to_string(), job.finish(&transaction, "failed", Vec::new())); },
 		}
 	});
@@ -952,6 +967,7 @@ pub(crate) fn run_publish(request: PublishRequest, transaction: &Transaction) ->
 		let content_path = ContentPath::new(content.to_owned()).map_err(|error| error.to_string())?;
 
 		transaction.status("PUBLISH_STARTING");
+		let updated_before = update_id.and_then(upload_records::steam_updated);
 
 		let (id, result) = if let Some(id) = update_id {
 			(
@@ -993,7 +1009,7 @@ pub(crate) fn run_publish(request: PublishRequest, transaction: &Transaction) ->
 					upload_records::forget(id);
 					transaction.warning(format!("ERR_UPLOAD_RECORD:{error}"));
 				}
-				Ok(Some((id, legal_agreement)))
+				Ok(Some((id, legal_agreement, updated_before)))
 			}
 			Err(error) => {
 				if let (PublishError::Unknown, Some(id)) = (&error, id) {
@@ -1009,8 +1025,11 @@ pub(crate) fn run_publish(request: PublishRequest, transaction: &Transaction) ->
 	});
 
 	match result {
-		Ok(StagingResult { value: Some((id, legal_agreement)), warnings }) => {
+		Ok(StagingResult { value: Some((id, legal_agreement, updated_before)), warnings }) => {
 			let (sent, translation_failures) = translations::publish(id, &translations, transaction);
+			if let Err(error) = upload_records::upload_finished(id, updated_before) {
+				transaction.warning(format!("ERR_UPLOAD_RECORD:{error}"));
+			}
 			let settings_error = crate::appdata::change_settings(|settings| {
 				settings.my_workshop_local_paths.insert(id, content_path_src);
 				if let Some(key) = &source_key { settings.changelogs.published(key, id); }
