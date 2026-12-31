@@ -162,7 +162,7 @@ fn decode_preview(kind: &'static str, mime: &'static str, bytes: Vec<u8>) -> Res
 	Ok(EntryPreview { kind, mime, data })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn preview_gma_entry(gma_path: PathBuf, entry_path: String) -> Result<EntryPreview, String> {
 	let mut gma = GMAFile::open(gma_path).map_err(|error| error.to_string())?;
 	let reader = gma.entries().map_err(|error| error.to_string())?.ok_or_else(|| GMAError::FormatError.to_string())?;
@@ -183,7 +183,7 @@ fn folder_entry_preview(content_path: &Path, entry_path: &str, ignore: &[String]
 	decode_preview(kind, mime, bytes)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn preview_folder_entry(content_path: PathBuf, entry_path: String, addon_ignore: Vec<String>) -> Result<EntryPreview, String> {
 	let mut ignore = app_data!().settings.read().ignore_for(&content_path);
 	ignore.extend(addon_ignore);

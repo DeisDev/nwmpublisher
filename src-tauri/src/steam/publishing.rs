@@ -610,7 +610,7 @@ impl Steam {
 	}
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 /// `addon_ignore` holds the patterns from addon.json, on top of the ones in Settings.
 /// Returns the files to pack and their size.
 pub fn verify_whitelist(path: PathBuf, addon_ignore: Vec<String>) -> Result<(Vec<GMAEntry>, u64), GMAError> {

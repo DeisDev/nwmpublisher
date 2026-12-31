@@ -1002,8 +1002,7 @@ pub fn update_settings(patch: serde_json::Map<String, serde_json::Value>) -> Res
 		Ok(old_gmod != settings.gmod)
 	})?;
 	if rediscover_addons {
-		game_addons!().refresh();
-		webview_emit!("InstalledAddonsRefreshed");
+		crate::game_addons::rediscover();
 	}
 	app_data!().send();
 	Ok(true)
@@ -1115,8 +1114,7 @@ pub fn migrate_legacy_settings() -> Result<(), String> {
 	crate::logging::relocate(app_data!().logs_dir()).ok();
 
 	if rediscover_addons {
-		game_addons!().refresh();
-		webview_emit!("InstalledAddonsRefreshed");
+		crate::game_addons::rediscover();
 	}
 
 	webview_emit!("UpdateAppData", &*crate::APP_DATA);

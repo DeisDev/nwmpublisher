@@ -291,39 +291,6 @@ impl Steam {
 		Some(unsafe { Arc::try_unwrap(data).unwrap().into_inner().assume_init() }.inner)
 	}
 
-	pub fn callback_once<C, EqF>(&'static self, eq_f: EqF, timeout: u8) -> bool
-	where
-		C: Callback,
-		EqF: Fn(&C) -> bool + 'static + Send,
-	{
-		let received = Arc::new(AtomicBool::new(false));
-		let _cb = {
-			let received = received.clone();
-			self.register_callback(move |c: C| {
-				if eq_f(&c) {
-					received.store(true, std::sync::atomic::Ordering::Release);
-				}
-			})
-		};
-
-		if timeout == 0 {
-			while !received.load(std::sync::atomic::Ordering::Acquire) {
-				self.run_callbacks();
-			}
-		} else {
-			let timeout = timeout as u64;
-			let started = std::time::Instant::now();
-			while !received.load(std::sync::atomic::Ordering::Acquire) {
-				if started.elapsed().as_secs() >= timeout {
-					return false;
-				}
-				self.run_callbacks();
-			}
-		}
-
-		true
-	}
-
 	pub fn register_callback<C, F>(&'static self, f: F) -> CallbackHandle
 	where
 		C: Callback,

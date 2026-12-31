@@ -3,7 +3,6 @@
 	const cache = { key: null, analysis: null };
 	const workshopItems = new Map();
 	const previews = new Map();
-	const tagColors = {};
 	let includeFolders = false;
 </script>
 
@@ -26,41 +25,24 @@
 	import PreviewGMA from '../components/PreviewGMA.svelte';
 	import { registerContext } from '../components/ContextMenu.svelte';
 
-	const MIN_TILE_AREA = 64;
+	const MIN_TILE_AREA = 196;
+	const GROUP_GAP = 6;
+	const GROUP_PADDING = 4;
+	const GROUP_HEADER = 26;
+	const TILE_GAP = 2;
+	// Decoding a preview blocks the window, so each frame only decodes for this long.
+	const DECODE_BUDGET_MS = 6;
 
 	function tagClass(tag) {
 		return tag.toLowerCase();
-	}
-
-	function getTagColor(tag) {
-		const className = tagClass(tag);
-		if (!/^[a-z0-9_-]+$/.test(className)) return null;
-
-		if (!(className in tagColors)) {
-			const elem = document.createElement('span');
-			elem.classList.add('tag', className);
-			document.body.appendChild(elem);
-
-			const color = window.getComputedStyle(elem, '::before')?.getPropertyValue('background-color');
-			tagColors[className] = !!color ? color : null;
-
-			elem.remove();
-		}
-
-		return tagColors[className];
-	}
-
-	function placeholderColor() {
-		return window.getComputedStyle(main).getPropertyValue('--bg-content').trim();
 	}
 
 	let main;
 	let sizeRef;
 	let searchInput;
 
-	let addonsCanvas; let addonsCtx;
-	let tagsCanvas; let tagsCtx;
-	let bgCanvas; let bgCtx;
+	let canvas; let ctx;
+	let colors = {};
 
 	let loading = new Promise(() => {});
 
@@ -74,7 +56,7 @@
 	let layoutBounds = [0, 0];
 	let tiles = [];
 	let tilesById = new Map();
-	let tagLabels = {};
+	let panels = [];
 	let focusedTile = null;
 
 	const DeadSVG = new Image();
@@ -200,6 +182,7 @@
 			observer.disconnect();
 			themeObserver.disconnect();
 			clearTimeout(resizeTimeout);
+			cancelAnimationFrame(decodeFrame);
 		};
 	});
 
@@ -318,51 +301,49 @@
 	function layout(width, height) {
 		tiles = [];
 		tilesById = new Map();
-		tagLabels = {};
 
 		const groups = zoomTag ? analysis.tags.filter(group => group.tag === zoomTag) : analysis.tags;
-		const groupRects = zoomTag ? [{ x: 0, y: 0, w: width, h: height }] : squarify(groups.map(group => Number(group.size)), 0, 0, width, height);
+		// The gaps between panels are cut from their edges, so the area is widened to keep the outer edges flush.
+		const inset = zoomTag ? 0 : GROUP_GAP / 2;
+		const groupRects = zoomTag ? [{ x: 0, y: 0, w: width, h: height }] : squarify(groups.map(group => Number(group.size)), -inset, -inset, width + GROUP_GAP, height + GROUP_GAP);
 
+		panels = [];
 		groups.forEach((group, i) => {
 			const rect = groupRects[i];
 			if (!rect) return;
 
-			const padding = zoomTag ? 0 : Math.ceil(Math.min(rect.w, rect.h) * 0.05);
-			const label = tagLabel(group.tag);
-			tagLabels[group.tag] = {
+			const panel = {
 				tag: group.tag,
-				label,
-				labelled: !zoomTag,
-				x: rect.x,
-				y: rect.y,
-				w: rect.w,
-				h: rect.h,
-				right: rect.x + rect.w,
-				bottom: rect.y + rect.h,
-				centerX: rect.x + rect.w / 2,
-				centerY: rect.y + rect.h / 2,
-				padding: padding / 2,
-				hanging: /[gjpqy]/.test(label),
+				size: Number(group.size),
+				x: rect.x + inset,
+				y: rect.y + inset,
+				w: Math.max(rect.w - inset * 2, 0),
+				h: Math.max(rect.h - inset * 2, 0),
 			};
+			panel.header = !zoomTag && panel.w >= 56 && panel.h >= 70;
+			panels.push(panel);
 
-			const innerWidth = Math.max(rect.w - padding, 0);
-			const innerHeight = Math.max(rect.h - padding, 0);
+			const padding = zoomTag ? 0 : Math.min(GROUP_PADDING, panel.w / 8, panel.h / 8);
+			const top = panel.header ? GROUP_HEADER : padding;
+			const innerWidth = Math.max(panel.w - padding * 2, 0);
+			const innerHeight = Math.max(panel.h - top - padding, 0);
 			const entries = groupSmallItems(group.items, innerWidth * innerHeight, Number(group.size));
-			const entryRects = squarify(entries.map(entry => entry.size), rect.x + padding / 2, rect.y + padding / 2, innerWidth, innerHeight);
+			const entryRects = squarify(entries.map(entry => entry.size), panel.x + padding, panel.y + top, innerWidth, innerHeight);
 
 			entries.forEach((entry, j) => {
 				const entryRect = entryRects[j];
 				if (!entryRect) return;
 
+				const gap = Math.min(TILE_GAP, entryRect.w / 4, entryRect.h / 4);
 				const tile = {
 					item: entry.item ?? null,
 					group: entry.group ?? null,
 					size: entry.size,
 					tag: group.tag,
-					x: entryRect.x,
-					y: entryRect.y,
-					w: entryRect.w,
-					h: entryRect.h,
+					x: entryRect.x + gap / 2,
+					y: entryRect.y + gap / 2,
+					w: entryRect.w - gap,
+					h: entryRect.h - gap,
 					left: entryRect.x,
 					right: entryRect.x + entryRect.w,
 					top: entryRect.y,
@@ -402,28 +383,11 @@
 		return tile.item.folder.title;
 	}
 
-	function setupCanvas(canvas, width, height, scale) {
-		canvas.width = Math.floor(width * scale);
-		canvas.height = Math.floor(height * scale);
-		const ctx = canvas.getContext('2d');
-		ctx.setTransform(scale, 0, 0, scale, 0, 0);
-		return ctx;
-	}
-
-	function canvasesReady() {
-		return !!(bgCanvas && addonsCanvas && tagsCanvas && bgCtx && addonsCtx && tagsCtx);
-	}
-
-	// The canvases unmount whenever the loading screen shows, so their contexts must not be drawn to.
-	$: if (!bgCanvas || !addonsCanvas || !tagsCanvas) {
-		bgCtx = null;
-		addonsCtx = null;
-		tagsCtx = null;
-		tagsDrawn = null;
-	}
+	// The canvas unmounts whenever the loading screen shows, so its context must not be drawn to.
+	$: if (!canvas) ctx = null;
 
 	function render() {
-		if (!analysis || !bgCanvas || !addonsCanvas || !tagsCanvas || !sizeRef) return;
+		if (!analysis || !canvas || !sizeRef) return;
 
 		const width = sizeRef.clientWidth;
 		const height = sizeRef.clientHeight;
@@ -434,76 +398,122 @@
 		layout(width, height);
 
 		const scale = window.devicePixelRatio || 1;
-		bgCtx = setupCanvas(bgCanvas, width, height, scale);
-		addonsCtx = setupCanvas(addonsCanvas, width, height, scale);
-		tagsCtx = setupCanvas(tagsCanvas, width, height, scale);
-		tagsCtx.textAlign = 'center';
-		tagsCtx.textBaseline = 'middle';
-		tagsCtx.lineJoin = 'round';
+		canvas.width = Math.floor(width * scale);
+		canvas.height = Math.floor(height * scale);
+		ctx = canvas.getContext('2d');
+		ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
-		drawBackground();
 		drawAddons();
-		drawTags(null, true);
 		if (focusedTile) showTooltip(focusedTile);
 	}
 
-	function drawBackground() {
-		for (const tag in tagLabels) {
-			const label = tagLabels[tag];
-			bgCtx.fillStyle = getTagColor(tag) ?? placeholderColor();
-			bgCtx.fillRect(label.x, label.y, label.w, label.h);
-		}
-	}
-
 	function drawAddons() {
-		if (!canvasesReady()) return;
-		addonsCtx.clearRect(0, 0, addonsCanvas.width, addonsCanvas.height);
-		const placeholder = placeholderColor();
+		if (!canvas || !ctx) return;
+		const style = window.getComputedStyle(main);
+		const color = name => style.getPropertyValue(name).trim();
+		colors = { placeholder: color('--bg-content'), text: color('--text'), muted: color('--text-muted'), app: color('--bg-app'), font: style.fontFamily };
+		ctx.clearRect(0, 0, canvas.width, canvas.height);
 		const words = queryWords(query);
-		for (const tile of tiles) drawTile(tile, placeholder, words);
+		for (const tile of tiles) drawTile(tile, words);
 	}
 
-	function drawTile(tile, placeholder = placeholderColor(), words = queryWords(query)) {
+	function drawTile(tile, words = queryWords(query)) {
+		const { x, y, w, h } = tile;
 		const id = tileId(tile);
 		const preview = id != null ? previews.get(id) : undefined;
+		const loaded = preview && preview !== 'loading';
 
-		if (preview && preview !== 'loading') {
+		ctx.save();
+		ctx.clearRect(x, y, w, h);
+		if (Math.min(w, h) >= 20) {
+			ctx.beginPath();
+			ctx.roundRect(x, y, w, h, 3);
+			ctx.clip();
+		}
+
+		if (loaded) {
 			refreshPreviewIfSmall(id, preview, tile);
-			addonsCtx.drawImage(preview.canvas, tile.x, tile.y, tile.w, tile.h);
+			ctx.drawImage(preview.canvas, x, y, w, h);
 		} else {
 			if (id != null && !previews.has(id)) requestPreview(id);
 
-			addonsCtx.fillStyle = placeholder;
-			addonsCtx.fillRect(tile.x, tile.y, tile.w, tile.h);
+			ctx.fillStyle = colors.placeholder;
+			ctx.fillRect(x, y, w, h);
 
 			if (tile.group) {
-				drawCenteredText(addonsCtx, '+' + tile.group.length, tile);
-			} else if (DeadSVG.complete && DeadSVG.naturalWidth > 0) {
-				const size = Math.min(tile.w, tile.h) * .4;
-				addonsCtx.drawImage(DeadSVG, tile.x + (tile.w - size) / 2, tile.y + (tile.h - size) / 2, size, size);
+				drawGroupCount(tile);
+			} else if (previews.get(id) !== 'loading' && DeadSVG.complete && DeadSVG.naturalWidth > 0) {
+				const size = Math.min(w, h) * .4;
+				ctx.drawImage(DeadSVG, x + (w - size) / 2, y + (h - size) / 2, size, size);
 			}
 		}
 
-		if (words.length && !tileMatches(tile, words)) {
-			addonsCtx.fillStyle = 'rgba(0, 0, 0, .7)';
-			addonsCtx.fillRect(tile.x, tile.y, tile.w, tile.h);
+		if (!tile.group && w >= 100 && h >= 72) drawTileLabel(tile, loaded);
+
+		tile.dimmed = !tileMatches(tile, words);
+		if (tile.dimmed) {
+			ctx.globalAlpha = .8;
+			ctx.fillStyle = colors.app;
+			ctx.fillRect(x, y, w, h);
 		}
+		ctx.restore();
 	}
 
-	function drawCenteredText(ctx, text, tile) {
-		const size = fitFontSize(ctx, text, tile.w * .75, tile.h * .75, false);
-		if (size < 6) return;
-		ctx.save();
+	function drawGroupCount(tile) {
+		const text = '+' + tile.group.length;
+		const size = Math.min(14, tile.h * .5, tile.w / (text.length * .75));
+		if (size < 7) return;
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'middle';
-		ctx.lineJoin = 'round';
-		ctx.font = size + 'px sans-serif';
-		ctx.fillStyle = '#fff';
-		ctx.strokeStyle = '#000';
-		ctx.lineWidth = Math.max(Math.ceil(size * 0.15), 2);
-		ctx.strokeText(text, tile.centerX, tile.centerY);
+		ctx.font = `600 ${size}px ${colors.font}`;
+		ctx.fillStyle = colors.muted;
 		ctx.fillText(text, tile.centerX, tile.centerY);
-		ctx.restore();
+	}
+
+	function drawTileLabel(tile, onImage) {
+		const { x, y, w, h } = tile;
+		const bottom = y + h;
+		if (onImage) {
+			const shade = ctx.createLinearGradient(0, bottom - 60, 0, bottom);
+			shade.addColorStop(0, 'rgba(0, 0, 0, 0)');
+			shade.addColorStop(1, 'rgba(0, 0, 0, .85)');
+			ctx.fillStyle = shade;
+			ctx.fillRect(x, bottom - 60, w, 60);
+		}
+		ctx.textAlign = 'start';
+		ctx.textBaseline = 'alphabetic';
+		ctx.direction = 'ltr';
+		ctx.font = `600 12px ${colors.font}`;
+		ctx.fillStyle = onImage ? '#fff' : colors.text;
+		const title = tileTitle(tile);
+		if (tile.label?.title !== title) tile.label = { title, text: fitText(title, w - 16) };
+		ctx.fillText(tile.label.text, x + 8, bottom - 23);
+		ctx.font = `400 11px ${colors.font}`;
+		ctx.fillStyle = onImage ? 'rgba(255, 255, 255, .75)' : colors.muted;
+		ctx.fillText($formatSize(Number(tile.size)), x + 8, bottom - 8);
+	}
+
+	function fitText(text, width) {
+		if (ctx.measureText(text).width <= width) return text;
+		const characters = [...text];
+		let low = 0;
+		let high = characters.length;
+		while (low < high) {
+			const middle = Math.ceil((low + high) / 2);
+			if (ctx.measureText(characters.slice(0, middle).join('').trimEnd() + '…').width <= width) low = middle;
+			else high = middle - 1;
+		}
+		return characters.slice(0, low).join('').trimEnd() + '…';
+	}
+
+	function redrawText() {
+		if (tiles.length) drawAddons();
+	}
+	$: redrawText($locale, $formatSize);
+
+	function redrawAddon(id) {
+		const tile = tilesById.get(id);
+		if (tile && canvas && ctx) drawTile(tile);
 	}
 
 	function requestPreview(id) {
@@ -514,27 +524,47 @@
 				decodePreview(id, item.previewUrl);
 			} else {
 				previews.set(id, null);
+				redrawAddon(id);
 			}
-		}).catch(() => previews.set(id, null));
+		}).catch(() => {
+			previews.set(id, null);
+			redrawAddon(id);
+		});
 	}
 
 	function decodePreview(id, url) {
 		const image = new Image();
 		image.onload = () => {
-			const tile = tilesById.get(id);
-			if (!tile) {
-				previews.delete(id);
-				return;
-			}
-			previews.set(id, downscale(image, tile, url));
-			if (canvasesReady()) drawTile(tile);
+			decodeQueue.push({ id, url, image });
+			decodeFrame ??= requestAnimationFrame(decodeNext);
 		};
 		image.onerror = () => {
 			const current = previews.get(id);
-			if (current && current !== 'loading') current.refreshing = false;
-			else previews.set(id, null);
+			if (current && current !== 'loading') {
+				current.refreshing = false;
+				return;
+			}
+			previews.set(id, null);
+			redrawAddon(id);
 		};
 		image.src = url;
+	}
+
+	const decodeQueue = [];
+	let decodeFrame = null;
+	function decodeNext() {
+		const started = performance.now();
+		while (decodeQueue.length && performance.now() - started < DECODE_BUDGET_MS) {
+			const { id, url, image } = decodeQueue.shift();
+			const tile = tilesById.get(id);
+			if (!tile) {
+				previews.delete(id);
+				continue;
+			}
+			previews.set(id, downscale(image, tile, url));
+			redrawAddon(id);
+		}
+		decodeFrame = decodeQueue.length ? requestAnimationFrame(decodeNext) : null;
 	}
 
 	function neededPreviewSize(tile) {
@@ -547,92 +577,21 @@
 		const width = Math.min(image.naturalWidth, neededWidth);
 		const height = Math.min(image.naturalHeight, neededHeight);
 
-		const canvas = document.createElement('canvas');
-		canvas.width = width;
-		canvas.height = height;
-		canvas.getContext('2d').drawImage(image, 0, 0, width, height);
+		const scaled = document.createElement('canvas');
+		scaled.width = width;
+		scaled.height = height;
+		scaled.getContext('2d').drawImage(image, 0, 0, width, height);
 
-		return { canvas, width, height, url, refreshing: false };
+		return { canvas: scaled, width, height, naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight, url, refreshing: false };
 	}
 
 	function refreshPreviewIfSmall(id, preview, tile) {
 		if (preview.refreshing) return;
 		const [neededWidth, neededHeight] = neededPreviewSize(tile);
-		if (preview.width * 2 >= neededWidth && preview.height * 2 >= neededHeight) return;
+		const sharpEnough = (size, needed, natural) => size >= Math.min(needed, natural) / 1.5;
+		if (sharpEnough(preview.width, neededWidth, preview.naturalWidth) && sharpEnough(preview.height, neededHeight, preview.naturalHeight)) return;
 		preview.refreshing = true;
 		decodePreview(id, preview.url);
-	}
-
-	const canvasRotation = -90 * Math.PI / 180;
-
-	function fitFontSize(ctx, text, boundsWidth, boundsHeight, hanging) {
-		const fits = size => {
-			ctx.font = size + 'px sans-serif';
-			const metrics = ctx.measureText(text);
-			const height = hanging ? ((metrics.fontBoundingBoxAscent ?? 0) + (metrics.fontBoundingBoxDescent ?? 0)) : ((metrics.actualBoundingBoxAscent ?? 0) + (metrics.actualBoundingBoxDescent ?? 0));
-			return metrics.width < boundsWidth && height < boundsHeight;
-		};
-
-		let low = 1;
-		let high = Math.max(1, Math.floor(Math.max(boundsWidth, boundsHeight)));
-		while (low < high) {
-			const mid = Math.ceil((low + high) / 2);
-			if (fits(mid)) low = mid;
-			else high = mid - 1;
-		}
-		return low;
-	}
-
-	function drawTag(tag) {
-		const { w, h, centerX: x, centerY: y, padding, hanging, label } = tagLabels[tag];
-
-		const verticalText = w / h <= 0.33;
-		const textBoundsWidth = Math.floor((w - padding) * .75);
-		const textBoundsHeight = Math.floor((h - padding) * .75);
-		const textSize = verticalText
-			? fitFontSize(tagsCtx, label, textBoundsHeight, textBoundsWidth, hanging)
-			: fitFontSize(tagsCtx, label, textBoundsWidth, textBoundsHeight, hanging);
-
-		if (verticalText) {
-			tagsCtx.save();
-			tagsCtx.translate(x, y);
-				tagsCtx.rotate(canvasRotation);
-			tagsCtx.translate(-x, -y);
-		}
-
-		tagsCtx.font = textSize + 'px sans-serif';
-		tagsCtx.fillStyle = '#fff';
-		tagsCtx.strokeStyle = '#000';
-		tagsCtx.lineWidth = Math.min(Math.max(Math.ceil(textSize * 0.2), 4), (14 / 1920) * window.innerWidth);
-		tagsCtx.strokeText(label, x, y);
-		tagsCtx.fillText(label, x, y);
-
-		if (verticalText) {
-			tagsCtx.restore();
-		}
-	}
-
-	// Labels are only redrawn when the hidden label or the focus ring changes.
-	let tagsDrawn = null;
-	function drawTags(filter = null, force = false) {
-		if (!canvasesReady()) return;
-
-		const ring = focusedTile && document.activeElement === tagsCanvas ? focusedTile : null;
-		const key = `${filter ?? ''}|${ring ? [ring.x, ring.y, ring.w, ring.h].join(',') : ''}`;
-		if (!force && key === tagsDrawn) return;
-		tagsDrawn = key;
-
-		tagsCtx.clearRect(0, 0, tagsCanvas.width, tagsCanvas.height);
-
-		for (const tag in tagLabels) {
-			if (tagLabels[tag].labelled && tag !== filter) drawTag(tag);
-		}
-
-		if (ring) {
-			tagsCtx.strokeStyle = '#127cff';
-			tagsCtx.lineWidth = 2;
-			tagsCtx.strokeRect(ring.x + 1, ring.y + 1, Math.max(ring.w - 2, 0), Math.max(ring.h - 2, 0));
-		}
 	}
 
 	function queryWords(text) {
@@ -672,7 +631,10 @@
 	function updateSearch(text) {
 		const words = queryWords(text);
 		matchCount = words.length && analysis ? analysis.tags.reduce((count, group) => count + group.items.filter(item => itemMatches(item, words)).length, 0) : 0;
-		if (tiles.length) drawAddons();
+		if (!canvas || !ctx) return;
+		for (const tile of tiles) {
+			if (tile.dimmed === tileMatches(tile, words)) drawTile(tile, words);
+		}
 	}
 	$: updateSearch(query, analysis);
 
@@ -684,11 +646,7 @@
 	}
 
 	function findTagAt(offsetX, offsetY) {
-		for (const tag in tagLabels) {
-			const label = tagLabels[tag];
-			if (offsetX >= label.x && offsetX < label.right && offsetY >= label.y && offsetY < label.bottom) return tag;
-		}
-		return null;
+		return panels.find(panel => offsetX >= panel.x && offsetX < panel.x + panel.w && offsetY >= panel.y && offsetY < panel.y + panel.h)?.tag ?? null;
 	}
 
 	function canvasHover(e) {
@@ -711,7 +669,7 @@
 		render();
 	}
 
-	$: if (analysis && bgCanvas && addonsCanvas && tagsCanvas) render();
+	$: if (analysis && canvas) render();
 
 	onMount(() => {
 		if (cache.analysis && cache.key === cacheKey()) {
@@ -765,8 +723,8 @@
 	});
 
 	function tileClientRect(tile) {
-		const canvas = tagsCanvas.getBoundingClientRect();
-		return new DOMRect(canvas.left + tile.left, canvas.top + tile.top, tile.w, tile.h);
+		const bounds = canvas.getBoundingClientRect();
+		return new DOMRect(bounds.left + tile.x, bounds.top + tile.y, tile.w, tile.h);
 	}
 
 	function fillTooltip(tile, selectedLocale = $locale, sizeFormatter = $formatSize) {
@@ -790,7 +748,8 @@
 
 	function showTooltip(tile) {
 		clearTimeout(hideTimeout);
-		if (!tooltip || !tagsCanvas) return;
+		if (!tooltip || !canvas) return;
+		popper.style.outlineColor = tile === focusedTile && document.activeElement === canvas ? '#127cff' : 'var(--text)';
 		if (tile === activeTile && tooltip.state.isVisible) return;
 
 		const wasActive = activeTile != null;
@@ -798,13 +757,11 @@
 		activeRect = tileClientRect(tile);
 
 		fillTooltip(tile);
-		drawTags(tile.tag);
 
 		// The ring only glides when it moves between tiles, not when it appears.
 		if (!wasActive) popper.style.transition = 'none';
-		popper.style.boxShadow = `inset 0 0 0 .25rem ${getTagColor(tile.tag) ?? 'var(--bg-content)'}`;
-		popper.style.left = tile.left + 'px';
-		popper.style.top = tile.top + 'px';
+		popper.style.left = tile.x + 'px';
+		popper.style.top = tile.y + 'px';
 		popper.style.width = tile.w + 'px';
 		popper.style.height = tile.h + 'px';
 		if (!wasActive) {
@@ -825,7 +782,6 @@
 			activeRect = null;
 			if (popper) popper.style.opacity = '0';
 			tooltip?.hide();
-			drawTags(focusedTile?.tag ?? null);
 		};
 		if (immediately) hide();
 		else hideTimeout = setTimeout(hide, 80);
@@ -887,12 +843,11 @@
 		focusedTile = tile;
 		if (tile) showTooltip(tile);
 		else hideTooltip(true);
-		drawTags(tile ? tile.tag : null);
 	}
 
 	function openContextMenu(tile) {
-		const rect = tagsCanvas.getBoundingClientRect();
-		tagsCanvas.dispatchEvent(new MouseEvent('contextmenu', {
+		const rect = canvas.getBoundingClientRect();
+		canvas.dispatchEvent(new MouseEvent('contextmenu', {
 			bubbles: true,
 			cancelable: true,
 			clientX: rect.left + tile.centerX,
@@ -957,29 +912,6 @@
 		}
 	}
 
-	let timeouts = [];
-	onDestroy(() => timeouts.map(clearTimeout));
-
-	let progressLog;
-	progressMsg.subscribe(msg => {
-		if (!!!msg || !progressLog) return;
-
-		if (progressLog.firstElementChild) {
-			const elem = progressLog.firstElementChild;
-			elem.classList.add('stale');
-			timeouts.push(setTimeout(elem => {
-				if (!elem) return;
-				elem.remove();
-			}, 2500, elem));
-		}
-
-		const elem = document.createElement('div');
-		elem.classList.add('log');
-		elem.textContent = $_(msg);
-		progressLog.prepend(elem);
-	});
-	onMount(() => $progressMsg = $progressMsg);
-
 	onMount(() => {
 		registerContext(main, e => {
 			const hovered = findTileAt(e.offsetX, e.offsetY);
@@ -1000,8 +932,7 @@
 
 <div id="popper-content" bind:this={popperContent}>
 	<div class="popper-content">
-		<div>{$_('name')}</div>
-		<div bind:this={popperName}></div>
+		<div class="name" bind:this={popperName}></div>
 
 		<div>{$_('addon_type')}</div>
 		<div><div bind:this={popperType}></div></div>
@@ -1064,8 +995,7 @@
 	{#if analysis}
 		<div class="legend">
 			{#each analysis.tags as group (group.tag)}
-				<button type="button" class="chip" class:active={zoomTag === group.tag} title={$formatSize(Number(group.size))} on:click={() => zoomInto(group.tag)}>
-					<span class="swatch" style="background: {getTagColor(group.tag) ?? 'var(--bg-content)'}"></span>
+				<button type="button" class="tag-chip" class:include={zoomTag === group.tag} data-tag={tagClass(group.tag)} aria-pressed={zoomTag === group.tag} title={$formatSize(Number(group.size))} on:click={() => zoomInto(group.tag)}>
 					<span>{tagLabel(group.tag)}</span>
 					<span class="share">{shareLabel(Number(group.size), Number(analysis.totalSize), $locale)}</span>
 				</button>
@@ -1079,30 +1009,33 @@
 		<div id="popper" bind:this={popper}></div>
 
 		{#await loading}
-			<div id="loading">
+			<div id="loading" role="status">
 				<Loading size="2rem"/>
-				{#if transaction}
-					<div id="progress">
-						{transaction.progress.toFixed(2)}%
-						<div id="bar" style="width:calc({transaction.progress}% - .6rem)"></div>
-					</div>
-					<div id="progress-log" bind:this={progressLog}></div>
-				{:else}
-					<div id="progress">0.00%</div>
-				{/if}
+				<span>{$_($progressMsg ?? 'FS_ANALYZER_DISCOVERING')}</span>
+				<progress max="100" value={transaction?.progress ?? 0} aria-label={$_('size_analyzer')}></progress>
 			</div>
 		{:then}
-			<canvas bind:this={bgCanvas}></canvas>
-			<canvas bind:this={addonsCanvas}></canvas>
-			<canvas bind:this={tagsCanvas}
+			<div id="panels" aria-hidden="true">
+				{#each zoomTag ? [] : panels as panel (panel.tag)}
+					<div class="panel" data-tag={tagClass(panel.tag)} style="left: {panel.x}px; top: {panel.y}px; width: {panel.w}px; height: {panel.h}px">
+						{#if panel.header}
+							<div class="panel-header">
+								<span class="panel-name">{$_('addon_types.' + panel.tag)}</span>
+								<span class="panel-size">{$formatSize(panel.size)}</span>
+							</div>
+						{/if}
+					</div>
+				{/each}
+			</div>
+			<canvas bind:this={canvas}
 				tabindex="0"
 				aria-label={$_('size_analyzer')}
 				on:mousemove={canvasHover}
 				on:mouseleave={() => focusedTile ? showTooltip(focusedTile) : hideTooltip()}
 				on:click={canvasClicked}
 				on:keydown={canvasKeydown}
-				on:focus={() => drawTags(activeTile?.tag ?? focusedTile?.tag ?? null)}
-				on:blur={() => drawTags(activeTile?.tag ?? null)}
+				on:focus={() => activeTile && showTooltip(activeTile)}
+				on:blur={() => activeTile && showTooltip(activeTile)}
 			></canvas>
 		{:catch error}
 			<Dead size="2rem"/>
@@ -1164,44 +1097,24 @@
 	.legend {
 		display: flex;
 		flex-wrap: wrap;
-		gap: .25rem .5rem;
+		gap: .4rem;
 		padding: .5rem 1.5rem 0;
 	}
-	.chip {
-		display: inline-flex;
-		align-items: center;
-		gap: .4rem;
-		border: 1px solid transparent;
-		border-radius: 4px;
-		padding: .2rem .45rem;
-		background: none;
-		color: var(--text);
-		font: inherit;
-		font-size: .85em;
+	.legend .tag-chip {
 		cursor: pointer;
 	}
-	.chip:hover {
-		background: var(--control);
+	.legend .tag-chip:not(.include):hover {
+		background: color-mix(in srgb, var(--tag-shade) 32%, transparent);
 	}
-	.chip.active {
-		border-color: var(--neutral);
-		background: var(--bg-panel);
-	}
-	.chip:focus-visible {
+	.legend .tag-chip:focus-visible {
 		outline: 2px solid var(--text);
 		outline-offset: 2px;
 	}
-	.swatch {
-		width: .7em;
-		height: .7em;
-		border-radius: 2px;
-		box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25);
-	}
 	.share {
-		color: var(--text-muted);
+		opacity: .65;
 	}
 
-	/* Matches the canvases exactly, so tile coordinates are CSS pixels. */
+	/* Matches the canvas exactly, so tile coordinates are CSS pixels. */
 	#size-ref {
 		position: absolute;
 		grid-row: 1 / 2;
@@ -1229,7 +1142,42 @@
 
 		position: relative;
 	}
+	#panels {
+		position: relative;
+		grid-row: 1;
+		grid-column: 1;
+	}
+	.panel {
+		position: absolute;
+		overflow: hidden;
+		border-radius: 6px;
+		background: color-mix(in srgb, var(--tag, #6b7280) 22%, var(--bg-panel));
+		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tag, #6b7280) 45%, transparent);
+	}
+	/* The size wraps out of view when it doesn't fit beside the name. */
+	.panel-header {
+		display: flex;
+		flex-wrap: wrap;
+		gap: .4rem;
+		height: 26px;
+		padding: 0 8px;
+		overflow: hidden;
+		font-size: .8rem;
+		line-height: 26px;
+		white-space: nowrap;
+	}
+	.panel-name {
+		max-width: 100%;
+		font-weight: 600;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.panel-size {
+		color: var(--text-soft);
+		font-size: .75rem;
+	}
 	main > canvas {
+		position: relative;
 		grid-row: 1;
 		grid-column: 1;
 		width: 100%;
@@ -1248,6 +1196,9 @@
 		left: 0;
 		top: 0;
 		opacity: 0;
+		z-index: 1;
+		border-radius: 3px;
+		outline: 2px solid var(--text);
 		pointer-events: none;
 		-webkit-pointer-events: none;
 
@@ -1269,6 +1220,13 @@
 		min-width: 0;
 		grid-template-columns: max-content 1fr;
 	}
+	:global(.popper-content .name) {
+		grid-column: 1 / -1;
+		font-weight: 600;
+	}
+	:global(.popper-content > div:not(.name, .row):nth-of-type(even)), :global(.popper-content .row > div:first-child) {
+		opacity: .65;
+	}
 	:global(.popper-content .row) {
 		display: contents;
 	}
@@ -1289,49 +1247,13 @@
 		flex-direction: column;
 		justify-content: center;
 		align-items: center;
+		gap: .8rem;
+		color: var(--text-soft);
 	}
 	:global(#loading > .loading) { margin: 0 !important }
-	#progress {
-		display: inline-block;
-		position: relative;
-		width: 15%;
-		min-width: 250px;
-		max-width: calc(100% - 2rem);
-		background-color: rgba(0,0,0,.4);
-		z-index: 1;
-		color: #fff;
-		text-align: center;
-		text-shadow: 0px 1px 0px rgba(0, 0, 0, 0.6);
-		padding: .5rem;
-
-		margin-top: .8rem;
-		margin-bottom: .8rem;
-	}
-	#progress > #bar {
-		position: absolute;
-		z-index: -1;
-		height: calc(100% - .6rem);
-		background-color: var(--neutral);
-		color: #fff;
-		top: .3rem;
-		left: .3rem;
-	}
-
-	#progress-log {
-		text-shadow: var(--text-shadow);
-		text-align: center;
-		max-height: 0;
-	}
-	#progress-log :global(.log:not(:last-child)) {
-		margin-bottom: .5rem;
-	}
-	#progress-log :global(.log.stale) {
-		animation: stale 2.5s;
-		animation-fill-mode: forwards;
-	}
-
-	@keyframes stale {
-		from { opacity: 1 }
-		to { opacity: 0 }
+	progress {
+		width: min(16rem, 100%);
+		height: .5rem;
+		accent-color: var(--neutral);
 	}
 </style>

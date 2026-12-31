@@ -96,7 +96,7 @@
 	];
 	for (let lang in window.APP_LANGUAGES) {
 		if (lang === 'en') continue;
-		languages.push([lang, window.APP_LANGUAGES[lang]?.LANGUAGE_NAME ?? lang]);
+		languages.push([lang, window.APP_LANGUAGES[lang]]);
 	}
 	function chooseLanguage() {
 		if (this.value === 'default') {

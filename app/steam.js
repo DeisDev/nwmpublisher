@@ -35,6 +35,7 @@ class Steam {
 	constructor() {
 		this.Addons = {};
 		this.Workshop = {};
+		this.workshopRequests = [];
 		this.SteamUsers = {};
 
 		this.MyWorkshop = [];
@@ -85,9 +86,15 @@ class Steam {
 		return this.Addons[path];
 	}
 
+	// Pages ask for one item per card, so items asked for together are sent as one request.
+	fetchWorkshopAddon(id) {
+		if (this.workshopRequests.push(id) > 1) return;
+		queueMicrotask(() => invoke("fetch_workshop_items", { items: this.workshopRequests.splice(0) }));
+	}
+
 	getWorkshopAddon(id, deadCallback) {
 		if (this.Workshop[id] == null) {
-			invoke("fetch_workshop_item", { item: id });
+			this.fetchWorkshopAddon(id);
 			this.Workshop[id] = new DeferredPromise();
 		}
 		if (deadCallback) {

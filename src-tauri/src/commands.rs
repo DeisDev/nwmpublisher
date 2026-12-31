@@ -64,7 +64,6 @@ pub fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Sen
 		crate::steam::get_current_user,
 		crate::steam::users::get_steam_user,
 		crate::steam::workshop::fetch_workshop_items,
-		crate::steam::workshop::fetch_workshop_item,
 		crate::steam::workshop::browse_my_workshop,
 		crate::steam::workshop::workshop_item_channel,
 		crate::steam::workshop_management::preview_workshop_item,

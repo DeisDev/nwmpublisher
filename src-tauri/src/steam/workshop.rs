@@ -409,11 +409,6 @@ pub fn fetch_workshop_items(items: Vec<PublishedFileId>) {
 }
 
 #[tauri::command]
-pub fn fetch_workshop_item(item: PublishedFileId) {
-	steam!().fetch_workshop_items(vec![item]);
-}
-
-#[tauri::command]
 pub fn workshop_item_channel() -> u32 {
 	steam!().workshop_channel.id
 }

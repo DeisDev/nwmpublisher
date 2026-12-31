@@ -27,11 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Make the message that asks for a GitHub star after publishing easier to read.
 - Improve ignored file patterns. Check yours before your next upload, because they may now match more files.
 - Show an addon's files faster when you open it.
+- Make the app start faster and respond better, especially on slower computers.
+- Give the Addon Size Analyzer a cleaner look.
 
 ### Fixed
 
 - Fix `.gma` files not opening with nwmpublisher on Windows when the nightly app is also installed.
 - Fix Space not opening the quick look for the addon under your mouse in Browse.
+- Fix author names in Browse sometimes taking 10 seconds to appear.
 
 ## [3.10.1] - 2026-12-29
 
