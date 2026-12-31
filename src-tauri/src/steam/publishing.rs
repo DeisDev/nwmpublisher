@@ -608,8 +608,10 @@ impl Steam {
 }
 
 #[tauri::command]
-pub fn verify_whitelist(path: PathBuf) -> Result<(Vec<GMAEntry>, u64), GMAError> {
-	let ignore = app_data!().settings.read().ignore_globs.clone();
+/// `addon_ignore` holds the patterns for this addon, on top of the ones in Settings.
+pub fn verify_whitelist(path: PathBuf, addon_ignore: Vec<String>) -> Result<(Vec<GMAEntry>, u64), GMAError> {
+	let mut ignore = app_data!().settings.read().ignore_globs.clone();
+	ignore.extend(addon_ignore);
 	ContentManifest::build(&path, &ignore, || false).map(ContentManifest::into_preview)
 }
 
@@ -755,7 +757,7 @@ pub struct PublishRequest {
 	pub(crate) gma_name: Option<String>,
 	#[serde(default)]
 	pub(crate) translations: Translations,
-	#[serde(skip)]
+	#[serde(default)]
 	pub(crate) ignore: Vec<String>,
 }
 

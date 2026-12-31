@@ -424,6 +424,7 @@ pub struct Settings {
 	pub extract_workshop_icon: bool,
 
 	pub ignore_globs: Vec<String>,
+	pub read_addon_json: bool,
 
 	pub my_workshop_local_paths: HashMap<PublishedFileId, PathBuf>,
 	pub my_workshop_visibility: Vec<WorkshopVisibility>,
@@ -522,6 +523,7 @@ impl Default for Settings {
 			extract_workshop_icon: false,
 
 			ignore_globs: Vec::new(),
+			read_addon_json: true,
 			my_workshop_local_paths: HashMap::new(),
 			my_workshop_visibility: vec![
 				WorkshopVisibility::Public,
@@ -1618,6 +1620,15 @@ mod tests {
 			let loaded: Settings = serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
 			assert_eq!((loaded.bbcode_convert_pasted_changelogs, loaded.bbcode_convert_pasted_markdown), (changelogs, markdown));
 		}
+	}
+
+	#[test]
+	fn reading_addon_json_defaults_on_and_can_be_disabled() {
+		let defaults: Settings = serde_json::from_str("{}").unwrap();
+		assert!(defaults.read_addon_json);
+		let settings = super::patched_settings(&defaults, serde_json::from_value(serde_json::json!({"read_addon_json": false})).unwrap()).unwrap();
+		let loaded: Settings = serde_json::from_value(serde_json::to_value(settings).unwrap()).unwrap();
+		assert!(!loaded.read_addon_json);
 	}
 
 	#[test]

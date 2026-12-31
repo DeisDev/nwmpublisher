@@ -240,6 +240,12 @@
 					</div>
 				</section>
 				<section>
+					<h3>{$_('settings.groups.publishing')}</h3>
+					<div class="group">
+						<Setting {afterChange} id="read_addon_json" type="bool" value={AppSettings.read_addon_json} help={$_('settings.general.read_addon_json_help')}>{$_('settings.general.read_addon_json')}</Setting>
+					</div>
+				</section>
+				<section>
 					<h3>{$_('settings.groups.notifications')}</h3>
 					<div class="group">
 						<Setting {afterChange} id="notify_jobs" type="bool" value={AppSettings.notify_jobs} help={$_('settings.general.notify_jobs_help')}>{$_('settings.general.notify_jobs')}</Setting>

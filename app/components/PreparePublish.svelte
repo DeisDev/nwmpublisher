@@ -101,6 +101,11 @@
 	let gmaSize;
 	let readyForPublish = false;
 	let ignoreGlobs = AppSettings.ignore_globs;
+	// Patterns from the folder's addon.json, kept out of Settings because they belong to this addon only.
+	let addonIgnore = [];
+	let addonJsonPath = null;
+	const noDetails = { title: '', addonType: 'default', tags: '' };
+	let filledDetails = noDetails;
 
 	let titleInput;
 	let addonTypeInput;
@@ -193,7 +198,7 @@
 		checkingChanges = !quiet || checkingChanges;
 		let next = null;
 		try {
-			next = await invoke('upload_changes', { addonId: $updatingAddon.id, contentPath: validatedPath });
+			next = await invoke('upload_changes', { addonId: $updatingAddon.id, contentPath: validatedPath, addonIgnore });
 		} catch (error) {
 			if (request === changesRequest) console.warn('Could not compare the addon with its last upload:', error);
 		}
@@ -311,7 +316,41 @@
 		selectedIcon = null;
 	}
 
-	function checkPath(path, successSound) {
+	function forgetAddonJson() {
+		addonIgnore = [];
+		addonJsonPath = null;
+	}
+
+	// Details filled in from another folder count as empty, so they never end up on the wrong addon.
+	async function loadAddonJson(path, current) {
+		let json = null;
+		let failure = null;
+		if (AppSettings.read_addon_json) {
+			try {
+				json = await invoke('read_addon_json', { contentPath: path });
+			} catch (error) {
+				failure = error;
+			}
+		}
+		if (!current()) return;
+		if (failure !== null) taskError($_('addon_json_failed', { values: { error: String(failure) } }));
+		addonJsonPath = path;
+		addonIgnore = [...new Set(json?.ignore)];
+		if ($updatingAddon) return;
+
+		const details = { title: json?.title ?? '', addonType: json?.type ?? 'default', tags: (json?.tags ?? []).join() };
+		if ([noDetails.title, filledDetails.title].includes(titleInput.value.trim())) {
+			titleInput.value = details.title;
+			if (!gmaNameTouched) gmaNameInput.value = gmaNameFromTitle(details.title);
+		}
+		if ([noDetails.addonType, filledDetails.addonType].includes(addonTypeInput.value)) addonTypeInput.value = details.addonType;
+		if ([noDetails.tags, filledDetails.tags].includes(chosenAddonTags.filter(Boolean).join())) {
+			chosenAddonTags = [0, 1, 2].map(index => json?.tags[index] ?? null);
+		}
+		filledDetails = details;
+	}
+
+	async function checkPath(path, successSound, reread = false) {
 		const session = addonSession;
 		const request = ++pathRequest;
 		const current = () => session === addonSession && request === pathRequest && pathValue === path;
@@ -326,7 +365,11 @@
 		checkChanges();
 		checkingChanges = !!$updatingAddon;
 		tippyFollow(pathInputContainer, null);
-		return invoke('verify_whitelist', { path }).then(([entries, size]) => {
+		if (reread || addonJsonPath !== path) {
+			await loadAddonJson(path, current);
+			if (!current()) return;
+		}
+		return invoke('verify_whitelist', { path, addonIgnore }).then(([entries, size]) => {
 			if (!current()) return;
 			pathPending = false;
 			validatedPath = path;
@@ -368,11 +411,12 @@
 
 	async function onPathChanged(path, playSound) {
 		if (path.length > 0) {
-			await checkPath(path, playSound);
+			await checkPath(path, playSound, true);
 		} else {
 			pathRequest++;
 			pathPending = false;
 			validatedPath = null;
+			forgetAddonJson();
 			checkChanges();
 			$gmaEntries = [];
 			gmaSize = null;
@@ -463,6 +507,11 @@
 		}
 	}
 
+	function removeAddonIgnore(pattern) {
+		addonIgnore = addonIgnore.filter(ignore => ignore !== pattern);
+		if (pathValue.length > 0) checkPath(pathValue);
+	}
+
 	async function publish() {
 		if (savingPublishMode || settingsBusy || changelogSettingsBusy) return;
 		if (packageOnly) return packageAddon();
@@ -487,6 +536,7 @@
 			updateId: publishingAddon?.id,
 			changes: changes || null,
 			translations,
+			ignore: addonIgnore,
 		};
 		Promise.all([changelogEditor.flush(), translationPicker.flush()]).then(() => {
 			playSound('success');
@@ -545,6 +595,7 @@
 			title: titleInput.value.trim(),
 			addonType: addonTypeInput.value,
 			tags: chosenAddonTags.filter(Boolean),
+			ignore: addonIgnore,
 		};
 		$isPublishing = true;
 		packageResult = null;
@@ -653,6 +704,8 @@
 		pathRequest++;
 		pathPending = false;
 		validatedPath = null;
+		forgetAddonJson();
+		filledDetails = noDetails;
 		readyForPublish = false;
 		$gmaEntries = [];
 		gmaSize = null;
@@ -896,6 +949,9 @@
 						{#each ignoreGlobs as ignore}
 							<button type="button" on:click={removeIgnore}>{ignore}</button>
 						{/each}
+						{#each addonIgnore as ignore (ignore)}
+							<button type="button" on:click={() => removeAddonIgnore(ignore)} use:tippyFollow={$_('addon_json_pattern')}>{ignore}</button>
+						{/each}
 						{#each window.DEFAULT_IGNORE_GLOBS as ignore}
 							<div class="default" use:tippyFollow={$_('ignored_for_convenience')}>{ignore}</div>
 						{/each}
@@ -919,7 +975,7 @@
 			<div class="file-layout" class:has-preview={selectedEntry !== null}>
 				<div class="file-list"><FileBrowser fileSelect={path => onPathChanged(path)} dropActive={$preparePublish && activeTab === 'files' && !$isPublishing} background={true} browsePath={pathValue.length > 0 ? pathValue : null} entriesList={gmaEntries} {rejectedFiles} previewEntry={path => selectedEntry = path} selectedPath={selectedEntry} entryAction="open" {openEntry} open={openAddon}/></div>
 				{#if $preparePublish && activeTab === 'files' && selectedEntry && validatedPath && !pathPending}
-					<FilePreview contentPath={validatedPath} entryPath={selectedEntry} close={() => selectedEntry = null} {openEntry}/>
+					<FilePreview contentPath={validatedPath} {addonIgnore} entryPath={selectedEntry} close={() => selectedEntry = null} {openEntry}/>
 				{/if}
 			</div>
 		</div>

@@ -222,6 +222,9 @@ pub struct PackageRequest {
 	pub(crate) title: String,
 	pub(crate) addon_type: String,
 	pub(crate) tags: Vec<String>,
+	/// Patterns for this addon, on top of the ones in Settings.
+	#[serde(default)]
+	pub(crate) ignore: Vec<String>,
 }
 
 #[tauri::command]
@@ -243,9 +246,10 @@ pub fn package_addon(request: PackageRequest) -> u32 {
 	id
 }
 
-pub(crate) fn package_archive(request: PackageRequest, ignore: Vec<String>, performance: Performance, transaction: &Transaction) -> Result<PathBuf, GMAError> {
+pub(crate) fn package_archive(request: PackageRequest, mut ignore: Vec<String>, performance: Performance, transaction: &Transaction) -> Result<PathBuf, GMAError> {
 	check_cancelled(transaction)?;
-	let PackageRequest { content_path, destination, title, addon_type, tags } = request;
+	let PackageRequest { content_path, destination, title, addon_type, tags, ignore: addon_ignore } = request;
+	ignore.extend(addon_ignore);
 	if title.trim().is_empty() || title.contains('\0')
 		|| !ADDON_TYPES.contains(&addon_type.as_str())
 		|| tags.len() > 3 || tags.iter().any(|tag| !ADDON_TAGS.contains(&tag.as_str()))
@@ -303,6 +307,7 @@ mod tests {
 			title: "Local addon".into(),
 			addon_type: "tool".into(),
 			tags: vec!["build".into()],
+			ignore: Vec::new(),
 		}
 	}
 

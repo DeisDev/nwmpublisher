@@ -184,8 +184,9 @@ fn folder_entry_preview(content_path: &Path, entry_path: &str, ignore: &[String]
 }
 
 #[tauri::command]
-pub fn preview_folder_entry(content_path: PathBuf, entry_path: String) -> Result<EntryPreview, String> {
-	let ignore = app_data!().settings.read().ignore_globs.clone();
+pub fn preview_folder_entry(content_path: PathBuf, entry_path: String, addon_ignore: Vec<String>) -> Result<EntryPreview, String> {
+	let mut ignore = app_data!().settings.read().ignore_globs.clone();
+	ignore.extend(addon_ignore);
 	folder_entry_preview(&content_path, &entry_path, &ignore)
 }
 

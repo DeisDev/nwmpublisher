@@ -109,6 +109,7 @@ pub fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Sen
 		crate::content_generator::get_content_generator_manifests,
 		crate::content_generator::update_content_generator_manifest,
 		crate::gma::write::package_addon,
+		crate::gma::addon_json::read_addon_json,
 		crate::gma::filename::resolve_gma_file_name,
 		crate::gma::preview::preview_gma,
 		crate::gma::preview::preview_gma_entry,

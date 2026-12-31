@@ -138,14 +138,15 @@ fn compare(record: &UploadRecord, source: &Path, manifest: &ContentManifest, is_
 
 /// None when this computer has no record of uploading the addon.
 #[tauri::command]
-pub async fn upload_changes(addon_id: PublishedFileId, content_path: PathBuf) -> Result<Option<FileChanges>, String> {
+pub async fn upload_changes(addon_id: PublishedFileId, content_path: PathBuf, addon_ignore: Vec<String>) -> Result<Option<FileChanges>, String> {
 	let check = LATEST_CHECK.fetch_add(1, Ordering::SeqCst) + 1;
 	tauri::async_runtime::spawn_blocking(move || {
 		let is_cancelled = || LATEST_CHECK.load(Ordering::SeqCst) != check;
 		let directory = directory();
 		let Some(record) = load(&directory, addon_id)? else { return Ok(None) };
 		let source = dunce::canonicalize(&content_path).map_err(|error| error.to_string())?;
-		let ignore = app_data!().settings.read().ignore_globs.clone();
+		let mut ignore = app_data!().settings.read().ignore_globs.clone();
+		ignore.extend(addon_ignore);
 		let manifest = ContentManifest::build(&source, &ignore, is_cancelled).map_err(|error| error.to_string())?;
 		let (changes, refreshed) = compare(&record, &source, &manifest, is_cancelled).map_err(|error| error.to_string())?;
 		if let Some(refreshed) = refreshed {

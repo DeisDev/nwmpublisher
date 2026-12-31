@@ -418,6 +418,7 @@ pub use read::*;
 
 pub mod write;
 pub mod filename;
+pub mod addon_json;
 pub mod workshop;
 
 pub mod manifest;

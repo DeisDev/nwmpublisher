@@ -11,6 +11,7 @@
 	export let gmaPath = null;
 	export let contentPath = null;
 	export let entryPath;
+	export let addonIgnore = [];
 	export let close;
 	export let openEntry;
 
@@ -36,7 +37,7 @@
 		preview = error = null;
 		try {
 			const result = contentPath
-				? await invoke('preview_folder_entry', { contentPath, entryPath })
+				? await invoke('preview_folder_entry', { contentPath, entryPath, addonIgnore })
 				: await invoke('preview_gma_entry', { gmaPath, entryPath });
 			if (current !== request) return;
 			if (!['lua', 'text'].includes(result.kind)) {
