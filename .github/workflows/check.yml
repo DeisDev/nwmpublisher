@@ -11,8 +11,8 @@ on:
       - "!public/screenshots/**"
       - "package.json"
       - "package-lock.json"
-      - "jsconfig.json"
       - "tsconfig.json"
+      - "tsconfig.strict.json"
       - "vite.config.js"
       - "svelte.config.js"
       - ".github/workflows/check.yml"
@@ -52,12 +52,15 @@ jobs:
     - name: Install NPM dependencies
       run: npm install --global npm@12.0.2 && npm ci
 
+    - name: Check the frontend
+      run: npm run check
+
     - name: Build the frontend
       run: npm run build
 
     - name: Install Rust toolchain
       working-directory: src-tauri
-      run: rustup toolchain install
+      run: rustup toolchain install && rustup component add clippy
 
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
@@ -70,6 +73,11 @@ jobs:
     - name: Run Rust tests
       working-directory: src-tauri
       run: cargo test --locked
+
+    - name: Run Clippy
+      if: ${{ !cancelled() }}
+      working-directory: src-tauri
+      run: cargo clippy --locked --all-targets -- -D warnings
 
   build_windows:
     name: Windows
@@ -80,7 +88,7 @@ jobs:
 
     - name: Install Rust toolchain
       working-directory: src-tauri
-      run: rustup toolchain install
+      run: rustup toolchain install && rustup component add clippy
 
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
@@ -93,6 +101,11 @@ jobs:
     - name: Run Rust tests
       working-directory: src-tauri
       run: cargo test --locked
+
+    - name: Run Clippy
+      if: ${{ !cancelled() }}
+      working-directory: src-tauri
+      run: cargo clippy --locked --all-targets -- -D warnings
 
   build_macos:
     name: macOS
@@ -104,7 +117,7 @@ jobs:
 
     - name: Install Rust toolchain
       working-directory: src-tauri
-      run: rustup toolchain install
+      run: rustup toolchain install && rustup component add clippy
 
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
@@ -117,3 +130,8 @@ jobs:
     - name: Run Rust tests
       working-directory: src-tauri
       run: cargo test --locked
+
+    - name: Run Clippy
+      if: ${{ !cancelled() }}
+      working-directory: src-tauri
+      run: cargo clippy --locked --all-targets -- -D warnings
