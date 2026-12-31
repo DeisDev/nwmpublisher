@@ -1,6 +1,6 @@
 [package]
 name = "nwmpublisher"
-version = "3.10.1"
+version = "3.11.0"
 description = "nwmpublisher"
 authors = ["DeisDev \"CatSniffer\"", "William Venner <william@venner.io>"]
 license = "GPL-3.0"
