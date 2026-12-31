@@ -713,6 +713,8 @@
 			hideOnClick: false,
 			duration: [120, 80],
 			moveTransition: 'transform .12s ease-out',
+			// While it glides, new content can reach past the window edge; fixed keeps that from adding scrollbars.
+			popperOptions: { strategy: 'fixed' },
 			getReferenceClientRect: () => activeRect ?? popper.getBoundingClientRect(),
 		});
 		return () => {
