@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Press `?` to see the keyboard shortcuts.
 - Press Ctrl+Enter to publish or update an addon.
 
+### Changed
+
+- Make the message that asks for a GitHub star after publishing easier to read.
+
 ### Fixed
 
 - Fix `.gma` files not opening with nwmpublisher on Windows when the nightly app is also installed.

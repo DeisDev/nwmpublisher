@@ -703,6 +703,7 @@
 	"filesystem": "Filesystem",
 	"github_star": "Star on GitHub",
 	"github_star_publish_done": "Published to Steam",
+	"github_star_publish_help": "Stars help others find {app}.",
 	"report_problem": "Report a problem",
 	"report_step_log": "Copy your log",
 	"report_log_help": "Paste the log into GitHub's Logs field. After restarting from a crash, attach the earlier log.",

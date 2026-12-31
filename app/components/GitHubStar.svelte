@@ -1,5 +1,6 @@
 <script context="module">
 	import { invoke } from '@tauri-apps/api/core';
+	import Star from '@lucide/svelte/icons/star';
 	import { taskError } from '../transactions.js';
 
 	const repositoryUrl = 'https://github.com/DeisDev/nwmpublisher';
@@ -20,6 +21,8 @@
 
 		return {
 			message: translate('github_star_publish_done'),
+			detail: translate('github_star_publish_help', { values: { app: AppData.name } }),
+			icon: Star,
 			label: translate('github_star'),
 			dismissible: true,
 			run: () => invoke('open_url', { url: repositoryUrl }).catch(error => taskError(translate('bbcode.link_failed', { values: { error: String(error) } }))),
@@ -29,7 +32,6 @@
 
 <script>
 	import { _ } from 'svelte-i18n';
-	import Star from '@lucide/svelte/icons/star';
 </script>
 
 <a class="sidebar-footer-action" href={repositoryUrl} target="_blank" rel="noopener noreferrer">
