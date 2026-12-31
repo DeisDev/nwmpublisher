@@ -333,11 +333,13 @@ impl Steam {
 				});
 		}
 
-		mutex_wait!(response, {
+		loop {
+			// The callback may still hold its reference when the result arrives.
+			if let Some(items) = response.lock().take() {
+				return items;
+			}
 			self.run_callbacks();
-		});
-
-		Arc::try_unwrap(response).unwrap().into_inner().unwrap()
+		}
 	}
 
 	pub fn fetch_collection_items_async<F>(&'static self, collection: PublishedFileId, f: F)
@@ -386,11 +388,12 @@ impl Steam {
 				);
 			});
 
-		mutex_wait!(results, {
+		loop {
+			if let Some(page) = results.lock().take() {
+				return page;
+			}
 			self.run_callbacks();
-		});
-
-		Arc::try_unwrap(results).unwrap().into_inner().unwrap()
+		}
 	}
 }
 

@@ -395,26 +395,26 @@ pub fn browse_subscribed_addons(page: u32) -> Option<(u32, Vec<Addon>)> {
 		.require_tag("addon")
 		.fetch(move |result: Result<QueryResults<'_>, SteamError>| {
 			if let Ok(data) = result {
-				*results_ref.lock() = Some(Some((
-					data.total_results(),
-					data.iter()
-						.enumerate()
-						.map(|(i, x)| {
-							let mut item: WorkshopItem = x.unwrap().into();
-							item.preview_url = data.preview_url(i as u32);
-							item.read_statistics(&data, i as u32);
-							item.into()
-						})
-						.collect::<Vec<Addon>>(),
-				)));
+				let addons = data
+					.iter()
+					.enumerate()
+					.map(|(i, result)| {
+						let mut item: WorkshopItem = result?.into();
+						item.preview_url = data.preview_url(i as u32);
+						item.read_statistics(&data, i as u32);
+						Some(item.into())
+					})
+					.collect::<Option<Vec<Addon>>>();
+				*results_ref.lock() = Some(addons.map(|addons| (data.total_results(), addons)));
 			} else {
 				*results_ref.lock() = Some(None);
 			}
 		});
 
-	mutex_wait!(results, {
+	loop {
+		if let Some(page) = results.lock().take() {
+			return page;
+		}
 		steam!().run_callbacks();
-	});
-
-	Arc::try_unwrap(results).unwrap().into_inner().unwrap()
+	}
 }

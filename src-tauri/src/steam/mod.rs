@@ -1,7 +1,6 @@
 use std::{
 	collections::{HashMap, HashSet},
-	mem::MaybeUninit,
-	sync::{atomic::AtomicBool, Arc},
+	sync::atomic::AtomicBool,
 };
 
 use steamworks::{
@@ -250,49 +249,6 @@ impl Steam {
 	}
 
 	// Callbacks //
-	pub fn callback_once_with_data<C, EqF>(&'static self, eq_f: EqF, timeout: u8) -> Option<C>
-	where
-		C: Callback + 'static,
-		EqF: Fn(&C) -> bool + 'static + Send,
-	{
-		struct MultithreadedCallbackData<C> {
-			inner: C,
-		}
-		unsafe impl<C> Send for MultithreadedCallbackData<C> {}
-		unsafe impl<C> Sync for MultithreadedCallbackData<C> {}
-
-		let data: Arc<AtomicRefCell<MaybeUninit<MultithreadedCallbackData<C>>>> = Arc::new(AtomicRefCell::new(MaybeUninit::uninit()));
-		let _cb = {
-			let mut data = Some(data.clone());
-			self.register_callback(move |c: C| {
-				if eq_f(&c) {
-					if let Some(mut data) = data.take() {
-						unsafe {
-							*Arc::get_mut(&mut data).unwrap().get_mut().as_mut_ptr() = MultithreadedCallbackData { inner: c };
-						}
-					}
-				}
-			})
-		};
-
-		if timeout == 0 {
-			while Arc::strong_count(&data) > 1 {
-				self.run_callbacks();
-			}
-		} else {
-			let timeout = timeout as u64;
-			let started = std::time::Instant::now();
-			while Arc::strong_count(&data) > 1 {
-				if timeout > 0 && started.elapsed().as_secs() >= timeout {
-					return None;
-				}
-				self.run_callbacks();
-			}
-		}
-
-		Some(unsafe { Arc::try_unwrap(data).unwrap().into_inner().assume_init() }.inner)
-	}
-
 	pub fn register_callback<C, F>(&'static self, f: F) -> CallbackHandle
 	where
 		C: Callback,
