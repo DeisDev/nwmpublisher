@@ -234,7 +234,7 @@ mod tests {
 		let temporary = tempfile::tempdir().unwrap();
 		fs::write(temporary.path().join("test.lua"), b"print('hello')").unwrap();
 		fs::create_dir(temporary.path().join("folder")).unwrap();
-		let directory = Directory::open(temporary.path(), false).unwrap();
+		let directory = Directory::open(&temporary.path().canonicalize().unwrap(), false).unwrap();
 		let mut source = String::new();
 		directory.read_file(Path::new("test.lua")).unwrap().read_to_string(&mut source).unwrap();
 		assert_eq!(source, "print('hello')");
@@ -250,7 +250,7 @@ mod tests {
 		let temporary = tempfile::tempdir().unwrap();
 		fs::write(temporary.path().join("test.lua"), b"source").unwrap();
 		std::os::unix::fs::symlink("test.lua", temporary.path().join("link.lua")).unwrap();
-		let directory = Directory::open(temporary.path(), false).unwrap();
+		let directory = Directory::open(&temporary.path().canonicalize().unwrap(), false).unwrap();
 		assert!(directory.read_file(Path::new("link.lua")).is_err());
 	}
 }

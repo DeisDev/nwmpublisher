@@ -951,7 +951,7 @@ impl<R: tauri::Runtime> tauri::plugin::Plugin<R> for Plugin {
 					&crate::escape_single_quoted_json(serde_json::ser::to_string(&default_ignore).unwrap()),
 					1,
 				)
-				.replacen("{$_PATH_SEPARATOR_$}", &serde_json::ser::to_string(&PATH_SEPARATOR).unwrap(), 1),
+				.replacen("{$_PATH_SEPARATOR_$}", &crate::escape_single_quoted_json(serde_json::ser::to_string(&PATH_SEPARATOR).unwrap()), 1),
 		)
 	}
 
