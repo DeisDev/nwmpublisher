@@ -6,9 +6,9 @@
 <script>
 	import { _ } from 'svelte-i18n';
 	import IconOptimizer from './IconOptimizer.svelte';
+	import IgnoredPatterns from './IgnoredPatterns.svelte';
 	import Modal from '../components/Modal.svelte';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import CloudUpload from '@lucide/svelte/icons/cloud-upload';
 	import Package from '@lucide/svelte/icons/package';
 	import Cross from '@lucide/svelte/icons/x';
@@ -28,8 +28,9 @@
 	import { readAddonDocument } from '../addon-documents';
 	import ChangelogDefaults from './ChangelogDefaults.svelte';
 	import { writable } from 'svelte/store';
-	import { Transaction, taskError } from '../transactions';
+	import { Transaction, taskError, taskMessage } from '../transactions';
 	import { showPrompt } from '../modals.js';
+	import { changeFolderIgnored, changeIgnored } from '../ignored-patterns.js';
 	import { starAfterPublish } from './GitHubStar.svelte';
 	import { showInBrowse } from '../browse.js';
 	import { formatSize } from '../format.js';
@@ -103,6 +104,9 @@
 	let ignoreGlobs = AppSettings.ignore_globs;
 	// Patterns from the folder's addon.json, kept out of Settings because they belong to this addon only.
 	let addonIgnore = [];
+	// Saved patterns for this folder. The backend applies them itself.
+	let folderIgnore = [];
+	let ignoredCount = 0;
 	let addonJsonPath = null;
 	const noDetails = { title: '', addonType: 'default', tags: '' };
 	let filledDetails = noDetails;
@@ -128,6 +132,7 @@
 	let descriptionFormattingOpen = false;
 	let editorHistoryKey = 0;
 	let ignoreOpen = false;
+	$: patternCount = ignoreGlobs.length + folderIgnore.length + addonIgnore.length;
 	const tabs = ['files', 'description', 'changelog', 'settings'];
 	$: editorText = translationLanguage ? translation?.description ?? '' : description;
 	$: descriptionBytes = descriptionEncoder.encode(editorText).length;
@@ -330,6 +335,7 @@
 
 	function forgetAddonJson() {
 		addonIgnore = [];
+		folderIgnore = [];
 		addonJsonPath = null;
 	}
 
@@ -344,10 +350,13 @@
 				failure = error;
 			}
 		}
+		// A folder that can't be read is reported by the file check.
+		const folderPatterns = await invoke('get_folder_ignore', { contentPath: path }).catch(() => []);
 		if (!current()) return;
 		if (failure !== null) taskError($_('addon_json_failed', { values: { error: String(failure) } }));
 		addonJsonPath = path;
 		addonIgnore = [...new Set(json?.ignore)];
+		folderIgnore = folderPatterns;
 		if ($updatingAddon) return;
 
 		const details = { title: json?.title ?? '', addonType: json?.type ?? 'default', tags: (json?.tags ?? []).join() };
@@ -381,7 +390,7 @@
 			await loadAddonJson(path, current);
 			if (!current()) return;
 		}
-		return invoke('verify_whitelist', { path, addonIgnore }).then(([entries, size]) => {
+		return invoke('verify_whitelist', { path, addonIgnore }).then(([entries, size, ignored]) => {
 			if (!current()) return;
 			pathPending = false;
 			validatedPath = path;
@@ -389,6 +398,7 @@
 
 			$gmaEntries = entries;
 			gmaSize = size;
+			ignoredCount = ignored;
 
 			pathFailMessage = null;
 			rejectedFiles = null;
@@ -495,33 +505,43 @@
 		invoke('open', { path: pathValue });
 	}
 
-	async function ignoreKeyPress(e) {
-		if (e.which === 13 || e.keyCode === 13 || e.key === 'Enter') {
-			e.preventDefault();
-			const ignore = this.value.trim();
-			if (ignore.length > 0 && AppSettings.ignore_globs.findIndex(s => s === ignore) === -1) {
-				AppSettings.ignore_globs.push(ignore);
-				ignoreGlobs = AppSettings.ignore_globs;
-				try { await saveSettings({ ignore_globs: AppSettings.ignore_globs }); } catch { return; }
-				if (pathValue.length > 0) checkPath(pathValue);
-			}
-			this.value = '';
-		}
-	}
-	async function removeIgnore() {
-		const ignore = this.innerText;
-		const index = AppSettings.ignore_globs.findIndex(s => s === ignore);
-		if (index !== -1) {
-			AppSettings.ignore_globs.splice(index, 1);
-			ignoreGlobs = AppSettings.ignore_globs;
-			try { await saveSettings({ ignore_globs: AppSettings.ignore_globs }); } catch { return; }
-			if (pathValue.length > 0) checkPath(pathValue);
-		}
+	function ignoredChanged() {
+		ignoreGlobs = AppSettings.ignore_globs;
+		if (pathValue.length > 0) checkPath(pathValue);
+		changelogEditor?.refreshHistory();
 	}
 
-	function removeAddonIgnore(pattern) {
-		addonIgnore = addonIgnore.filter(ignore => ignore !== pattern);
-		if (pathValue.length > 0) checkPath(pathValue);
+	async function changeFromList(path, pattern, allAddons, ignored) {
+		let changed;
+		try {
+			if (allAddons) {
+				changed = await changeIgnored(pattern, ignored);
+			} else {
+				let patterns;
+				[patterns, changed] = await changeFolderIgnored(path, pattern, ignored);
+				if (path === pathValue) folderIgnore = patterns;
+			}
+		} catch {
+			return false; // The error is already shown.
+		}
+		if (changed) ignoredChanged();
+		return changed;
+	}
+
+	// Files and folders belong to this addon, but a file type is usually unwanted everywhere.
+	async function ignoreFromList(pattern, allAddons = false) {
+		const path = pathValue;
+		if (!await changeFromList(path, pattern, allAddons, true)) return;
+		taskMessage($_(allAddons ? 'ignored_patterns.added_all' : 'ignored_patterns.added', { values: { pattern } }), {
+			label: $_('undo'),
+			run: () => changeFromList(path, pattern, allAddons, false)
+		});
+	}
+
+	// The file list is checked once here rather than after every change in the dialog.
+	function closeIgnored(event) {
+		ignoreOpen = false;
+		if (event.detail) ignoredChanged();
 	}
 
 	async function publish() {
@@ -953,23 +973,11 @@
 				<input type="text" id="gma-name" aria-label={$_('gma_file_name_placeholder')} placeholder={$_('gma_file_name_placeholder')} bind:this={gmaNameInput} on:input={onGmaNameInput}/>
 				<div class="extension">.gma</div>
 			</div>
-			<details id="ignore" bind:open={ignoreOpen}>
-				<summary><span class="ignore-chevron"><ChevronRight class="icon" size=".85rem"/></span>{$_('ignored_file_patterns')}</summary>
-				<div class="ignore-content">
-					<input type="text" aria-label={$_('ignored_file_patterns')} placeholder={$_('add_ellipsis')} on:keypress={ignoreKeyPress}/>
-					<div class="ignore-patterns">
-						{#each ignoreGlobs as ignore}
-							<button type="button" on:click={removeIgnore}>{ignore}</button>
-						{/each}
-						{#each addonIgnore as ignore (ignore)}
-							<button type="button" on:click={() => removeAddonIgnore(ignore)} use:tippyFollow={$_('addon_json_pattern')}>{ignore}</button>
-						{/each}
-						{#each window.DEFAULT_IGNORE_GLOBS as ignore}
-							<div class="default" use:tippyFollow={$_('ignored_for_convenience')}>{ignore}</div>
-						{/each}
-					</div>
-				</div>
-			</details>
+			<button type="button" id="ignore" aria-haspopup="dialog" on:click={() => ignoreOpen = true}>
+				<span>{$_('ignored_file_patterns')}</span>
+				{#if patternCount}<span class="ignore-count">{patternCount}</span>{/if}
+			</button>
+			{#if ignoreOpen}<IgnoredPatterns bind:addonIgnore bind:folderIgnore contentPath={pathValue || null} on:close={closeIgnored}/>{/if}
 		</div>
 	</div>
 
@@ -985,7 +993,7 @@
 				<button type="button" class="browse icon-button" aria-label={$_('browse')} on:click={browseAddon}><Folder class="icon" size="1rem"/></button>
 			</div>
 			<div class="file-layout" class:has-preview={selectedEntry !== null}>
-				<div class="file-list"><FileBrowser fileSelect={path => onPathChanged(path)} dropActive={$preparePublish && activeTab === 'files' && !$isPublishing} background={true} browsePath={pathValue.length > 0 ? pathValue : null} entriesList={gmaEntries} {rejectedFiles} previewEntry={path => selectedEntry = path} selectedPath={selectedEntry} entryAction="open" {openEntry} open={openAddon}/></div>
+				<div class="file-list"><FileBrowser fileSelect={path => onPathChanged(path)} dropActive={$preparePublish && activeTab === 'files' && !$isPublishing} background={true} browsePath={pathValue.length > 0 ? pathValue : null} entriesList={gmaEntries} {rejectedFiles} ignore={ignoreFromList} ignoredCount={gmaSize === null ? 0 : ignoredCount} editIgnored={() => ignoreOpen = true} previewEntry={path => selectedEntry = path} selectedPath={selectedEntry} entryAction="open" {openEntry} open={openAddon}/></div>
 				{#if $preparePublish && activeTab === 'files' && selectedEntry && validatedPath && !pathPending}
 					<FilePreview contentPath={validatedPath} {addonIgnore} entryPath={selectedEntry} close={() => selectedEntry = null} {openEntry}/>
 				{/if}
@@ -996,7 +1004,7 @@
 			<BBCodeEditor bind:this={descriptionEditor} id="description" label={translationLanguage ? $_('translation_description', { values: { language: translationName } }) : $_('workshop_description')} value={editorText} on:input={onEditorInput} convertPaste={convertDescriptionPaste} importLabel={$_('addon_document.import', { values: { file: 'README.md' } })} importDisabled={!pathValue || importingReadme} on:import={importReadme} disabled={$isPublishing || (!!translationLanguage && !translation)} error={translationLanguage ? translationDescriptionError : descriptionError} help={translationLanguage ? '' : $_('workshop_description_help')} size={$_('workshop_description_size', { values: { bytes: descriptionBytes, max: descriptionMaxBytes } })} bind:formattingOpen={descriptionFormattingOpen} active={$preparePublish && activeTab === 'description'} historyKey={`${editorHistoryKey}:${translationLanguage}`}/>
 		</div>
 		<div id="publish-panel-changelog" class="workspace-panel" role="tabpanel" aria-labelledby="publish-tab-changelog" tabindex="0" hidden={activeTab !== 'changelog'}>
-			<ChangelogEditor bind:this={changelogEditor} addonId={$updatingAddon?.id ?? null} contentPath={pathValue || null} bind:value={changes} bind:busy={changelogBusy} bind:invalid={changelogInvalid} bind:edited={changelogEdited} disabled={$isPublishing} active={$preparePublish} editorActive={activeTab === 'changelog'}/>
+			<ChangelogEditor bind:this={changelogEditor} {addonIgnore} addonId={$updatingAddon?.id ?? null} contentPath={pathValue || null} bind:value={changes} bind:busy={changelogBusy} bind:invalid={changelogInvalid} bind:edited={changelogEdited} disabled={$isPublishing} active={$preparePublish} editorActive={activeTab === 'changelog'}/>
 			{#if $updatingAddon}
 				<div class="editor-footer">
 					<a href={`https://steamcommunity.com/sharedfiles/filedetails/changelog/${$updatingAddon.id}`} on:click|preventDefault={openChangeNotes}>{$_('view_edit_change_notes')}<LinkOut class="icon" size=".85rem"/></a>
@@ -1350,63 +1358,25 @@
 	}
 
 	#ignore {
-		flex-shrink: 0;
-	}
-	#ignore summary {
 		display: flex;
 		align-items: center;
+		justify-content: space-between;
 		gap: .5rem;
-		list-style: none;
 		padding: .7rem;
+		border: 0;
 		border-radius: 4px;
 		background: var(--control);
-		cursor: pointer;
-		font-size: .85em;
-	}
-	#ignore summary::-webkit-details-marker {
-		display: none;
-	}
-	.ignore-chevron {
-		display: inline-flex;
-		transition: transform .15s;
-	}
-	#ignore[open] .ignore-chevron {
-		transform: rotate(90deg);
-	}
-	.ignore-content {
-		padding-top: .75rem;
-	}
-	.ignore-patterns {
-		overflow: auto;
-		max-height: 10rem;
-		margin-top: .75rem;
-		background-color: var(--bg-preview);
-		box-shadow: inset 0 0 6px 2px rgb(0 0 0 / 20%);
-		border: 1px solid var(--border-sunken);
-		border-radius: .4rem;
-	}
-	.ignore-patterns > * {
-		display: block;
-		width: 100%;
-		border: 0;
-		border-radius: 0;
-		background: transparent;
 		color: var(--text);
 		font: inherit;
-		padding: .6rem;
-		font-size: .9em;
-		text-align: left;
-		transition: background-color .1s;
-		word-break: break-all;
-	}
-	.ignore-patterns > button {
+		font-size: .85em;
+		text-align: start;
 		cursor: pointer;
 	}
-	.ignore-patterns > .default {
-		color: var(--text-dim);
+	#ignore:hover {
+		background: var(--control-hover);
 	}
-	.ignore-patterns > :nth-child(2n-1) {
-		background-color: rgb(0, 0, 0, .12);
+	.ignore-count {
+		color: var(--text-muted);
 	}
 
 	#publish-actions {
@@ -1514,12 +1484,6 @@
 		font-size: .8em;
 		color: var(--text-muted);
 		text-align: left;
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.ignore-chevron {
-			transition: none;
-		}
 	}
 
 	#ws-link {

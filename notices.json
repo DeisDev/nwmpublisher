@@ -1,1 +1,7 @@
-[]
+[
+  {
+    "version": "3.11.0",
+    "level": "warning",
+    "text": "**Check your ignored file patterns before your next upload.** Capital letters no longer matter, and a folder name now leaves out everything inside it."
+  }
+]

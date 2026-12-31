@@ -427,6 +427,8 @@ pub struct Settings {
 	pub extract_workshop_icon: bool,
 
 	pub ignore_globs: Vec<String>,
+	/// Patterns for one addon only, by the `changelog_key` of its folder.
+	pub folder_ignore_globs: HashMap<String, Vec<String>>,
 	pub read_addon_json: bool,
 
 	pub my_workshop_local_paths: HashMap<PublishedFileId, PathBuf>,
@@ -526,6 +528,7 @@ impl Default for Settings {
 			extract_workshop_icon: false,
 
 			ignore_globs: Vec::new(),
+			folder_ignore_globs: HashMap::new(),
 			read_addon_json: true,
 			my_workshop_local_paths: HashMap::new(),
 			my_workshop_visibility: vec![
@@ -678,6 +681,31 @@ impl Settings {
 		}
 		atomic_settings_write(path, &bytes)?;
 		Ok(())
+	}
+
+	/// The saved patterns that apply to an addon folder. Its addon.json can add more.
+	pub fn ignore_for(&self, content_path: &Path) -> Vec<String> {
+		let mut ignore = self.ignore_globs.clone();
+		// A folder that can't be identified can't be packed either, which reports the error.
+		if let Ok(key) = changelog_key(None, Some(content_path.to_owned())) {
+			ignore.extend(self.folder_ignore_globs.get(&key).cloned().unwrap_or_default());
+		}
+		ignore
+	}
+
+	/// Returns the folder's patterns, and whether they changed.
+	fn change_folder_ignore(&mut self, key: String, pattern: String, ignored: bool) -> (Vec<String>, bool) {
+		let mut patterns = self.folder_ignore_globs.remove(&key).unwrap_or_default();
+		let changed = patterns.contains(&pattern) != ignored;
+		if changed && ignored {
+			patterns.push(pattern);
+		} else if changed {
+			patterns.retain(|other| *other != pattern);
+		}
+		if !patterns.is_empty() {
+			self.folder_ignore_globs.insert(key, patterns.clone());
+		}
+		(patterns, changed)
 	}
 
 	fn mark_github_star_prompt_seen(&mut self) -> bool {
@@ -938,7 +966,7 @@ fn patched_settings(settings: &Settings, patch: serde_json::Map<String, serde_js
 	let metadata_name = patch.contains_key("extract_metadata_filename");
 	let preview_split = patch.contains_key("bbcode_preview_split");
 	for (key, value) in patch {
-		if !fields.contains_key(&key) || matches!(key.as_str(), "window_size" | "window_maximized" | "changelogs" | "translations" | "my_workshop_local_paths" | "github_star_prompt_seen") {
+		if !fields.contains_key(&key) || matches!(key.as_str(), "window_size" | "window_maximized" | "changelogs" | "translations" | "my_workshop_local_paths" | "folder_ignore_globs" | "github_star_prompt_seen") {
 			return Err(format!("ERR_SETTINGS_FIELD:{}", key));
 		}
 		if let Some(range) = performance_range(&key) {
@@ -1019,6 +1047,18 @@ pub fn recover_settings(use_backup: bool) -> Result<(), String> {
 	// Failures are logged; recovery itself succeeded.
 	crate::logging::relocate(app_data!().logs_dir()).ok();
 	Ok(())
+}
+
+#[tauri::command]
+pub fn get_folder_ignore(content_path: PathBuf) -> Result<Vec<String>, String> {
+	let key = changelog_key(None, Some(content_path))?;
+	Ok(app_data!().settings.read().folder_ignore_globs.get(&key).cloned().unwrap_or_default())
+}
+
+#[tauri::command]
+pub fn change_folder_ignore(content_path: PathBuf, pattern: String, ignored: bool) -> Result<(Vec<String>, bool), String> {
+	let key = changelog_key(None, Some(content_path))?;
+	change_settings(|next| Ok(next.change_folder_ignore(key, pattern, ignored)))
 }
 
 #[tauri::command]
@@ -1822,6 +1862,25 @@ mod tests {
 		assert!(!settings.remember(key.clone(), "Template edit".into()));
 		settings.defaults.mode = ChangelogMode::LastEntered;
 		assert_eq!(settings.editor(key).text, "Draft");
+	}
+
+	#[test]
+	fn folder_ignore_patterns_apply_to_one_folder() {
+		let (folder, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+		let key = changelog_key(None, Some(folder.path().to_owned())).unwrap();
+		let mut settings = Settings { ignore_globs: vec!["*.bak".into()], ..Default::default() };
+		assert_eq!(settings.change_folder_ignore(key.clone(), "dev".into(), true), (vec!["dev".into()], true));
+		assert!(!settings.change_folder_ignore(key.clone(), "dev".into(), true).1);
+		let settings_file = folder.path().join("settings.json");
+		settings.save_to(&settings_file).unwrap();
+		let mut settings = Settings::load(&settings_file, false).unwrap();
+		assert_eq!(settings.ignore_for(&folder.path().join(".")), ["*.bak", "dev"]);
+		assert_eq!(settings.ignore_for(other.path()), ["*.bak"]);
+		assert_eq!(settings.ignore_for(&folder.path().join("missing")), ["*.bak"]);
+		let patch = serde_json::json!({ "folder_ignore_globs": {} }).as_object().unwrap().clone();
+		assert!(super::patched_settings(&settings, patch).is_err());
+		assert_eq!(settings.change_folder_ignore(key.clone(), "dev".into(), false), (vec![], true));
+		assert!(settings.folder_ignore_globs.is_empty());
 	}
 
 	#[test]

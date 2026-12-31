@@ -1,9 +1,10 @@
 use std::{
-	collections::HashSet,
+	collections::{HashMap, HashSet},
 	path::{Path, PathBuf},
 };
 
 use path_slash::PathExt;
+use rayon::prelude::*;
 use walkdir::WalkDir;
 
 use super::{whitelist, GMAEntry, GMAError};
@@ -11,6 +12,7 @@ use super::{whitelist, GMAEntry, GMAError};
 #[derive(Debug)]
 pub struct ContentManifest {
 	entries: Vec<ContentEntry>,
+	ignored: usize,
 }
 
 #[derive(Debug)]
@@ -18,6 +20,83 @@ pub(crate) struct ContentEntry {
 	pub source_path: PathBuf,
 	pub archive_path: String,
 	pub size: u64,
+}
+
+/// The source and archive paths of a walked entry. None for anything but files.
+fn content_file(root: &Path, entry: Result<walkdir::DirEntry, walkdir::Error>) -> Result<Option<(PathBuf, String)>, GMAError> {
+	let entry = entry.map_err(|error| {
+		let path = error.path().unwrap_or(root).to_owned();
+		GMAError::io("read content directory", &path, error.into())
+	})?;
+	if !entry.file_type().is_file() {
+		return Ok(None);
+	}
+	let source_path = entry.into_path();
+	let archive_path = source_path
+		.strip_prefix(root)
+		.map_err(|_| GMAError::InvalidContentPath)?
+		.to_slash_lossy()
+		.to_lowercase();
+	Ok(Some((source_path, archive_path)))
+}
+
+/// Only reads file names, so it is much faster than building a manifest.
+fn archive_paths(root: &Path) -> Result<Vec<String>, GMAError> {
+	if !root.is_absolute() {
+		return Err(GMAError::InvalidContentPath);
+	}
+	let mut paths = Vec::new();
+	for entry in WalkDir::new(root).follow_links(true) {
+		paths.extend(content_file(root, entry)?.map(|(_, archive_path)| archive_path));
+	}
+	Ok(paths)
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct IgnoredFiles {
+	/// The first matches by path. A broad pattern can match more files than a list can show.
+	files: Vec<String>,
+	total: usize,
+}
+
+impl IgnoredFiles {
+	const LIMIT: usize = 500;
+
+	pub fn read(root: &Path, pattern: &str, built_in: bool) -> Result<Self, GMAError> {
+		let mut files = archive_paths(root)?;
+		if built_in {
+			let glob = pattern.to_lowercase();
+			files.retain(|path| whitelist::globber(&glob, path));
+		} else {
+			let glob = whitelist::normalize_ignore(&[pattern.to_owned()]).remove(0);
+			files.retain(|path| whitelist::matches_ignore(path, &glob));
+		}
+		let total = files.len();
+		files.sort_unstable();
+		files.truncate(Self::LIMIT);
+		Ok(Self { files, total })
+	}
+}
+
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IgnoredCounts {
+	/// In the order of the given patterns
+	patterns: Vec<usize>,
+	built_in: HashMap<&'static str, usize>,
+}
+
+impl IgnoredCounts {
+	pub fn read(root: &Path, patterns: &[String]) -> Result<Self, GMAError> {
+		let paths = archive_paths(root)?;
+		Ok(Self {
+			patterns: whitelist::normalize_ignore(patterns)
+				.par_iter()
+				.map(|glob| paths.iter().filter(|path| whitelist::matches_ignore(path, glob)).count())
+				.collect(),
+			built_in: whitelist::count_default_ignored(&paths),
+		})
+	}
 }
 
 impl ContentManifest {
@@ -42,28 +121,22 @@ impl ContentManifest {
 		mut is_cancelled: impl FnMut() -> bool,
 		walk: impl IntoIterator<Item = Result<walkdir::DirEntry, walkdir::Error>>,
 	) -> Result<Self, GMAError> {
+		let ignore = whitelist::normalize_ignore(ignore);
 		let mut entries = Vec::new();
 		let mut paths = HashSet::new();
 		let mut failed = Vec::new();
 		let mut failed_extra = false;
+		let mut ignored = 0;
 		for entry in walk {
 			if is_cancelled() {
 				return Err(GMAError::Cancelled);
 			}
-			let entry = entry.map_err(|error| {
-				let path = error.path().unwrap_or(root).to_owned();
-				GMAError::io("read content directory", &path, error.into())
-			})?;
-			if !entry.file_type().is_file() {
+			let Some((source_path, archive_path)) = content_file(root, entry)? else { continue };
+			if !whitelist::filter_default_ignored(&archive_path) {
 				continue;
 			}
-			let source_path = entry.into_path();
-			let archive_path = source_path
-				.strip_prefix(root)
-				.map_err(|_| GMAError::InvalidContentPath)?
-				.to_slash_lossy()
-				.to_lowercase();
-			if !whitelist::filter_default_ignored(&archive_path) || whitelist::is_ignored(&archive_path, ignore) {
+			if whitelist::is_ignored(&archive_path, &ignore) {
+				ignored += 1;
 				continue;
 			}
 			if !paths.insert(archive_path.clone()) {
@@ -102,7 +175,7 @@ impl ContentManifest {
 			return Err(GMAError::NoEntries);
 		}
 		entries.sort_unstable_by(|a, b| a.archive_path.cmp(&b.archive_path));
-		Ok(Self { entries })
+		Ok(Self { entries, ignored })
 	}
 
 	pub fn into_preview(self) -> (Vec<GMAEntry>, u64) {
@@ -118,6 +191,11 @@ impl ContentManifest {
 			})
 			.collect();
 		(entries, size)
+	}
+
+	/// How many files the custom patterns leave out, besides the ones that are always left out
+	pub fn ignored(&self) -> usize {
+		self.ignored
 	}
 
 	pub(crate) fn entries(&self) -> &[ContentEntry] {
@@ -157,14 +235,42 @@ pub(super) mod tests {
 		for path in ["README.md", ".DS_Store", "addon.json"] {
 			fs::write(root.join(path), b"default ignored").unwrap();
 		}
-		let ignore = vec!["lua/skip.lua".to_owned(), "*.exe".to_owned()];
+		let ignore = vec!["lua/skip.lua".to_owned(), "*.exe".to_owned(), "*.md".to_owned()];
 		let manifest = ContentManifest::build(&root.join(""), &ignore, || false).unwrap();
 		assert_eq!(manifest.entries[0].source_path, root.join("LUA/Nested/Test.LUA"));
+		assert_eq!(manifest.ignored(), 2);
 		let (preview, size) = manifest.into_preview();
 		assert_eq!(preview.len(), 1);
 		assert_eq!(preview[0].path, "lua/nested/test.lua");
 		assert_eq!(preview[0].size, 4);
 		assert_eq!(size, 4);
+	}
+
+	#[test]
+	fn counts_the_files_each_pattern_matches() {
+		let directory = tempfile::tempdir().unwrap();
+		let root = directory.path();
+		fs::create_dir_all(root.join("Dev/Nested")).unwrap();
+		for path in ["Dev/a.txt", "Dev/Nested/b.TXT", "c.txt", "README.md"] {
+			fs::write(root.join(path), b"test").unwrap();
+		}
+		let patterns = ["dev", "*.txt", "Readme.md", "missing/*"].map(str::to_owned);
+		let counts = IgnoredCounts::read(root, &patterns).unwrap();
+		assert_eq!(counts.patterns, [2, 3, 1, 0]);
+		assert_eq!(counts.built_in.get("*.md"), Some(&1));
+		assert!(!counts.built_in.contains_key("*.psd"));
+		assert!(IgnoredCounts::read(&root.join("missing"), &patterns).is_err());
+
+		let files = IgnoredFiles::read(root, "Dev", false).unwrap();
+		assert_eq!((files.files, files.total), (vec!["dev/a.txt".to_owned(), "dev/nested/b.txt".to_owned()], 2));
+		assert_eq!(IgnoredFiles::read(root, "README.*", true).unwrap().files, ["readme.md"]);
+		// Built-in patterns don't cover folders.
+		assert_eq!(IgnoredFiles::read(root, "dev", true).unwrap().total, 0);
+		for i in 0..IgnoredFiles::LIMIT {
+			fs::write(root.join(format!("{i}.log")), b"").unwrap();
+		}
+		let files = IgnoredFiles::read(root, "*", false).unwrap();
+		assert_eq!((files.files.len(), files.total), (IgnoredFiles::LIMIT, IgnoredFiles::LIMIT + 4));
 	}
 
 	#[test]

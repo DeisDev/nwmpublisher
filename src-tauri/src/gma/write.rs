@@ -236,7 +236,7 @@ pub fn package_addon(request: PackageRequest) -> u32 {
 	std::thread::spawn(move || {
 		let (ignore, performance) = {
 			let settings = app_data!().settings.read();
-			(settings.ignore_globs.clone(), settings.performance())
+			(settings.ignore_for(&request.content_path), settings.performance())
 		};
 		match package_archive(request, ignore, performance, &transaction) {
 			Ok(path) => transaction.finished(serde_json::json!({ "path": path })),

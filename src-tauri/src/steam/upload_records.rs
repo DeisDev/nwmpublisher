@@ -145,7 +145,7 @@ pub async fn upload_changes(addon_id: PublishedFileId, content_path: PathBuf, ad
 		let directory = directory();
 		let Some(record) = load(&directory, addon_id)? else { return Ok(None) };
 		let source = dunce::canonicalize(&content_path).map_err(|error| error.to_string())?;
-		let mut ignore = app_data!().settings.read().ignore_globs.clone();
+		let mut ignore = app_data!().settings.read().ignore_for(&source);
 		ignore.extend(addon_ignore);
 		let manifest = ContentManifest::build(&source, &ignore, is_cancelled).map_err(|error| error.to_string())?;
 		let (changes, refreshed) = compare(&record, &source, &manifest, is_cancelled).map_err(|error| error.to_string())?;

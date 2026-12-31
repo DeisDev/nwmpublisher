@@ -504,7 +504,7 @@ fn pack(folder: &Path, matches: &ArgMatches) -> Result<(), String> {
 	};
 	let (ignore, performance) = {
 		let settings = app_data!().settings.read();
-		(settings.ignore_globs.clone(), settings.performance())
+		(settings.ignore_for(&folder), settings.performance())
 	};
 
 	let transaction = crate::transactions::new_publish();

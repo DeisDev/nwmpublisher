@@ -10,6 +10,7 @@
 
 	export let addonId = null;
 	export let contentPath = null;
+	export let addonIgnore = [];
 	export let active = false;
 	export let editorActive = false;
 	export let disabled = false;
@@ -42,7 +43,8 @@
 	const encoder = new TextEncoder();
 
 	$: syncSession(active, addonId, addonId ? null : contentPath);
-	$: loadHistory(active, addonId, contentPath);
+	$: ignoreKey = JSON.stringify(addonIgnore);
+	$: loadHistory(active, addonId, contentPath, ignoreKey);
 	$: bytes = encoder.encode(value).length;
 	$: invalid = bytes > changelogMaxBytes ? 'ERR_CHANGELOG_TOO_LONG' : value.includes('\0') ? 'ERR_CHANGELOG_CONTAINS_NUL' : null;
 	$: busy = loading || !!error || !!draftError || !!invalid;
@@ -138,7 +140,7 @@
 		if (!open || !path) return;
 		let next = null;
 		try {
-			next = await invoke('git_history', { contentPath: path, addonId: id });
+			next = await invoke('git_history', { contentPath: path, addonId: id, addonIgnore });
 		} catch (err) {
 			if (request === historyRequest) console.warn('Could not read the Git history:', err);
 		}

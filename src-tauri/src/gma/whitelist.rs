@@ -1,7 +1,9 @@
 // https://github.com/garrynewman/bootil/blob/beb4cec8ad29533965491b767b177dc549e62d23/src/3rdParty/globber.cpp
 // https://github.com/Facepunch/gmad/blob/master/include/AddonWhiteList.h
 
-use std::{sync::LazyLock, time::Duration};
+use rayon::prelude::*;
+use std::{
+	collections::HashMap,sync::LazyLock, time::Duration};
 
 const ADDON_WHITELIST_OFFLINE: &[&str] = &[
 	"lua/*.lua",
@@ -219,7 +221,7 @@ const WILD_BYTE: u8 = b'*';
 const QUESTION_BYTE: u8 = b'?';
 const EXCLAMATION_BYTE: u8 = b'!';
 
-fn globber(wild: &str, str: &str) -> bool {
+pub(super) fn globber(wild: &str, str: &str) -> bool {
 	let wild = wild.as_bytes();
 	let path = str.as_bytes();
 
@@ -281,19 +283,32 @@ pub fn filter_default_ignored(str: &str) -> bool {
 	true
 }
 
+/// Puts custom globs in the form archive paths have, lowercase with forward slashes, for `is_ignored`
+pub fn normalize_ignore(ignore: &[String]) -> Vec<String> {
+	ignore.iter().map(|glob| glob.trim().replace('\\', "/").trim_matches('/').to_lowercase()).collect()
+}
+
+/// Check if a path, or a folder it is in, matches a custom glob
+pub fn matches_ignore(path: &str, glob: &str) -> bool {
+	// A trailing wildcard already covers everything inside a matching folder.
+	globber(glob, path) || (!glob.ends_with('*') && path.match_indices('/').any(|(end, _)| globber(glob, &path[..end])))
+}
+
 /// Check if a path is ignored by a list of custom globs
-pub fn is_ignored(str: &str, ignore: &[String]) -> bool {
-	if ignore.is_empty() {
-		return false;
-	}
+pub fn is_ignored(path: &str, ignore: &[String]) -> bool {
+	ignore.iter().any(|glob| matches_ignore(path, glob))
+}
 
-	for glob in ignore {
-		if globber(glob, str) {
-			return true;
-		}
-	}
-
-	false
+/// How many paths each built-in glob matches, without the ones that match none
+pub fn count_default_ignored(paths: &[String]) -> HashMap<&'static str, usize> {
+	DEFAULT_IGNORE
+		.par_iter()
+		.map(|&glob| {
+			let normalized = glob.to_lowercase();
+			(glob, paths.iter().filter(|path| globber(&normalized, path)).count())
+		})
+		.filter(|(_, count)| *count > 0)
+		.collect()
 }
 
 #[test]
@@ -388,6 +403,23 @@ fn test_ignore() {
 	assert!(is_ignored("lua/hello.lua", &["lua/*.lua".to_string()]));
 	assert!(is_ignored("lua/hello.lua", &["lua/*".to_string()]));
 	assert!(!is_ignored("lol.txt", &[]));
+}
+
+#[test]
+fn custom_ignore_covers_folders_and_ignores_case() {
+	let ignore = |glob: &str| normalize_ignore(&[glob.to_string()]);
+	for (glob, path) in [
+		("README.md", "readme.md"),
+		("Steam", "steam/icon.png"),
+		("dev", "dev/nested/notes.txt"),
+		("/Source\\Maps/", "source/maps/test.vmf"),
+		("*/dev", "lua/dev/test.lua"),
+	] {
+		assert!(is_ignored(path, &ignore(glob)), "{} {}", glob, path);
+	}
+	for (glob, path) in [("dev", "developer/test.lua"), ("dev", "lua/dev/test.lua"), ("dev", "dev.lua"), ("", "lua/test.lua"), ("/", "lua/test.lua")] {
+		assert!(!is_ignored(path, &ignore(glob)), "{} {}", glob, path);
+	}
 }
 
 #[test]

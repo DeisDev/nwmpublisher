@@ -1,6 +1,9 @@
 use crate::gma::filename::resolve_gma_file_name;
 use crate::{
-	gma::{manifest::ContentManifest, GMAEntry, GMAError, GMAFile, GMAMetadata},
+	gma::{
+		manifest::{ContentManifest, IgnoredCounts, IgnoredFiles},
+		GMAEntry, GMAError, GMAFile, GMAMetadata,
+	},
 	steam::upload_records,
 	Transaction, GMOD_APP_ID,
 };
@@ -608,11 +611,29 @@ impl Steam {
 }
 
 #[tauri::command]
-/// `addon_ignore` holds the patterns for this addon, on top of the ones in Settings.
-pub fn verify_whitelist(path: PathBuf, addon_ignore: Vec<String>) -> Result<(Vec<GMAEntry>, u64), GMAError> {
-	let mut ignore = app_data!().settings.read().ignore_globs.clone();
+/// `addon_ignore` holds the patterns from addon.json, on top of the ones in Settings.
+/// Returns the files to pack, their size, and how many files custom patterns leave out.
+pub fn verify_whitelist(path: PathBuf, addon_ignore: Vec<String>) -> Result<(Vec<GMAEntry>, u64, usize), GMAError> {
+	let mut ignore = app_data!().settings.read().ignore_for(&path);
 	ignore.extend(addon_ignore);
-	ContentManifest::build(&path, &ignore, || false).map(ContentManifest::into_preview)
+	let manifest = ContentManifest::build(&path, &ignore, || false)?;
+	let ignored = manifest.ignored();
+	let (entries, size) = manifest.into_preview();
+	Ok((entries, size, ignored))
+}
+
+#[tauri::command]
+pub async fn count_ignored_files(path: PathBuf, patterns: Vec<String>) -> Result<IgnoredCounts, String> {
+	tauri::async_runtime::spawn_blocking(move || IgnoredCounts::read(&path, &patterns).map_err(|error| error.to_string()))
+		.await
+		.map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn list_ignored_files(path: PathBuf, pattern: String, built_in: bool) -> Result<IgnoredFiles, String> {
+	tauri::async_runtime::spawn_blocking(move || IgnoredFiles::read(&path, &pattern, built_in).map_err(|error| error.to_string()))
+		.await
+		.map_err(|error| error.to_string())?
 }
 
 #[derive(Clone, Copy, serde::Deserialize)]
@@ -835,7 +856,7 @@ pub(crate) fn run_publish(request: PublishRequest, transaction: &Transaction) ->
 		if transaction.aborted() {
 			return Ok(None);
 		}
-		let mut ignore = app_data!().settings.read().ignore_globs.clone();
+		let mut ignore = app_data!().settings.read().ignore_for(&content_path_src);
 		ignore.extend(extra_ignore);
 		// The preview may be stale by the time this worker starts.
 		let manifest = match ContentManifest::build(&content_path_src, &ignore, || transaction.aborted()) {

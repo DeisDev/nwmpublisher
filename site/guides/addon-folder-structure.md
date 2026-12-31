@@ -58,9 +58,13 @@ Subfolders are fine in most of these, such as `materials/models/my_model`. Gamem
 
 ## Leave files out without deleting them
 
-nwmpublisher skips common project files, such as .psd, .blend and .vmf, on its own. To skip others, open **Ignored File Patterns** when you publish and add a pattern such as `*.zip`.
+nwmpublisher skips common project files, such as .psd, .blend and .vmf, on its own. To skip others, open **Ignored File Patterns** when you publish and add a pattern such as `*.zip`, for all your addons or only this one. You can also right-click a file or folder in the list and choose what to ignore.
 
 ![The publishing window, with Ignored File Patterns at the bottom left and the addon's files on the right.](../screenshots/publish-files.webp)
+
+In a pattern, `*` stands for any text and `?` for any one character. To leave out a whole folder, add `/*` after its name, such as `source/*`.
+
+![The Ignored File Patterns window, with example patterns, a box to add your own, and the patterns in use with the number of files each one matches.](../screenshots/ignored-patterns.webp)
 
 If you use `gmad.exe`, add the patterns to `ignore` in `addon.json`:
 

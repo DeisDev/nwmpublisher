@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Make the message that asks for a GitHub star after publishing easier to read.
+- Improve ignored file patterns. Check yours before your next upload, because they may now match more files.
 
 ### Fixed
 

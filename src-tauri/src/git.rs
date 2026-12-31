@@ -177,14 +177,15 @@ fn history(directory: &Path, last_upload: Option<Revision>, ignore: &[String]) -
 
 /// None when the folder is not in a repository or Git is not available.
 #[tauri::command]
-pub async fn git_history(content_path: PathBuf, addon_id: Option<PublishedFileId>) -> Result<Option<History>, String> {
+pub async fn git_history(content_path: PathBuf, addon_id: Option<PublishedFileId>, addon_ignore: Vec<String>) -> Result<Option<History>, String> {
 	tauri::async_runtime::spawn_blocking(move || {
 		let Ok(directory) = dunce::canonicalize(&content_path) else { return Ok(None) };
 		if !in_repository(&directory) {
 			return Ok(None);
 		}
 		let last_upload = addon_id.map(upload_records::revision).transpose()?.flatten();
-		let ignore = app_data!().settings.read().ignore_globs.clone();
+		let mut ignore = app_data!().settings.read().ignore_for(&directory);
+		ignore.extend(addon_ignore);
 		Ok(history(&directory, last_upload, &ignore))
 	})
 	.await

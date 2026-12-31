@@ -16,6 +16,7 @@
 	import * as dialog from '@tauri-apps/plugin-dialog';
 	import { taskError } from '../transactions.js';
 	import { elementAtDrop } from '../settings.js';
+	import { ignoreMenu } from '../ignored-patterns.js';
 	import { TauriEvent } from '@tauri-apps/api/event';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 
@@ -30,6 +31,9 @@
 	export let fileSelect = null;
 	export let dropActive = false;
 	export let rejectedFiles = null;
+	export let editIgnored = null;
+	export let ignore = null;
+	export let ignoredCount = 0;
 
 	let browsing = {
 		dirs: Object.create(null),
@@ -45,7 +49,9 @@
 	let query = '';
 	let root;
 	let searchInput;
-	$: browsePath, query = '';
+	// Ignoring files reloads the list, which should stay in the same folder.
+	let openFolder = '';
+	$: browsePath, (query = '', openFolder = '');
 	$: words = query.toLowerCase().split(/\s+/).filter(Boolean);
 	$: searching = words.length > 0;
 	$: matches = searching ? allFiles.filter(file => words.every(word => file.path.toLowerCase().includes(word))) : [];
@@ -123,6 +129,14 @@
 		}
 
 		browsing = createDirShortcuts(entries, '');
+		if (ignore) reopenFolder();
+	}
+
+	function reopenFolder() {
+		const next = Object.entries(browsing.dirs).find(([dir, entries]) => dir !== '../' && (openFolder + '/').startsWith(entries.path + '/'));
+		if (!next) return;
+		browsing = next[1];
+		reopenFolder();
 	}
 
 	function createDirShortcuts(entries, path) {
@@ -157,11 +171,13 @@
 	function browseDirectory() {
 		const path = this.dataset.path;
 		browsing = browsing.dirs[path];
+		openFolder = browsing.path;
 	}
 
 	function goUp() {
 		if ("../" in browsing.dirs) {
 			browsing = browsing.dirs['../'];
+			openFolder = browsing.path;
 		}
 	}
 
@@ -273,7 +289,7 @@
 				</span>
 			</button>
 		{:else if rejectedFiles}
-			<RejectedFiles files={rejectedFiles}/>
+			<RejectedFiles files={rejectedFiles} {editIgnored} {ignore}/>
 		{:else if browsing.total_files === 0}
 			<div id="no-files">
 				<div>
@@ -288,7 +304,7 @@
 				<tbody>
 					{#each searching ? [] : Object.entries(browsing.dirs) as [dir, entries]}
 						{#if dir !== "../"}
-							<tr on:click={browseDirectory} data-path={dir}>
+							<tr on:click={browseDirectory} data-path={dir} use:ignoreMenu={{ path: entries.path, isFolder: true, ignore }}>
 								<td><img use:tippyFollow={$_('file_types.folder')} src="/img/silkicons/folder.png" alt=""/></td>
 								<td>
 									<button type="button" class="file-name" data-path={dir} on:click|stopPropagation={browseDirectory}>
@@ -306,7 +322,7 @@
 						{/if}
 					{/each}
 					{#each shownFiles as entry (entry.path)}
-						<tr class:selected={selectedPath === entry.path} on:click={() => (previewEntry ?? openEntry)(entry.path)}>
+						<tr class:selected={selectedPath === entry.path} use:ignoreMenu={{ path: entry.path, ignore }} on:click={() => (previewEntry ?? openEntry)(entry.path)}>
 							<td><img class="icon" use:tippyFollow={entry.typeTip} src="/img/silkicons/{entry.icon}" alt=""/></td>
 							<td><button type="button" class="file-name" on:click|stopPropagation={() => (previewEntry ?? openEntry)(entry.path)}>{#if searching && entry.folder}<span class="shortcut">{entry.folder}/</span>{/if}{entry.name}</button></td>
 							<td><span>{entry.typeTip}</span></td>
@@ -326,7 +342,7 @@
 			{#if searching}
 				{$_('file_browser_matches', { values: { count: matches.length, total: allFiles.length } })}{#if matches.length > shownFiles.length}&nbsp;&nbsp;∣&nbsp;&nbsp;{$_('items_shown', { values: { n: shownFiles.length } })}{/if}&nbsp;&nbsp;∣&nbsp;&nbsp;{$formatSize(matchedSize)}
 			{:else}
-				{browsing.total_files === 1 ? $_('items_one') : $_('items_num', { values: { n: browsing.total_files } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$_('items_shown', { values: { n: browsing.files.length + countDirs(browsing.dirs) } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$formatSize(browsing.size)}
+				<span>{browsing.total_files === 1 ? $_('items_one') : $_('items_num', { values: { n: browsing.total_files } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$_('items_shown', { values: { n: browsing.files.length + countDirs(browsing.dirs) } })}&nbsp;&nbsp;∣&nbsp;&nbsp;{$formatSize(browsing.size)}{#if ignoredCount}&nbsp;&nbsp;∣&nbsp;&nbsp;<button type="button" class="ignored" on:click={editIgnored}>{$_('ignored_patterns.ignored_count', { values: { count: ignoredCount } })}</button>{/if}</span>
 			{/if}
 		</div>
 	{/if}
@@ -335,6 +351,8 @@
 <style>
 	.file-name { display: block; width: 100%; font: inherit; text-align: start; overflow-wrap: anywhere; }
 	.file-name, .entry-action { color: inherit; background: transparent; border: 0; padding: 0; cursor: pointer; }
+	.ignored { padding: 0; border: 0; background: none; color: var(--link); font: inherit; cursor: pointer; }
+	.ignored:hover { text-decoration: underline; }
 	.entry-action { display: flex; align-items: center; padding: .2rem; border-radius: 4px; }
 	.entry-action:hover { background: var(--control); }
 	button:focus-visible { outline: 2px solid #127cff; }
