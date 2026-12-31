@@ -13,6 +13,7 @@
 	import Loading from '../components/Loading.svelte';
 	import CardSize from '../components/CardSize.svelte';
 
+	/** @type {import('../types').Visibility[]} */
 	const visibilityOptions = ['public', 'friends_only', 'private', 'unlisted'];
 	const sortOptions = ['updated_desc', 'updated_asc', 'subscribers_desc', 'subscribers_asc', 'created_desc', 'created_asc', 'title_asc', 'title_desc'];
 	let visibility = [...AppSettings.my_workshop_visibility];
@@ -37,7 +38,7 @@
 	$: visibleAddons = selectAddons(addons, visibility, sort, query);
 	// A new `next` starts the list over, so a deleted addon must not create one.
 	$: next = createNext(visibility, sort, query, listLoad);
-	const createNext = () => () => Promise.resolve([visibleAddons.length, visibleAddons]);
+	const createNext = (/** @type {unknown[]} */ ...inputs) => () => Promise.resolve([visibleAddons.length, visibleAddons]);
 
 	function selectAddons(items, selectedVisibility, selectedSort, search) {
 		const words = search.toLowerCase().split(/\s+/).filter(Boolean);

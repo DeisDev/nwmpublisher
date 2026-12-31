@@ -363,6 +363,7 @@
 			];
 		}
 		const subscribed = $subscribedIds.has(String(item.id));
+		/** @type {import('../types').MenuItem[]} */
 		const menu = [
 			{ icon: Eye, label: $_('open'), click: () => openItem(String(item.id), item.title) },
 			{ icon: ScanEye, label: $_('browse_quick_look'), click: () => quickLook = item },

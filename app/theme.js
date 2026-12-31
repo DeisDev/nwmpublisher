@@ -1,6 +1,7 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+/** @type {import('./types').Settings['theme']} */
 let preference = 'system';
 
 function updateTheme() {

@@ -32,7 +32,7 @@ export function tippy(node, content) {
 };
 
 export function tippySticky(node, content) {
-	const instance = tippyJS(node, { content, sticky: 'reference', plugins: [sticky] });
+	const instance = tippyJS(/** @type {Element} */ (node), { content, sticky: 'reference', plugins: [sticky] });
 	return {
 		update: value => instance.setContent(value),
 		destroy: () => instance.destroy(),

@@ -112,7 +112,7 @@
 						} else if (srcPath) {
 							Steam.getAddon(srcPath).then(gma => {
 								if (gma?.installed?.title) {
-									if (gma.installed.ws_id && !job.ws_id) job.ws_id = gma.installed.ws_id;
+									if (gma.installed.id && !job.ws_id) job.ws_id = gma.installed.id;
 									job.fileName = gma.installed.title;
 									extractingJobs = extractingJobs;
 								}
@@ -147,6 +147,7 @@
 
 	const RE_DELIMETERS = /(?:, *|\n+|\t+| +)/g;
 	const RE_WORKSHOP_ID = /^(\d+)|(?:https?:\/\/(?:www\.)?steamcommunity\.com\/(?:sharedfiles\/filedetails|workshop(?:\/filedetails)?)(?:\/?.*(?:\?|&)id=(\d+)(?=$|&)|\/(\d+)$))/gmi;
+	/** @this {HTMLInputElement} */
 	function parseInput(e) {
 		let input = this.value;
 		if (e.clipboardData) {
@@ -320,7 +321,7 @@
 				<CloudDownload class="icon" size="2rem"/>
 				{$_('downloading')}
 				{#if downloadingWorkers > 0}
-					<img src="/img/dog.gif" class="working"/>
+					<img src="/img/dog.gif" class="working" alt=""/>
 				{/if}
 			</h2>
 			<div class="table hide-scroll">
@@ -339,7 +340,7 @@
 							<tr class="idle">
 								<td colspan="5">
 									<div>
-										<div><img src="/img/dog_sleep.gif"/></div>
+										<div><img src="/img/dog_sleep.gif" alt=""/></div>
 										<div>{$_('waiting')}</div>
 										<a href="https://steamcommunity.com/app/4000/workshop/" target="_blank"><div class="btn">{$_('open_workshop')}</div></a>
 									</div>
@@ -375,7 +376,7 @@
 				<FolderAdd class="icon" size="2rem"/>
 				{$_('extracting')}
 				{#if extractingWorkers > 0}
-					<img src="/img/dog.gif" class="working"/>
+					<img src="/img/dog.gif" class="working" alt=""/>
 				{/if}
 			</h2>
 			<div class="table hide-scroll">
@@ -391,10 +392,10 @@
 					</thead>
 					<tbody>
 						{#if extractingJobs.length === 0}
-							<tr class="idle" rowspan="2">
+							<tr class="idle">
 								<td colspan="5">
 									<div>
-										<div><img src="/img/dog_sleep.gif"/></div>
+										<div><img src="/img/dog_sleep.gif" alt=""/></div>
 										<div>{$_('waiting')}</div>
 										<div class="tip">{$_('extraction_tip')}</div>
 										<button type="button" class="btn" on:click={openDestination}>{$_('set_destination')}</button>

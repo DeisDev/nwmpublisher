@@ -34,6 +34,7 @@
 	import PreviewGMA from '../components/PreviewGMA.svelte';
 	import DestinationSelect from '../components/DestinationSelect.svelte';
 
+	/** @type {import('../types').AddonType[]} */
 	const typeOptions = ['gamemode', 'map', 'weapon', 'vehicle', 'npc', 'entity', 'tool', 'effects', 'model', 'ServerContent', 'other'];
 	const sortOptions = ['modified', 'installed', 'name', 'size', 'type'];
 	const MAX_LOCATIONS = 10;

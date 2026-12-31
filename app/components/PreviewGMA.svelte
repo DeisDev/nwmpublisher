@@ -222,7 +222,7 @@
 				<div id="preview-panel-details" class="preview-panel details-panel" role="tabpanel" aria-labelledby="preview-tab-details" tabindex="0" hidden={activeTab !== 'details'}>
 					<div id="addon">
 						{#key $promises}
-						<Addon previewing={true} workshopData={$promises[0]} installedData={$promises[1]} fallbackName={gma ? (gma.name ?? gma.extracted_name) : null}>
+						<Addon previewing={true} workshopData={$promises[0]} installedData={$promises[1]} fallbackName={gma ? (gma.title || gma.extractedName) : null}>
 						<div class="addon-metadata">
 						{#if workshop}
 							<div id="tags">
@@ -272,8 +272,8 @@
 										<tr>
 											<th>{$_('author')}</th>
 											<td>
-												<a target="_blank" class="nostyle" href="https://steamcommunity.com/profiles/{workshop.owner.steamid64}">
-													<img id="avatar" src="data:image/png;base64,{workshop.owner.avatar}"/>
+												<a target="_blank" class="nostyle" href="https://steamcommunity.com/profiles/{workshop.owner.steamid}">
+													<img id="avatar" src={workshop.owner.avatar ? `data:image/png;base64,${workshop.owner.avatar}` : '/img/steam_anonymous.jpg'} alt=""/>
 													<span>{workshop.owner.name}</span>
 												</a>
 											</td>
@@ -285,23 +285,23 @@
 												{#await Steam.getSteamUser(workshop.steamid64)}
 													<div id="author-loading">
 														<a target="_blank" class="nostyle" href="https://steamcommunity.com/profiles/{workshop.steamid64}">
-															<img id="avatar" src="/img/steam_anonymous.jpg"/>
+															<img id="avatar" src="/img/steam_anonymous.jpg" alt=""/>
 															{new SteamID(workshop.steamid64).getSteam2RenderedID(true)}
 														</a>
 													</div>
 												{:then owner}
 													<a target="_blank" class="nostyle" href="https://steamcommunity.com/profiles/{workshop.steamid64}">
-														<img id="avatar" src="data:image/png;base64,{owner.avatar}"/>
+														<img id="avatar" src={owner.avatar ? `data:image/png;base64,${owner.avatar}` : '/img/steam_anonymous.jpg'} alt=""/>
 														<span>{owner.name}</span>
 													</a>
 												{:catch}
 													<div id="author-loading">
 														<a target="_blank" class="nostyle" href="https://steamcommunity.com/profiles/{workshop.steamid64}">
-															<img id="avatar" src="/img/steam_anonymous.jpg"/>
+															<img id="avatar" src="/img/steam_anonymous.jpg" alt=""/>
 															{new SteamID(workshop.steamid64).getSteam2RenderedID(true)}
 														</a>
 													</div>
-													&nbsp;<Dead inline="true"/>
+													&nbsp;<Dead inline/>
 												{/await}
 											</td>
 										</tr>

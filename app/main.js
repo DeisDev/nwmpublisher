@@ -51,7 +51,8 @@ window.updateCustomColor = function(name, colorInt) {
 
 if (import.meta.env.PROD) {
 	document.addEventListener('contextmenu', e => {
-		if (!e.target.closest('input, textarea') && !e.target.isContentEditable) e.preventDefault();
+		const target = /** @type {HTMLElement} */ (e.target);
+		if (!target.closest('input, textarea') && !target.isContentEditable) e.preventDefault();
 	});
 }
 

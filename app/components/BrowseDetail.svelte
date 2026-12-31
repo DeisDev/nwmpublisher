@@ -65,7 +65,7 @@
 	$: memberOf = id ? $collections.items.filter(item => item.fields.items.includes(id)) : [];
 	$: missingRequired = details ? details.dependencies.filter(entry => entry.status === 'available' && !$subscribedIds.has(entry.id)).map(entry => entry.id) : [];
 	$: changing = !!$browseJob || !!$quickBusy;
-	$: loadNeededBy(id, $subscribedIds);
+	$: $subscribedIds, loadNeededBy(id);
 
 	async function load(reference) {
 		loading = true;

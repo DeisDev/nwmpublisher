@@ -27,6 +27,7 @@
 	import { playSound } from '../sounds';
 	import { taskError, taskMessage } from '../transactions.js';
 
+	/** @type {import('../types').Visibility[]} */
 	const visibilityOptions = ['public', 'friends_only', 'private', 'unlisted'];
 	const sortOptions = ['updated_desc', 'updated_asc', 'created_desc', 'created_asc', 'title_asc', 'title_desc', 'items_desc', 'items_asc', 'visitors_desc', 'visitors_asc'];
 	let visibility = [...AppSettings.collections_visibility];

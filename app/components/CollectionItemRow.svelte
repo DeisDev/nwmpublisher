@@ -7,6 +7,7 @@
 	import PreviewImage from './PreviewImage.svelte';
 
 	export let id;
+	/** @type {import('../types').CollectionEntry | null} */
 	export let entry = null;
 	export let pending = false;
 	export let selected = false;

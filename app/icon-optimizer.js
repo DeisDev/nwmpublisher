@@ -122,10 +122,13 @@ async function fitGif(bytes, width, height, options, limit, density, lossless, s
 	const high = Math.max(floor, Math.min(cap, estimate));
 	const likely = density * width * height * (cap / longest) ** 2 <= limit;
 	let edges = likely ? [cap] : ladder(high, Math.max(floor, Math.floor(high / 2)), workers);
-	let best, output, upper;
+	let best, upper;
+	/** @type {Blob | undefined} */
+	let output;
 	let refined = false;
 	while (edges.length) {
 		progress(edges[0]);
+		/** @type {{ edge: number, lossless?: boolean }[]} */
 		const candidates = edges.map(edge => ({ edge }));
 		if (lossless && edges[0] === cap && bytes.byteLength <= 2 * limit) candidates.unshift({ edge: longest, lossless });
 		const round = await largestFit(candidates, encode, limit, signal);

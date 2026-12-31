@@ -76,8 +76,7 @@
 
 <svelte:window on:pointerdown={dismiss}/>
 
-<!-- svelte-ignore a11y-no-static-element-interactions -->
-<div class="toolbar-menu" bind:this={root} on:keydown={onKeydown} on:focusout={onFocusout}>
+<div class="toolbar-menu" role="presentation" bind:this={root} on:keydown={onKeydown} on:focusout={onFocusout}>
 	<button type="button" class="tool" class:open title={iconOnly ? label : undefined} aria-label={iconOnly ? label : undefined} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} {disabled} bind:this={trigger} on:click={() => open ? open = false : show()}>
 		{#if !iconOnly}{label}{/if}<ChevronDown size=".85rem" aria-hidden="true"/>
 	</button>

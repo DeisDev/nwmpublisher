@@ -45,6 +45,7 @@
 	export let help = '';
 	export let size = '';
 	export let active = true;
+	/** @type {string | number} */
 	export let historyKey = 0;
 	export let convertPaste = null;
 	export let importLabel = '';
@@ -202,7 +203,7 @@
 		const walker = document.createTreeWalker(highlight, NodeFilter.SHOW_TEXT);
 		let offset = completion.end;
 		let node;
-		while ((node = walker.nextNode())) {
+		while ((node = /** @type {Text | null} */ (walker.nextNode()))) {
 			if (offset <= node.length) break;
 			offset -= node.length;
 		}
@@ -659,10 +660,14 @@
 					</div>
 				{/if}
 			</div>
+			<!-- A focusable separator is the ARIA window splitter pattern, which the check doesn't know. -->
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex a11y_no_noninteractive_element_interactions -->
 			<div class="splitter" class:resizing={!!resizing} bind:this={splitter} role="separator" tabindex="0" aria-label={$_('bbcode.resize')} title={$_('bbcode.resize_help')}
 				aria-controls={`${id}-input-pane`} aria-orientation={horizontal ? 'vertical' : 'horizontal'} aria-valuenow={Math.round(split * 100)} aria-valuemin="10" aria-valuemax="90"
 				on:pointerdown={startResize} on:pointermove={resize} on:lostpointercapture={endResize} on:click={resetSplit} on:keydown={resizeKey}></div>
 			<div class="preview-pane">
+				<!-- Keyboard users need the focus to scroll the preview. -->
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 				<div class="preview select" class:steam-colors={$settings.bbcode_steam_colors} role="region" aria-label={$_('bbcode.preview')} tabindex="0">
 					<div class="preview-content" class:changelog={changelog && value}>{#if value && showPreview}<BBCode {value} widgets={active} sourceMap={true} steam={true}/>{:else}<span class="empty">{$_('bbcode.preview_empty')}</span>{/if}</div>
 				</div>

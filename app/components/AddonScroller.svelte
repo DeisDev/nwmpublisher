@@ -16,6 +16,7 @@
 	export let onNewAddonClick = null;
 	export let selection = null;
 	export let label = null;
+	/** @type {((addon: import('../types').Addon) => import('../types').MenuItem[]) | null} */
 	export let contextItems = null;
 	export let onSelectAll = null;
 	export let onDelete = null;
@@ -23,7 +24,9 @@
 	export let total = 0;
 	export let view = 'grid';
 	export let columns = [];
+	/** @type {((column: string) => string) | null} */
 	export let columnLabel = null;
+	/** @type {((addon: import('../types').Addon) => Record<string, unknown>) | null} */
 	export let extra = null;
 	export let more = null;
 	export let quickSubscribe = false;
@@ -160,7 +163,8 @@
 		const index = path == null ? -1 : addons.findIndex(addon => key(addon) === path);
 		return index < 0 ? -1 : index + lead;
 	}
-	$: focusIndex = (addons, lead, Math.max(indexOf(focusKey), 0));
+	let focusIndex = 0;
+	$: addons, lead, (focusIndex = Math.max(indexOf(focusKey), 0));
 	$: selecting = !!$selection?.active;
 	$: selected = $selection?.items;
 	$: if (!selecting) anchorKey = null;

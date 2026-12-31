@@ -3,7 +3,7 @@ function textAnchors(element, start, origin) {
 	const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
 	const range = document.createRange();
 	let node;
-	while ((node = walker.nextNode())) {
+	while ((node = /** @type {Text | null} */ (walker.nextNode()))) {
 		range.selectNodeContents(node);
 		const rects = Array.from(range.getClientRects());
 		let offset = 0;
@@ -47,12 +47,12 @@ function scrollAnchors(input, highlight, preview) {
 	const range = document.createRange();
 	const sourceOrigin = highlight.getBoundingClientRect().top - highlight.scrollTop;
 	const anchors = [[0, 0]];
-	let text = walker.nextNode();
+	let text = /** @type {Text | null} */ (walker.nextNode());
 	let offset = 0;
 	for (const point of points) {
 		while (text && offset + text.length <= point.offset) {
 			offset += text.length;
-			text = walker.nextNode();
+			text = /** @type {Text | null} */ (walker.nextNode());
 		}
 		if (!text) break;
 		const index = point.offset - offset;

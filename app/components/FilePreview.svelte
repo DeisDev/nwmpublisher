@@ -23,7 +23,7 @@
 	$: isText = preview && ['lua', 'text'].includes(preview.kind);
 	$: source = isText ? preview.data.replace(/\r\n?/g, '\n') : '';
 	$: tokens = preview?.kind === 'lua' ? highlightLua(source) : [{ text: source, kind: '' }];
-	$: numbers = new Intl.NumberFormat($locale, { useGrouping: false });
+	$: numbers = new Intl.NumberFormat($locale === 'kr' ? 'ko' : ($locale ?? 'en'), { useGrouping: false });
 	$: lineNumbers = source.split('\n').map((_, index) => numbers.format(index + 1)).join('\n');
 
 	function release() {

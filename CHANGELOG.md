@@ -43,6 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fix author names in Browse sometimes taking 10 seconds to appear.
 - Fix the Addon Size Analyzer shifting and showing scrollbars when you hover over addons near the window edge.
 - Fix the app freezing after you save an addon's Workshop settings.
+- Fix the author link in an addon's details.
+- Fix the sidebar pages not being reachable with the keyboard.
+- Fix language names not being translated in Korean when you translate a description.
 - Fix the publish window closing when you cancel choosing an icon.
 - Fix the app forgetting a published addon's folder if you didn't upload or the folder was missing.
 

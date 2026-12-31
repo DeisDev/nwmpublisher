@@ -45,6 +45,7 @@
 	$: publisherPresence.set($preparePublish ? ($updatingAddon ? 'editing_addon' : 'preparing_addon') : null);
 	onDestroy(() => publisherPresence.set(null));
 
+	/** @type {import('svelte/store').Writable<import('../types').WorkshopItem | null>} */
 	export let updatingAddon = null;
 	export let preparePublish;
 	const dispatch = createEventDispatcher();
@@ -1160,7 +1161,7 @@
 	.workspace-tabs button.invalid {
 		color: var(--text-error);
 	}
-	.workspace-tabs button:focus-visible, summary:focus-visible, .workspace-panel:focus-visible {
+	.workspace-tabs button:focus-visible, .workspace-panel:focus-visible {
 		outline: 2px solid #127cff;
 		outline-offset: -2px;
 	}

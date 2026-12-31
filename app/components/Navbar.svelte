@@ -64,13 +64,13 @@
 
 <nav>
 	{#await steamUser}
-		<img src="/img/steam_anonymous.jpg" id="avatar"/>
+		<img src="/img/steam_anonymous.jpg" id="avatar" alt=""/>
 		<span id="greeting">{$_('loading')}</span>
 	{:then [name, avatar]}
-		<img src="data:image/png;base64,{avatar}" id="avatar"/>
+		<img src={avatar ? `data:image/png;base64,${avatar}` : '/img/steam_anonymous.jpg'} id="avatar" alt=""/>
 		<span id="greeting">{$_('greetings.' + timeOfDay, { values: { name } })}</span>
 	{:catch}
-		<img src="/img/steam_anonymous.jpg" id="avatar"/>
+		<img src="/img/steam_anonymous.jpg" id="avatar" alt=""/>
 		<span id="greeting">{$_('greetings.' + timeOfDay + '.anon')}</span>
 	{/await}
 

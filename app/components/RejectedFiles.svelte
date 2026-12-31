@@ -8,6 +8,7 @@
 	// The app lists at most nine files, then "...".
 	export let files;
 	export let editIgnored = null;
+	/** @type {((pattern: string) => unknown) | null} */
 	export let ignore = null;
 
 	const guide = 'https://nwmpublisher.catsniffer.com/guides/addon-folder-structure/';

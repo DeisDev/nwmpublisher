@@ -9,6 +9,8 @@ import { playSound } from './sounds.js';
 const PROBLEMS_SHOWN = 10;
 
 export const deleteRequest = writable(null);
+/** The removal in progress, or null.
+ * @type {import('svelte/store').Writable<{ unsubscribe: boolean, completed: number, total: number } | null>} */
 export const removalJob = writable(null);
 export const removedPaths = writable([]);
 
@@ -48,7 +50,7 @@ async function runRemoval(unsubscribe, paths, options) {
 	if (get(removalJob)) throw { key: 'addon_removal_busy' };
 	const current = ++job;
 	removalJob.set({ unsubscribe, completed: 0, total: paths.length });
-	const onProgress = new Channel(progress => {
+	const onProgress = new Channel((/** @type {{ completed: number, total: number }} */ progress) => {
 		if (current === job) removalJob.update(state => state && { ...state, ...progress });
 	});
 	try {

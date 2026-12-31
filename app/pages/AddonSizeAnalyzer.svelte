@@ -262,6 +262,7 @@
 
 	// Items too small to see are shown as one tile; they arrive sorted, so they are the tail of the list.
 	function groupSmallItems(items, area, totalSize) {
+		/** @type {{ size: number, item?: object, group?: object[] }[]} */
 		const entries = [];
 		const small = [];
 		const threshold = area > 0 && totalSize > 0 ? (MIN_TILE_AREA * totalSize) / area : 0;
@@ -509,7 +510,7 @@
 	function redrawText() {
 		if (tiles.length) drawAddons();
 	}
-	$: redrawText($locale, $formatSize);
+	$: $locale, $formatSize, redrawText();
 
 	function redrawAddon(id) {
 		const tile = tilesById.get(id);
@@ -636,7 +637,7 @@
 			if (tile.dimmed === tileMatches(tile, words)) drawTile(tile, words);
 		}
 	}
-	$: updateSearch(query, analysis);
+	$: analysis, updateSearch(query);
 
 	function findTileAt(offsetX, offsetY) {
 		for (const tile of tiles) {

@@ -351,6 +351,8 @@ export function markdownToBBCode(source) {
 	});
 
 	const blocks = [];
+	/** The list or paragraph the next line can continue.
+	 * @type {{ type: string, lines?: string[], items?: { indent: number, tag: string, text: string }[], blank?: boolean } | null} */
 	let block = null;
 	for (let index = 0; index < lines.length; index++) {
 		const line = lines[index];

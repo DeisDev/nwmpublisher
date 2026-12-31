@@ -109,10 +109,6 @@ class Steam {
 		return this.Workshop[id];
 	}
 
-	async lockWorkshopAddons(lock) {
-		await invoke("lock_fetch_workshop_items", { lock });
-	}
-
 	getSteamUser(steamid64) {
 		if (this.SteamUsers[steamid64] == null) {
 			this.SteamUsers[steamid64] = new DeferredPromise(invoke("get_steam_user", { steamid64 }));

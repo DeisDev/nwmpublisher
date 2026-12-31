@@ -5,7 +5,7 @@ import en from '../i18n/en.json';
 window.APP_LANGUAGES = __NWMPUBLISHER_APP_LANGUAGES__;
 
 // English is the fallback, so it is always there. The others are loaded when used, which keeps startup quick.
-const loaders = import.meta.glob(['../i18n/*.json', '!../i18n/en.json'], { import: 'default' });
+const loaders = /** @type {Record<string, () => Promise<typeof en>>} */ (import.meta.glob(['../i18n/*.json', '!../i18n/en.json'], { import: 'default' }));
 addMessages('en', en);
 init({ fallbackLocale: 'en', initialLocale: 'en' });
 

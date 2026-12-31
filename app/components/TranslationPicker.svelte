@@ -37,8 +37,9 @@
 	invoke('workshop_languages').then(list => languages = list, err => languagesError = err);
 
 	$: syncSession(active, addonId, addonId ? null : contentPath);
-	$: names = new Intl.DisplayNames([$locale ?? 'en'], { type: 'language' });
-	$: options = languages.map(([code, tag]) => ({ code, name: names.of(tag) })).sort((a, b) => a.name.localeCompare(b.name, $locale ?? 'en'));
+	$: nameLocale = $locale === 'kr' ? 'ko' : ($locale ?? 'en');
+	$: names = new Intl.DisplayNames([nameLocale], { type: 'language' });
+	$: options = languages.map(([code, tag]) => ({ code, name: names.of(tag) })).sort((a, b) => a.name.localeCompare(b.name, nameLocale));
 	$: languageName = options.find(option => option.code === language)?.name ?? '';
 	$: current = language ? drafts[language] ?? loaded[language] ?? null : null;
 	$: titleError = current && titleProblem(current.title);

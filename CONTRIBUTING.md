@@ -27,6 +27,7 @@ node src-tauri/copySharedLibs.js
 | Task | Directory | Command |
 | --- | --- | --- |
 | Run the desktop app | root | `npm run tauri -- dev` |
+| Check the frontend | root | `npm run check` |
 | Build the frontend | root | `npm run build` |
 | Run the website | root | `npm run dev:site` |
 | Build the website | root | `npm run build:site` |

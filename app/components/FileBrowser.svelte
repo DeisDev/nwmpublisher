@@ -22,6 +22,7 @@
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 
 	export let browsePath;
+	/** @type {import('svelte/store').Readable<{ path: string, size: number }[]> | null} */
 	export let entriesList = null;
 	export let openEntry;
 	export let previewEntry = null;
@@ -366,7 +367,7 @@
 	button:focus-visible { outline: 2px solid #127cff; }
 	#entries > table tr.selected { background: var(--control); }
 
-	#entries > table th, #entries > table td, #entries > table td > span, #entries > table td > img {
+	#entries > table td, #entries > table td > span, #entries > table td > img {
 		vertical-align: middle;
 	}
 	#entries > table tr {
@@ -482,10 +483,6 @@
 		flex: 1;
 		white-space: nowrap;
 		width: 0;
-		-ms-scroll-translation: vertical-to-horizontal;
-		-webkit-scroll-translation: vertical-to-horizontal;
-		-moz-scroll-translation: vertical-to-horizontal;
-		scroll-translation: vertical-to-horizontal;
 	}
 	#ribbon {
 		position: relative;

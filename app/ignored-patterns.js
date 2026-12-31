@@ -8,6 +8,7 @@ import { saveSettings } from './settings.js';
 import { taskError } from './transactions.js';
 import { registerContext } from './components/ContextMenu.svelte';
 
+/** @type {Promise<unknown>} */
 let queue = Promise.resolve();
 
 /** Saves the patterns `change` returns for the saved ones. Queued, so quick changes can't undo each other. */

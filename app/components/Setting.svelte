@@ -19,6 +19,7 @@
 	export let min = null;
 	export let max = null;
 	export let step = 1;
+	/** @type {(value: number) => string} */
 	export let format = String;
 
 	let shown = value;
@@ -66,6 +67,7 @@
 		});
 	}
 
+	/** @this {HTMLInputElement | HTMLSelectElement} */
 	async function change() {
 		if (this.value === prevVal) return;
 		if (type === 'number' && !this.checkValidity()) {

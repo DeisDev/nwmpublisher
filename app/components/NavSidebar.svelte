@@ -1,5 +1,6 @@
 <script context="module">
 
+	/** @type {{ name: import('../types').StartPage, component: import('svelte').Component, persist?: boolean, background?: boolean, created?: boolean, jobs?: import('svelte/store').Readable<number>, count?: import('svelte/store').Readable<number | null> }[]} */
 	const pagesManifest = [
 		{
 			name: 'my_workshop',

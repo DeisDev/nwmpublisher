@@ -16,12 +16,14 @@
 	export let newAddon = false;
 	export let workshopData = null;
 	export let installedData = null;
+	/** @type {((event: MouseEvent, workshop: Promise<import('../types').WorkshopItem> | null, installed: Promise<import('../types').GmaFile> | null) => unknown) | null} */
 	export let onClick = null;
 	export let previewing = false;
 	export let fallbackName = null;
 	export let selectable = false;
 	export let selecting = false;
 	export let selected = false;
+	/** @type {(() => import('../types').MenuItem[]) | null} */
 	export let contextItems = null;
 	export let badge = null;
 	export let details = false;
@@ -69,20 +71,20 @@
 	let addonPreviewFailed = false;
 </script>
 
-<main class="addon" class:previewing={previewing} class:selecting class:selected on:click={e => onClick?.(e, workshop, installed)} bind:this={addonElement} data-preview-host>
+<div class="addon" class:previewing={previewing} class:selecting class:selected role="presentation" on:click={e => onClick?.(e, workshop, installed)} bind:this={addonElement} data-preview-host>
 	<div id="card">
 		<div id="stats">
 			{#if newAddon}
 				<span id="subscriptions">
-					<img src="/img/download.png"/>
+					<img src="/img/download.png" alt=""/>
 					0
 					&nbsp;
 				</span>
-				<img use:tippyFollow={'0.00%'} id="score" src="/img/0-star.png"/>
+				<img use:tippyFollow={'0.00%'} id="score" src="/img/0-star.png" alt=""/>
 			{:else}
 				{#await workshop}
-					<span id="subscriptions" class="unknown"><img src="/img/download.png"/></span>
-					<img id="score" class="unknown" src="/img/0-star.png"/>
+					<span id="subscriptions" class="unknown"><img src="/img/download.png" alt=""/></span>
+					<img id="score" class="unknown" src="/img/0-star.png" alt=""/>
 				{:then workshop}
 					{#if workshop.subscriptions == null && workshop.views != null}
 						<span id="subscriptions" use:tippyFollow={$_('workshop_stat_views')}>
@@ -92,19 +94,19 @@
 						</span>
 					{:else}
 						<span id="subscriptions" class:unknown={workshop.subscriptions == null}>
-							<img src="/img/download.png"/>
+							<img src="/img/download.png" alt=""/>
 							{workshop.subscriptions ?? ''}
 							&nbsp;
 						</span>
 					{/if}
 					{#if workshop.dead}
-						<img id="score" class="unknown" src="/img/0-star.png"/>
+						<img id="score" class="unknown" src="/img/0-star.png" alt=""/>
 					{:else}
-						<img use:tippyFollow={(Math.round((((workshop.score ?? 0) * 100) + Number.EPSILON) * 100) / 100) + '%'} id="score" src="/img/{Math.round(((workshop.score ?? 0) * 10) / 2)}-star.png"/>
+						<img use:tippyFollow={(Math.round((((workshop.score ?? 0) * 100) + Number.EPSILON) * 100) / 100) + '%'} id="score" src="/img/{Math.round(((workshop.score ?? 0) * 10) / 2)}-star.png" alt=""/>
 					{/if}
 				{:catch}
-					<span id="subscriptions" class="unknown"><img src="/img/download.png"/></span>
-					<img id="score" class="unknown" src="/img/0-star.png"/>
+					<span id="subscriptions" class="unknown"><img src="/img/download.png" alt=""/></span>
+					<img id="score" class="unknown" src="/img/0-star.png" alt=""/>
 				{/await}
 			{/if}
 			{#if selectable}
@@ -142,7 +144,7 @@
 				{#await installed}
 					<div id="title" class="select">{fallbackName ?? '¯\\_(ツ)_/¯'}</div>
 				{:then installed}
-					<div id="title" class="select">{installed.name ?? installed.extractedName}</div>
+					<div id="title" class="select">{installed.title || installed.extractedName}</div>
 				{:catch}
 					<div id="title" class="select">{fallbackName ?? '¯\\_(ツ)_/¯'}</div>
 				{/await}
@@ -153,7 +155,7 @@
 				{#await installed}
 					<div id="title" class="select">{fallbackName ?? '¯\\_(ツ)_/¯'}</div>
 				{:then installed}
-					<div id="title" class="select">{installed.name ?? installed.extractedName}</div>
+					<div id="title" class="select">{installed.title || installed.extractedName}</div>
 				{:catch}
 					<div id="title" class="select">{fallbackName ?? '¯\\_(ツ)_/¯'}</div>
 				{/await}
@@ -161,37 +163,37 @@
 		{/if}
 		{#if previewing}<div class="summary"><slot/></div>{/if}
 	</div>
-</main>
+</div>
 
 <style>
-	main {
+	.addon {
 		display: flex;
 		flex-direction: column;
 		height: 100%;
 	}
-	main:not(.previewing) #card {
+	.addon:not(.previewing) #card {
 		padding: .8rem;
 		transition: background-color .1s, box-shadow .1s;
 	}
-	main:not(.previewing) {
+	.addon:not(.previewing) {
 		cursor: pointer;
 	}
-	main:not(.previewing):hover #card {
+	.addon:not(.previewing):hover #card {
 		background-color: var(--bg-card);
 		box-shadow: 0px 0px 4px rgb(0 0 0 / 40%);
 	}
-	main #title {
+	.addon #title {
 		margin-top: .8rem;
 		flex: 1;
 		text-align: center;
 	}
-	main .details {
+	.addon .details {
 		margin-top: .3rem;
 		text-align: center;
 		color: var(--text-muted);
 		font-size: .8rem;
 	}
-	main .badge {
+	.addon .badge {
 		position: absolute;
 		top: .4rem;
 		inset-inline-end: .4rem;
@@ -202,7 +204,7 @@
 		font-size: .75rem;
 		box-shadow: 0 0 3px rgb(0 0 0 / 60%);
 	}
-	main #stats {
+	.addon #stats {
 		position: relative;
 		display: flex;
 		flex-direction: row;
@@ -227,46 +229,46 @@
 		opacity: 0;
 		transition: opacity .1s, background-color .1s;
 	}
-	main:hover .select-toggle, main.selecting .select-toggle, :global(:focus-visible) > main .select-toggle {
+	.addon:hover .select-toggle, .addon.selecting .select-toggle, :global(:focus-visible) > .addon .select-toggle {
 		opacity: 1;
 	}
-	main.selected:not(.previewing) #card, main.selected:not(.previewing):hover #card {
+	.addon.selected:not(.previewing) #card, .addon.selected:not(.previewing):hover #card {
 		background-color: hsl(var(--neutral-custom), var(--neutral-custom-l), .18);
 		box-shadow: inset 0 0 0 2px var(--neutral);
 	}
-	main.selected .select-toggle {
+	.addon.selected .select-toggle {
 		border-color: var(--neutral);
 		background-color: var(--neutral);
 		color: #fff;
 	}
-	main.selecting :global(.select) {
+	.addon.selecting :global(.select) {
 		user-select: none;
 	}
-	main #stats * {
+	.addon #stats * {
 		vertical-align: middle;
 	}
-	main #subscriptions {
+	.addon #subscriptions {
 		flex: 1;
 		display: flex;
 		align-items: center;
 		gap: .2rem;
 		white-space: nowrap;
 	}
-	main #score {
+	.addon #score {
 		display: block;
 		min-width: 0;
 	}
-	main #stats .unknown {
+	.addon #stats .unknown {
 		visibility: hidden;
 	}
-	main #subscriptions img, main #subscriptions :global(svg) {
+	.addon #subscriptions img, .addon #subscriptions :global(svg) {
 		display: block;
 		flex-shrink: 0;
 	}
-	main #subscriptions :global(svg) {
+	.addon #subscriptions :global(svg) {
 		color: var(--text-muted);
 	}
-	main #preview {
+	.addon #preview {
 		position: relative;
 		width: 100%;
 		flex: 0;
@@ -276,11 +278,11 @@
 		aspect-ratio: 1;
 		overflow: hidden;
 	}
-	main #preview.loading > :global(.preview-image) {
+	.addon #preview.loading > :global(.preview-image) {
 		position: absolute;
 		opacity: 0;
 	}
-	main #preview.dead > :global(svg), main #preview.loading > :global(svg), main #preview.new > :global(svg) {
+	.addon #preview.dead > :global(svg), .addon #preview.loading > :global(svg), .addon #preview.new > :global(svg) {
 		position: absolute;
 		margin: auto;
 		left: 0;
@@ -288,30 +290,30 @@
 		right: 0;
 		bottom: 0;
 	}
-	main #preview.dead > :global(svg), main #preview.loading > :global(svg) {
+	.addon #preview.dead > :global(svg), .addon #preview.loading > :global(svg) {
 		color: var(--preview-icon);
 	}
-	main #preview.new > :global(svg) {
+	.addon #preview.new > :global(svg) {
 		color: var(--preview-icon-new);
 		transition: color .1s;
 	}
-	main:hover #preview.new > :global(svg) {
+	.addon:hover #preview.new > :global(svg) {
 		color: var(--text);
 	}
-	main.previewing #card {
+	.addon.previewing #card {
 		display: grid;
 		grid-template-columns: 8rem minmax(0, 1fr);
 		grid-template-rows: auto auto 1fr;
 		gap: .6rem 1.5rem;
 		align-items: start;
 	}
-	main.previewing #preview {
+	.addon.previewing #preview {
 		grid-column: 1;
 		grid-row: 1 / 4;
 		margin: 0;
 		border-radius: 4px;
 	}
-	main.previewing #title {
+	.addon.previewing #title {
 		grid-column: 2;
 		grid-row: 1;
 		margin: 0;
@@ -321,16 +323,16 @@
 		text-align: start;
 		overflow-wrap: anywhere;
 	}
-	main.previewing .summary { grid-column: 2; grid-row: 2; min-width: 0; }
-	main.previewing #stats { grid-column: 2; grid-row: 3; gap: 1rem; font-size: .85rem; }
-	main.previewing #subscriptions { flex: none; }
+	.addon.previewing .summary { grid-column: 2; grid-row: 2; min-width: 0; }
+	.addon.previewing #stats { grid-column: 2; grid-row: 3; gap: 1rem; font-size: .85rem; }
+	.addon.previewing #subscriptions { flex: none; }
 	@media (max-width: 600px) {
-		main.previewing #card { grid-template-columns: 5rem minmax(0, 1fr); gap: .6rem 1rem; }
-		main.previewing #title { font-size: 1.25rem; }
-		main.previewing #preview { grid-row: 1 / 3; }
-		main.previewing #stats { grid-column: 1 / -1; }
+		.addon.previewing #card { grid-template-columns: 5rem minmax(0, 1fr); gap: .6rem 1rem; }
+		.addon.previewing #title { font-size: 1.25rem; }
+		.addon.previewing #preview { grid-row: 1 / 3; }
+		.addon.previewing #stats { grid-column: 1 / -1; }
 	}
-	main :global(.highlight) {
+	.addon :global(.highlight) {
 		background-color: rgba(255, 255, 0, .5);
 		border-radius: 4px;
 		box-shadow: 0 0 2px rgba(255, 255, 0, .5);

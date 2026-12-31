@@ -37,6 +37,8 @@
 	import { stopRemoval } from '../addon-removal.js';
 	import { collections, compareTitles, copyWorkshopIds, ensureSnapshot, includeExtras, loadCollections, loadSnapshot, mirrors, planSync, setIncludeExtras, setMirror, setSubscribeOnAdd, subscribeOnAdd, subscriptionSnapshot, workshopUrl } from '../collections.js';
 
+	/** The collection as `my_collections` returns it, or null for a new one.
+	 * @type {{ id: string, fields: { title: string, description: string, visibility: string, items: string[] }, previewUrl: string | null, views: number | null, timeUpdated: number } | null} */
 	export let collection = null;
 	export let others = [];
 
@@ -110,6 +112,15 @@
 		return missing;
 	}
 
+	function findDuplicates(items, others) {
+		const duplicates = new Map();
+		for (const item of items) {
+			const list = others.filter(other => other.fields.items.includes(item));
+			if (list.length) duplicates.set(item, list);
+		}
+		return duplicates;
+	}
+
 	$: originalSet = new Set(original.items);
 	$: itemSet = new Set(items);
 	$: additions = items.filter(item => !originalSet.has(item));
@@ -133,7 +144,7 @@
 	$: unavailable = withStatus('unavailable');
 	$: banned = withStatus('banned');
 	$: unsupported = withStatus('unsupported');
-	$: duplicates = new Map(items.map(item => [item, others.filter(other => other.fields.items.includes(item))]).filter(([, list]) => list.length));
+	$: duplicates = findDuplicates(items, others);
 	$: problemCount = unavailable.length + banned.length + unsupported.length + missingRequirements.size;
 	$: otherNames = item => duplicates.get(item)?.map(other => other.fields.title).join(', ') ?? '';
 
@@ -437,7 +448,7 @@
 		saveProgress = { subscribing: true, completed: 0, total: ids.length, retryIn: null };
 		let result;
 		try {
-			result = await invoke('subscribe_workshop_items', { ids, onProgress: new Channel(update => { if (saving) saveProgress = { subscribing: true, ...update }; }) });
+			result = await invoke('subscribe_workshop_items', { ids, onProgress: new Channel((/** @type {{ completed: number, total: number, retryIn: number | null }} */ update) => { if (saving) saveProgress = { subscribing: true, ...update }; }) });
 		} catch (err) {
 			taskError(String(err));
 			return false;

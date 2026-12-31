@@ -5,20 +5,6 @@
 
 	const contextRegistry = new WeakMap();
 
-	new MutationObserver(mutations => {
-		for (let x = 0; x < mutations.length; x++) {
-			const mutation = mutations[x];
-			if (mutation.removedNodes) {
-				for (let i = 0; i < mutation.removedNodes; i++) {
-					const node = mutation[i];
-					if (contextRegistry.has(node)) {
-						contextRegistry.delete(node);
-					}
-				}
-			}
-		}
-	}).observe(document.body, { subtree: true, childList: true });
-
 	export function registerContext(node, ...data) {
 		contextRegistry.set(node, data);
 	}
@@ -97,11 +83,14 @@
 	import { taskMessage, Transaction } from '../transactions';
 import { playSound } from '../sounds';
 
+	/** @type {Promise<import('../types').WorkshopItem> | null} */
 	export let workshop = null;
+	/** @type {Promise<import('../types').GmaFile> | null} */
 	export let gma = null;
 	export let x;
 	export let y;
 	export let disableDownload = false;
+	/** @type {import('../types').MenuItem[] | null} */
 	export let items = null;
 
 	let subscription;
@@ -113,23 +102,11 @@ import { playSound } from '../sounds';
 		throw new Error('Tried to create a context menu with no Workshop or GMA promise');
 	}
 
-	const previousFocus = document.activeElement;
+	const previousFocus = /** @type {HTMLElement | null} */ (document.activeElement);
 	const openedByKeyboard = !!previousFocus?.matches?.(':focus-visible');
 
-	let loading = items ? Promise.resolve() : new Promise(resolve => {
-		if (workshop) {
-			workshop.then(workshop => {
-				resolve();
-				return workshop;
-			});
-		}
-		if (gma) {
-			gma.then(gma => {
-				resolve();
-				return gma;
-			});
-		}
-	});
+	/** @type {Promise<unknown>} */
+	let loading = items ? Promise.resolve() : Promise.any([workshop, gma].filter(Boolean)).catch(() => {});
 
 	// Known before the menu shows, so the removal item does not pop in afterwards.
 	let removal = null;
@@ -270,6 +247,7 @@ import { playSound } from '../sounds';
 			}));
 	}
 
+	/** @type {import('../types').WorkshopItem | null} */
 	let workshopItem = null;
 	workshop?.then(item => workshopItem = item, () => {});
 
@@ -323,14 +301,14 @@ import { playSound } from '../sounds';
 						{/if}
 					{/if}
 				{/if}
-			{/await}
+			{:catch}{/await}
 		{/if}
 		{#if !items}
-			{#await Promise.allSettled([workshop, gma]) then [workshop, gma]}
-				{#if workshop?.value && gma?.value}
+			{#await Promise.all([workshop, gma]) then [workshop, gma]}
+				{#if workshop && gma}
 					<div class="divider" role="separator"></div>
 				{/if}
-			{/await}
+			{:catch}{/await}
 		{/if}
 		{#if workshop && !items}
 			{#await workshop then workshop}
@@ -386,7 +364,7 @@ import { playSound } from '../sounds';
 						</ContextMenuItem>
 					{/if}
 				{/if}
-			{/await}
+			{:catch}{/await}
 		{/if}
 	{/await}
 </div>

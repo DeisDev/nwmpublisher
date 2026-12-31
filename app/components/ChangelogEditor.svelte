@@ -43,7 +43,7 @@
 
 	$: syncSession(active, addonId, addonId ? null : contentPath);
 	$: ignoreKey = JSON.stringify(addonIgnore);
-	$: loadHistory(active, addonId, contentPath, ignoreKey);
+	$: ignoreKey, loadHistory(active, addonId, contentPath);
 	$: bytes = encoder.encode(value).length;
 	$: invalid = bytes > changelogMaxBytes ? 'ERR_CHANGELOG_TOO_LONG' : value.includes('\0') ? 'ERR_CHANGELOG_CONTAINS_NUL' : null;
 	$: busy = loading || !!error || !!draftError || !!invalid;

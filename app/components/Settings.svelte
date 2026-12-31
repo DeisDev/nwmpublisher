@@ -129,7 +129,7 @@
 
 	const startPages = [['last', ['settings.general.start_page_last']], ...$pages.map(page => [page.name, [page.name]])];
 	function chooseStartPage() {
-		AppSettings.start_page = this.value;
+		AppSettings.start_page = /** @type {import('../types').StartPage} */ (this.value);
 		AppSettings.last_page = $pages[$currentPage].name;
 		saveSettings({ start_page: AppSettings.start_page, last_page: AppSettings.last_page }).catch(() => {});
 	}
@@ -166,6 +166,7 @@
 		saveSettings({ extract_metadata_filename: name }).then(() => AppSettings.extract_metadata_filename = name, () => {});
 	}
 
+	/** @this {HTMLInputElement} */
 	function changeOpenedExtensions() {
 		const extensions = this.value.toLowerCase().split(/[\s,;]+/).map(extension => extension.replace(/^\*?\./, '')).filter(Boolean);
 		AppSettings.open_extracted_extensions = [...new Set(extensions)];
@@ -250,7 +251,7 @@
 					<div class="group">
 						<Setting {afterChange} id="notify_jobs" type="bool" value={AppSettings.notify_jobs} help={$_('settings.general.notify_jobs_help')}>{$_('settings.general.notify_jobs')}</Setting>
 						<Setting {afterChange} id="sounds" type="bool" value={AppSettings.sounds}>{$_('settings.general.sounds')}</Setting>
-						<Setting afterChange={changeVolume} id="sound_volume" type="range" value={AppSettings.sound_volume} min="0" max="100" step="5" format={volume => formatPercent(volume / 100, $locale)} disabled={!$settings.sounds}>{$_('settings.general.sound_volume')}</Setting>
+						<Setting afterChange={changeVolume} id="sound_volume" type="range" value={AppSettings.sound_volume} min={0} max={100} step={5} format={volume => formatPercent(volume / 100, $locale)} disabled={!$settings.sounds}>{$_('settings.general.sound_volume')}</Setting>
 					</div>
 				</section>
 				<section>
