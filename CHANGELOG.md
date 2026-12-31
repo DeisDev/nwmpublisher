@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Fix `.gma` files not opening with nwmpublisher on Windows when the nightly app is also installed.
+- Fix Space not opening the quick look for the addon under your mouse in Browse.
 
 ## [3.10.1] - 2026-12-29
 
