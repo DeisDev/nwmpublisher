@@ -14,7 +14,7 @@ pub struct ContentManifest {
 }
 
 #[derive(Debug)]
-pub(super) struct ContentEntry {
+pub(crate) struct ContentEntry {
 	pub source_path: PathBuf,
 	pub archive_path: String,
 	pub size: u64,
@@ -118,6 +118,10 @@ impl ContentManifest {
 			})
 			.collect();
 		(entries, size)
+	}
+
+	pub(crate) fn entries(&self) -> &[ContentEntry] {
+		&self.entries
 	}
 
 	pub(super) fn into_entries(self) -> Vec<ContentEntry> {

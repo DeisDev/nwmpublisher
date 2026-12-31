@@ -173,6 +173,12 @@
 		saveSettings({ open_extracted_extensions: AppSettings.open_extracted_extensions }).catch(() => {});
 	}
 
+	const commitStyles = [
+		['subjects', ['git_changelog.style_subjects']],
+		['hashes', ['git_changelog.style_hashes']],
+		['messages', ['git_changelog.style_messages']],
+	];
+
 	const addonDeleteModes = [
 		['ask', ['settings.installed.delete_ask']],
 		['trash', ['cleaner_trash']],
@@ -300,6 +306,7 @@
 				</section>
 				<section>
 					<div class="group">
+						<Setting {afterChange} id="changelog_commit_style" type="select" value={$settings.changelog_commit_style} choices={commitStyles} help={$_('git_changelog.style_help')}>{$_('git_changelog.style')}</Setting>
 						<Setting {afterChange} id="bbcode_convert_pasted_changelogs" type="bool" value={AppSettings.bbcode_convert_pasted_changelogs} help={$_('settings.general.bbcode_convert_pasted_changelogs_tooltip')}>{$_('settings.general.bbcode_convert_pasted_changelogs')}</Setting>
 					</div>
 				</section>

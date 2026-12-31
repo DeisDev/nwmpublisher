@@ -108,6 +108,16 @@ pub enum WorkshopUpdateMode {
 	Package,
 }
 
+/// How Git commits are written when inserted into a changelog.
+#[derive(Debug, Default, Serialize, Deserialize, Clone, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum ChangelogCommitStyle {
+	#[default]
+	Subjects,
+	Hashes,
+	Messages,
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum PreviewLayout {
@@ -441,6 +451,7 @@ pub struct Settings {
 	pub github_star_prompt_seen: bool,
 	pub ignored_update_version: Option<String>,
 	pub changelogs: ChangelogSettings,
+	pub changelog_commit_style: ChangelogCommitStyle,
 	pub translations: HashMap<String, Translations>,
 
 	pub language: Option<String>,
@@ -547,6 +558,7 @@ impl Default for Settings {
 			github_star_prompt_seen: false,
 			ignored_update_version: None,
 			changelogs: ChangelogSettings::default(),
+			changelog_commit_style: ChangelogCommitStyle::default(),
 			translations: HashMap::new(),
 
 			language: None,
@@ -1700,6 +1712,16 @@ mod tests {
 		assert_eq!(settings.workshop_update_mode, WorkshopUpdateMode::Description);
 		assert!(!settings.sounds);
 		assert_eq!(settings.ignore_globs, vec!["*.bak"]);
+	}
+
+	#[test]
+	fn changelog_commit_style_defaults_and_is_preserved_in_settings() {
+		let settings: Settings = serde_json::from_str("{}").unwrap();
+		assert_eq!(serde_json::to_value(&settings).unwrap()["changelog_commit_style"], "subjects");
+		for style in ["subjects", "hashes", "messages"] {
+			let settings: Settings = serde_json::from_value(serde_json::json!({"changelog_commit_style": style})).unwrap();
+			assert_eq!(serde_json::to_value(&settings).unwrap()["changelog_commit_style"], style);
+		}
 	}
 
 	#[test]

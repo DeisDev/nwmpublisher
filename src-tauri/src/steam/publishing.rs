@@ -1,6 +1,7 @@
 use crate::gma::filename::resolve_gma_file_name;
 use crate::{
 	gma::{manifest::ContentManifest, GMAEntry, GMAError, GMAFile, GMAMetadata},
+	steam::upload_records,
 	Transaction, GMOD_APP_ID,
 };
 use image::{DynamicImage, ImageError, ImageFormat};
@@ -840,6 +841,7 @@ pub(crate) fn run_publish(request: PublishRequest, transaction: &Transaction) ->
 			Err(GMAError::Cancelled) => return Ok(None),
 			Err(error) => return Err(error.to_string()),
 		};
+		let revision = crate::git::revision(&content_path_src);
 
 		let preview = match icon_path {
 			Some(icon_path) => {
@@ -873,12 +875,11 @@ pub(crate) fn run_publish(request: PublishRequest, transaction: &Transaction) ->
 			},
 		);
 
-		if let Err(error) = gma.create(manifest, transaction.clone(), performance.buffer_size()) {
-			if matches!(error, crate::gma::GMAError::Cancelled) {
-				return Ok(None);
-			}
-			return Err(error.to_string());
-		}
+		let files = match gma.create(manifest, transaction.clone(), performance.buffer_size()) {
+			Ok(files) => files,
+			Err(GMAError::Cancelled) => return Ok(None),
+			Err(error) => return Err(error.to_string()),
+		};
 		drop(slot);
 		if transaction.aborted() {
 			return Ok(None);
@@ -920,8 +921,18 @@ pub(crate) fn run_publish(request: PublishRequest, transaction: &Transaction) ->
 			)
 		};
 		match result {
-			Ok(legal_agreement) => Ok(Some((id.unwrap(), legal_agreement))),
+			Ok(legal_agreement) => {
+				let id = id.unwrap();
+				if let Err(error) = upload_records::uploaded(id, &content_path_src, files, revision) {
+					upload_records::forget(id);
+					transaction.warning(format!("ERR_UPLOAD_RECORD:{error}"));
+				}
+				Ok(Some((id, legal_agreement)))
+			}
 			Err(error) => {
+				if let (PublishError::Unknown, Some(id)) = (&error, id) {
+					upload_records::forget(id);
+				}
 				if matches!(error, PublishError::Cancelled) {
 					Ok(None)
 				} else {

@@ -12,6 +12,7 @@
 	import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import FileInput from '@lucide/svelte/icons/file-input';
+	import GitCommit from '@lucide/svelte/icons/git-commit-horizontal';
 	import { createEventDispatcher, onDestroy, tick, afterUpdate } from 'svelte';
 	import { canLinkSelection, closingTag, linkText, listBreak, unwrapTag, highlightBBCode, tagCompletions, completeTag, indentLines } from '../bbcode';
 	import { syncBBCodeScroll } from '../bbcodeScroll';
@@ -32,6 +33,7 @@
 	export let convertPaste = null;
 	export let importLabel = '';
 	export let importDisabled = false;
+	export let commitsLabel = '';
 	export let changelog = false;
 
 	async function changeLayout(event) {
@@ -438,9 +440,10 @@
 		recordChange(before, 'insertFromPaste');
 	}
 
-	export function insert(text) {
+	export function insert(text, ownLine = false) {
 		if (disabled || composition) return;
 		const before = snapshot();
+		if (ownLine && before.selection[0] > 0 && before.value[before.selection[0] - 1] !== '\n') text = '\n' + text;
 		input.focus({ preventScroll: true });
 		input.setRangeText(text, before.selection[0], before.selection[1], 'end');
 		recordChange(before);
@@ -600,6 +603,11 @@
 				{#if importLabel}
 					<button type="button" class="import-button" disabled={disabled || importDisabled} on:click={() => dispatch('import')}>
 						<FileInput class="icon" size=".85rem"/>{importLabel}
+					</button>
+				{/if}
+				{#if commitsLabel}
+					<button type="button" class="import-button" {disabled} on:click={() => dispatch('commits')}>
+						<GitCommit class="icon" size=".85rem"/>{commitsLabel}
 					</button>
 				{/if}
 				<button type="button" class="formatting-toggle" aria-expanded={formattingOpen} aria-controls={`${id}-toolbar`} on:click={() => formattingOpen = !formattingOpen}>

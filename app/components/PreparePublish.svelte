@@ -129,12 +129,36 @@
 	$: canUpdateDescription = !!$updatingAddon && descriptionTouched && descriptionError === null
 		&& description !== ($updatingAddon.description ?? '');
 	$: hasTranslations = Object.keys(translationDrafts).length > 0;
-	$: descriptionOnly = !packageOnly && !!$updatingAddon && publishMode === 'description';
-	$: canSubmit = !savingPublishMode && !changelogSettingsBusy && (descriptionOnly
+	// A mode picked from the menu lasts until the addon closes when there is an upload record to compare with.
+	let manualMode = null;
+	let uploadChanges = null;
+	let checkingChanges = false;
+	let changesRequest = 0;
+	let addonType = 'default';
+	let originalTags = null;
+	let publishedIcon = null;
+	let changelogEdited = false;
+	const tagKey = (type, tags) => [type, ...tags.filter(Boolean).sort()].join();
+	$: if (!$preparePublish) manualMode = null;
+	$: filesChanged = !!uploadChanges && uploadChanges.changed + uploadChanges.added + uploadChanges.removed > 0;
+	$: needsPackage = filesChanged || iconBusy || (selectedIcon && selectedIcon !== publishedIcon)
+		|| (changelogEdited && changes.trim().length > 0) || tagKey(addonType, chosenAddonTags) !== originalTags;
+	$: smartMode = !uploadChanges ? null : needsPackage ? 'package'
+		: canUpdateDescription || hasTranslations || descriptionError !== null || translationsInvalid !== null ? 'description' : 'none';
+	$: updateMode = manualMode ?? smartMode ?? publishMode;
+	$: waitingForChanges = !packageOnly && !!$updatingAddon && checkingChanges && !manualMode;
+	$: nothingToUpdate = !packageOnly && !!$updatingAddon && updateMode === 'none';
+	$: descriptionOnly = !packageOnly && !!$updatingAddon && updateMode === 'description';
+	$: canSubmit = !savingPublishMode && !changelogSettingsBusy && !waitingForChanges && !nothingToUpdate && (descriptionOnly
 		? descriptionError === null && !translationsBusy && (canUpdateDescription || hasTranslations)
 		: readyForPublish && (packageOnly || (!iconBusy && !changelogBusy && descriptionError === null && !translationsBusy)));
-	$: publishLabel = packageOnly ? $_('package_only') : descriptionOnly ? $_('update_description') : $_($updatingAddon ? 'package_update' : 'package_publish');
-	$: publishHelp = packageOnly ? $_('package_only_help') : descriptionOnly ? $_('update_description_help') : $_($updatingAddon ? 'package_update_help' : 'package_publish_help');
+	$: publishLabel = packageOnly ? $_('package_only') : nothingToUpdate ? $_('no_changes') : descriptionOnly ? $_('update_description') : $_($updatingAddon ? 'package_update' : 'package_publish');
+	$: publishReason = packageOnly || !$updatingAddon ? null
+		: waitingForChanges ? $_('checking_changes')
+		: !uploadChanges ? null
+		: filesChanged ? $_('files_changed', { values: uploadChanges })
+		: $_('files_unchanged');
+	$: publishHelp = packageOnly ? $_('package_only_help') : nothingToUpdate ? $_('no_changes_help') : descriptionOnly ? $_('update_description_help') : $_($updatingAddon ? 'package_update_help' : 'package_publish_help');
 	$: if (!$preparePublish || $isPublishing) publishModeOpen = false;
 	$: if ($preparePublish) publishMode = AppSettings.workshop_update_mode;
 
@@ -144,6 +168,8 @@
 		publishModeOpen = false;
 		publishModeButton.focus();
 		if (packageOnly) return;
+		if ($updatingAddon) manualMode = mode;
+		if (uploadChanges || checkingChanges) return;
 		publishMode = mode;
 		if (!$updatingAddon || mode === AppSettings.workshop_update_mode) return;
 		savingPublishMode = true;
@@ -155,6 +181,32 @@
 		} finally {
 			savingPublishMode = false;
 		}
+	}
+
+	async function checkChanges(quiet = false) {
+		const request = ++changesRequest;
+		if (!quiet) uploadChanges = null;
+		if (!$updatingAddon || !validatedPath) {
+			checkingChanges = false;
+			return;
+		}
+		checkingChanges = !quiet || checkingChanges;
+		let next = null;
+		try {
+			next = await invoke('upload_changes', { addonId: $updatingAddon.id, contentPath: validatedPath });
+		} catch (error) {
+			if (request === changesRequest) console.warn('Could not compare the addon with its last upload:', error);
+		}
+		if (request !== changesRequest) return;
+		uploadChanges = next;
+		checkingChanges = false;
+	}
+
+	// Files are often edited in another program while the publisher is open.
+	function onWindowFocus() {
+		if (!$preparePublish || $isPublishing) return;
+		checkChanges(true);
+		changelogEditor?.refreshHistory();
 	}
 
 	function dismissPublishMode(event) {
@@ -271,11 +323,14 @@
 		$gmaEntries = [];
 		gmaSize = null;
 		readyForPublish = false;
+		checkChanges();
+		checkingChanges = !!$updatingAddon;
 		tippyFollow(pathInputContainer, null);
 		return invoke('verify_whitelist', { path }).then(([entries, size]) => {
 			if (!current()) return;
 			pathPending = false;
 			validatedPath = path;
+			checkChanges();
 
 			$gmaEntries = entries;
 			gmaSize = size;
@@ -293,6 +348,7 @@
 		}, (err) => {
 			if (!current()) return;
 			pathPending = false;
+			checkingChanges = false;
 
 			$gmaEntries = [];
 			pathValue = pathInput.value;
@@ -317,6 +373,7 @@
 			pathRequest++;
 			pathPending = false;
 			validatedPath = null;
+			checkChanges();
 			$gmaEntries = [];
 			gmaSize = null;
 			pathFailMessage = null;
@@ -414,6 +471,8 @@
 		const publishingAddon = $updatingAddon;
 		const descriptionUpdate = descriptionTouched ? description : null;
 		const translations = translationDrafts;
+		const icon = selectedIcon;
+		const publishedTags = tagKey(addonTypeInput.value, chosenAddonTags);
 		$isPublishing = true;
 
 		const request = {
@@ -449,7 +508,15 @@
 					}
 					$remountAddonScroller = true;
 					Steam.MyWorkshop = [];
-					if (publishingAddon && $updatingAddon?.id === publishingAddon.id) workshopSettings?.refresh();
+					if (publishingAddon && $updatingAddon?.id === publishingAddon.id) {
+						workshopSettings?.refresh();
+						originalTags = publishedTags;
+						publishedIcon = icon;
+						changelogEdited = false;
+						manualMode = null;
+						checkChanges();
+						changelogEditor.refreshHistory();
+					}
 					translationsPublished(publishingAddon, translations, event.data?.translationFailures);
 					if (AppSettings.open_workshop_after_publish && AppSettings.open_workshop_pages_in_app && event.data?.workshopId) {
 						showInBrowse(event.data.workshopId);
@@ -566,6 +633,7 @@
 	}
 
 	function checkForm(sound) {
+		addonType = addonTypeInput.value;
 		const isValid = isFormValid();
 		if (isValid !== readyForPublish) {
 			readyForPublish = isValid;
@@ -593,6 +661,11 @@
 		activeTab = 'files';
 		packageOnly = false;
 		packageResult = null;
+		manualMode = null;
+		uploadChanges = null;
+		checkingChanges = false;
+		changesRequest++;
+		publishedIcon = null;
 		descriptionFormattingOpen = false;
 		ignoreOpen = false;
 		description = updatingAddon?.description ?? '';
@@ -640,6 +713,8 @@
 			}
 		}
 		chosenAddonTags = chosenAddonTags;
+		addonType = addonTypeInput.value;
+		originalTags = tagKey(addonType, chosenAddonTags);
 
 		titleInput.value = updatingAddon.title;
 		titleInput = titleInput;
@@ -661,12 +736,13 @@
 	async function publishIcon() {
 		if ($isPublishing || settingsBusy || changelogSettingsBusy || iconBusy || !selectedIcon || !$updatingAddon) return;
 		const publishingAddon = $updatingAddon;
+		const icon = selectedIcon;
 		$isPublishing = true;
 		playSound('success');
 
 		invoke('publish_icon', {
 
-			iconPath: { data: selectedIcon.dataUrl },
+			iconPath: { data: icon.dataUrl },
 			upscale: false,
 			addonId: publishingAddon.id,
 
@@ -683,7 +759,10 @@
 				if (event.finished) {
 					$remountAddonScroller = true;
 					Steam.MyWorkshop = [];
-					if ($updatingAddon?.id === publishingAddon.id) workshopSettings?.refresh();
+					if ($updatingAddon?.id === publishingAddon.id) {
+						workshopSettings?.refresh();
+						publishedIcon = icon;
+					}
 				}
 
 				if (event.finished || event.error || event.cancelled || event.state === 'unknown') {
@@ -697,7 +776,7 @@
 	}
 </script>
 
-<svelte:window on:click={dismissPublishMode} on:focusin={dismissPublishMode} on:keydown|capture={onPublishModeKeydown}/>
+<svelte:window on:focus={onWindowFocus} on:click={dismissPublishMode} on:focusin={dismissPublishMode} on:keydown|capture={onPublishModeKeydown}/>
 
 <Modal id="prepare-publish" active={$preparePublish} cancel={togglePreparePublish}>
 	<div id="details-container" class="hide-scroll">
@@ -774,7 +853,7 @@
 		</div>
 
 		<div id="publish-actions" bind:this={publishActions}>
-			<button type="button" id="publish-btn" on:click={publish} disabled={!canSubmit || $isPublishing || settingsBusy} aria-describedby="publish-help">
+			<button type="button" id="publish-btn" on:click={publish} disabled={!canSubmit || $isPublishing || settingsBusy} aria-describedby={publishReason ? 'publish-reason publish-help' : 'publish-help'}>
 				{#if $isPublishing}
 					<Loading size="1.1rem"/>
 				{:else if packageOnly}
@@ -791,10 +870,11 @@
 				{#if $updatingAddon}
 					<button type="button" aria-pressed={descriptionOnly} on:click={() => selectPublishMode('description')} disabled={$isPublishing || savingPublishMode}>{$_('description_only')}</button>
 				{/if}
-				<button type="button" aria-pressed={!packageOnly && !descriptionOnly} on:click={() => selectPublishMode('package')} disabled={$isPublishing || savingPublishMode}>{$_($updatingAddon ? 'package_update' : 'package_publish')}</button>
+				<button type="button" aria-pressed={!packageOnly && !descriptionOnly && !nothingToUpdate} on:click={() => selectPublishMode('package')} disabled={$isPublishing || savingPublishMode}>{$_($updatingAddon ? 'package_update' : 'package_publish')}</button>
 				<button type="button" aria-pressed={packageOnly} on:click={() => selectPublishMode('local')} disabled={$isPublishing || savingPublishMode}>{$_('package_only')}</button>
 			</div>
 		</div>
+		{#if publishReason}<p id="publish-reason" role="status">{publishReason}</p>{/if}
 		<p id="publish-help" aria-live="polite">{publishHelp}</p>
 		{#if packageResult}
 			<div class="package-result" role="status">
@@ -848,7 +928,7 @@
 			<BBCodeEditor bind:this={descriptionEditor} id="description" label={translationLanguage ? $_('translation_description', { values: { language: translationName } }) : $_('workshop_description')} value={editorText} on:input={onEditorInput} convertPaste={convertDescriptionPaste} importLabel={$_('addon_document.import', { values: { file: 'README.md' } })} importDisabled={!pathValue || importingReadme} on:import={importReadme} disabled={$isPublishing || (!!translationLanguage && !translation)} error={translationLanguage ? translationDescriptionError : descriptionError} help={translationLanguage ? '' : $_('workshop_description_help')} size={$_('workshop_description_size', { values: { bytes: descriptionBytes, max: descriptionMaxBytes } })} bind:formattingOpen={descriptionFormattingOpen} active={$preparePublish && activeTab === 'description'} historyKey={`${editorHistoryKey}:${translationLanguage}`}/>
 		</div>
 		<div id="publish-panel-changelog" class="workspace-panel" role="tabpanel" aria-labelledby="publish-tab-changelog" tabindex="0" hidden={activeTab !== 'changelog'}>
-			<ChangelogEditor bind:this={changelogEditor} addonId={$updatingAddon?.id ?? null} contentPath={pathValue || null} bind:value={changes} bind:busy={changelogBusy} bind:invalid={changelogInvalid} disabled={$isPublishing} active={$preparePublish} editorActive={activeTab === 'changelog'}/>
+			<ChangelogEditor bind:this={changelogEditor} addonId={$updatingAddon?.id ?? null} contentPath={pathValue || null} bind:value={changes} bind:busy={changelogBusy} bind:invalid={changelogInvalid} bind:edited={changelogEdited} disabled={$isPublishing} active={$preparePublish} editorActive={activeTab === 'changelog'}/>
 			{#if $updatingAddon}
 				<div class="editor-footer">
 					<a href={`https://steamcommunity.com/sharedfiles/filedetails/changelog/${$updatingAddon.id}`} on:click|preventDefault={openChangeNotes}>{$_('view_edit_change_notes')}<LinkOut class="icon" size=".85rem"/></a>
@@ -1356,6 +1436,11 @@
 	}
 	#publish-modes button:hover {
 		background: var(--control-hover-strong);
+	}
+	#publish-reason {
+		margin-bottom: 0;
+		font-size: .8em;
+		text-align: left;
 	}
 	#publish-help {
 		font-size: .8em;

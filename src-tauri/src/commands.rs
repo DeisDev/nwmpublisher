@@ -87,6 +87,8 @@ pub fn invoke_handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Sen
 		crate::steam::browse::my_favorite_ids,
 		crate::steam::browse::get_steam_users,
 		crate::steam::downloads::workshop_download,
+		crate::git::git_history,
+		crate::steam::upload_records::upload_changes,
 		crate::steam::publishing::verify_whitelist,
 		crate::steam::publishing::read_addon_document,
 		crate::steam::publishing::publish,

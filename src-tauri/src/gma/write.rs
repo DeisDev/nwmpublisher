@@ -24,6 +24,21 @@ fn check_cancelled(transaction: &Transaction) -> Result<(), GMAError> {
 	}
 }
 
+/// A file as it was written into an archive.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PackedFile {
+	pub path: String,
+	pub size: u64,
+	/// Nanoseconds since the Unix epoch, if the file system records it.
+	pub modified: Option<u64>,
+	pub crc: u32,
+}
+
+pub(crate) fn modified_nanos(metadata: &std::fs::Metadata) -> Option<u64> {
+	let modified = metadata.modified().ok()?.duration_since(SystemTime::UNIX_EPOCH).ok()?;
+	u64::try_from(modified.as_nanos()).ok()
+}
+
 static PACKING_JOBS: std::sync::LazyLock<(Mutex<usize>, Condvar)> = std::sync::LazyLock::new(|| (Mutex::new(0), Condvar::new()));
 
 pub(crate) struct PackingSlot;
@@ -94,7 +109,7 @@ impl GMAFile {
 		))
 	}
 
-	pub fn create(&self, manifest: ContentManifest, transaction: Transaction, buffer_size: usize) -> Result<(), GMAError> {
+	pub fn create(&self, manifest: ContentManifest, transaction: Transaction, buffer_size: usize) -> Result<Vec<PackedFile>, GMAError> {
 		check_cancelled(&transaction)?;
 		let mut f = self.write()?;
 		let mut buffer = vec![0; buffer_size];
@@ -164,6 +179,7 @@ impl GMAFile {
 			f.write_u32::<LittleEndian>(0).map_err(|error| GMAError::io("write archive", &self.path, error))?;
 		}
 		f.write_u32::<LittleEndian>(0).map_err(|error| GMAError::io("write archive", &self.path, error))?;
+		let mut packed = Vec::with_capacity(entries.len());
 		for (index, entry) in entries.iter().enumerate() {
 			check_cancelled(&transaction)?;
 			let mut source = File::open(&entry.source_path).map_err(|error| GMAError::io("read source file", &entry.source_path, error))?;
@@ -179,6 +195,7 @@ impl GMAFile {
 				.map_err(|error| GMAError::io("write archive", &self.path, error))?;
 			f.write_u32::<LittleEndian>(crc).map_err(|error| GMAError::io("write archive", &self.path, error))?;
 			f.seek(std::io::SeekFrom::Start(end)).map_err(|error| GMAError::io("seek archive", &self.path, error))?;
+			packed.push(PackedFile { path: entry.archive_path.clone(), size, modified: modified_nanos(&after), crc });
 			transaction.progress((index + 1) as f64 / entries.len() as f64);
 		}
 		f.flush().map_err(|error| GMAError::io("flush archive", &self.path, error))?;
@@ -190,7 +207,7 @@ impl GMAFile {
 		f.flush().map_err(|error| GMAError::io("flush archive", &self.path, error))?;
 		check_cancelled(&transaction)?;
 
-		Ok(())
+		Ok(packed)
 	}
 }
 
