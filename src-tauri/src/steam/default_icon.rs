@@ -74,7 +74,8 @@ fn fallback_avatar() -> Result<RgbaImage, PublishError> {
 		.map_err(|error| PublishError::image("decode bundled avatar", Path::new("public/img/steam_anonymous.jpg"), error))
 }
 
-#[tauri::command]
+// Waiting for the avatar on the main thread would hold up every other command.
+#[tauri::command(async)]
 pub fn default_workshop_icon() -> Result<String, PublishError> {
 	let image = image::DynamicImage::ImageRgba8(compose()?);
 	let mut bytes = std::io::Cursor::new(Vec::new());

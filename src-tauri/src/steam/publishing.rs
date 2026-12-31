@@ -1,7 +1,7 @@
 use crate::gma::filename::resolve_gma_file_name;
 use crate::{
 	gma::{
-		manifest::{ContentManifest, IgnoredCounts, IgnoredFiles},
+		manifest::{count_ignored, ContentManifest, IgnoredCounts, IgnoredFiles},
 		GMAEntry, GMAError, GMAFile, GMAMetadata,
 	},
 	steam::upload_records,
@@ -612,14 +612,23 @@ impl Steam {
 
 #[tauri::command]
 /// `addon_ignore` holds the patterns from addon.json, on top of the ones in Settings.
-/// Returns the files to pack, their size, and how many files custom patterns leave out.
-pub fn verify_whitelist(path: PathBuf, addon_ignore: Vec<String>) -> Result<(Vec<GMAEntry>, u64, usize), GMAError> {
+/// Returns the files to pack and their size.
+pub fn verify_whitelist(path: PathBuf, addon_ignore: Vec<String>) -> Result<(Vec<GMAEntry>, u64), GMAError> {
 	let mut ignore = app_data!().settings.read().ignore_for(&path);
 	ignore.extend(addon_ignore);
-	let manifest = ContentManifest::build(&path, &ignore, || false)?;
-	let ignored = manifest.ignored();
-	let (entries, size) = manifest.into_preview();
-	Ok((entries, size, ignored))
+	Ok(ContentManifest::build(&path, &ignore, || false)?.into_preview())
+}
+
+#[tauri::command]
+/// How many files custom patterns leave out. Separate from `verify_whitelist` so large ignored folders don't delay the file list.
+pub async fn total_ignored_files(path: PathBuf, addon_ignore: Vec<String>) -> Result<usize, String> {
+	tauri::async_runtime::spawn_blocking(move || {
+		let mut ignore = app_data!().settings.read().ignore_for(&path);
+		ignore.extend(addon_ignore);
+		count_ignored(&path, &ignore).map_err(|error| error.to_string())
+	})
+	.await
+	.map_err(|error| error.to_string())?
 }
 
 #[tauri::command]

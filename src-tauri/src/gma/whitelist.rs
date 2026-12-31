@@ -271,8 +271,9 @@ pub fn check(str: &str) -> bool {
 	valid
 }
 
+static NORMALIZED_IGNORE: LazyLock<Vec<String>> = LazyLock::new(|| DEFAULT_IGNORE.iter().map(|glob| glob.to_lowercase()).collect());
+
 pub fn filter_default_ignored(str: &str) -> bool {
-	static NORMALIZED_IGNORE: LazyLock<Vec<String>> = LazyLock::new(|| DEFAULT_IGNORE.iter().map(|glob| glob.to_lowercase()).collect());
 	let path = str.to_lowercase();
 	for glob in NORMALIZED_IGNORE.iter() {
 		if globber(glob, &path) {
@@ -297,6 +298,21 @@ pub fn matches_ignore(path: &str, glob: &str) -> bool {
 /// Check if a path is ignored by a list of custom globs
 pub fn is_ignored(path: &str, ignore: &[String]) -> bool {
 	ignore.iter().any(|glob| matches_ignore(path, glob))
+}
+
+/// Check if a glob covers everything a folder can contain
+fn covers_folder(path: &str, glob: &str) -> bool {
+	glob.ends_with('*') && globber(glob, &format!("{path}/"))
+}
+
+/// Check if everything in a folder is ignored by a list of custom globs
+pub fn is_ignored_folder(path: &str, ignore: &[String]) -> bool {
+	ignore.iter().any(|glob| covers_folder(path, glob) || (!glob.ends_with('*') && matches_ignore(path, glob)))
+}
+
+/// Check if everything in a folder is ignored by the built-in globs, which only cover folders with a trailing wildcard
+pub fn is_default_ignored_folder(path: &str) -> bool {
+	NORMALIZED_IGNORE.iter().any(|glob| covers_folder(path, glob))
 }
 
 /// How many paths each built-in glob matches, without the ones that match none
@@ -420,6 +436,20 @@ fn custom_ignore_covers_folders_and_ignores_case() {
 	for (glob, path) in [("dev", "developer/test.lua"), ("dev", "lua/dev/test.lua"), ("dev", "dev.lua"), ("", "lua/test.lua"), ("/", "lua/test.lua")] {
 		assert!(!is_ignored(path, &ignore(glob)), "{} {}", glob, path);
 	}
+}
+
+#[test]
+fn ignored_folders_have_no_files_to_keep() {
+	let folder = |path: &str, glob: &str| is_ignored_folder(path, &normalize_ignore(&[glob.to_string()]));
+	for (glob, path) in [("reference/*", "reference"), ("reference/*", "reference/nested"), ("dev", "dev"), ("*/dev", "lua/dev"), ("*", "lua"), ("lua/a*", "lua/abc")] {
+		assert!(folder(path, glob), "{} {}", glob, path);
+	}
+	for (glob, path) in [("reference/*", "lua/reference"), ("dev/a*", "dev"), ("dev/*.txt", "dev"), ("*.gitkeep", "lua"), ("lua/?*", "lua"), ("", "lua")] {
+		assert!(!folder(path, glob), "{} {}", glob, path);
+	}
+	assert!(is_default_ignored_folder(".git"));
+	assert!(!is_default_ignored_folder("license"));
+	assert!(!is_default_ignored_folder("models"));
 }
 
 #[test]

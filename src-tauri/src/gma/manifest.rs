@@ -12,7 +12,6 @@ use super::{whitelist, GMAEntry, GMAError};
 #[derive(Debug)]
 pub struct ContentManifest {
 	entries: Vec<ContentEntry>,
-	ignored: usize,
 }
 
 #[derive(Debug)]
@@ -32,12 +31,38 @@ fn content_file(root: &Path, entry: Result<walkdir::DirEntry, walkdir::Error>) -
 		return Ok(None);
 	}
 	let source_path = entry.into_path();
-	let archive_path = source_path
-		.strip_prefix(root)
-		.map_err(|_| GMAError::InvalidContentPath)?
-		.to_slash_lossy()
-		.to_lowercase();
+	let archive_path = archive_path(root, &source_path)?;
 	Ok(Some((source_path, archive_path)))
+}
+
+fn archive_path(root: &Path, path: &Path) -> Result<String, GMAError> {
+	Ok(path.strip_prefix(root).map_err(|_| GMAError::InvalidContentPath)?.to_slash_lossy().to_lowercase())
+}
+
+/// Leaves out folders where `ignored` is true for the archive path, without reading what is in them.
+fn walk(root: &Path, ignored: impl Fn(&str) -> bool) -> impl Iterator<Item = Result<walkdir::DirEntry, walkdir::Error>> {
+	let root = root.to_owned();
+	WalkDir::new(&root)
+		.follow_links(true)
+		.into_iter()
+		.filter_entry(move |entry| entry.depth() == 0 || !entry.file_type().is_dir() || !archive_path(&root, entry.path()).is_ok_and(|path| ignored(&path)))
+}
+
+/// How many files the custom patterns leave out, besides the ones that are always left out.
+/// Slower than building a manifest when ignored folders are large, because it has to look inside them.
+pub fn count_ignored(root: &Path, ignore: &[String]) -> Result<usize, GMAError> {
+	if !root.is_absolute() {
+		return Err(GMAError::InvalidContentPath);
+	}
+	let ignore = whitelist::normalize_ignore(ignore);
+	let mut ignored = 0;
+	for entry in walk(root, whitelist::is_default_ignored_folder) {
+		let Some((_, path)) = content_file(root, entry)? else { continue };
+		if whitelist::is_ignored(&path, &ignore) && whitelist::filter_default_ignored(&path) {
+			ignored += 1;
+		}
+	}
+	Ok(ignored)
 }
 
 /// Only reads file names, so it is much faster than building a manifest.
@@ -112,31 +137,28 @@ impl ContentManifest {
 		{
 			return Err(GMAError::InvalidContentPath);
 		}
-		Self::collect(root, ignore, is_cancelled, WalkDir::new(root).follow_links(true))
+		let ignore = whitelist::normalize_ignore(ignore);
+		let walk = walk(root, |path| whitelist::is_default_ignored_folder(path) || whitelist::is_ignored_folder(path, &ignore));
+		Self::collect(root, &ignore, is_cancelled, walk)
 	}
 
+	/// `ignore` has to be normalized.
 	fn collect(
 		root: &Path,
 		ignore: &[String],
 		mut is_cancelled: impl FnMut() -> bool,
 		walk: impl IntoIterator<Item = Result<walkdir::DirEntry, walkdir::Error>>,
 	) -> Result<Self, GMAError> {
-		let ignore = whitelist::normalize_ignore(ignore);
 		let mut entries = Vec::new();
 		let mut paths = HashSet::new();
 		let mut failed = Vec::new();
 		let mut failed_extra = false;
-		let mut ignored = 0;
 		for entry in walk {
 			if is_cancelled() {
 				return Err(GMAError::Cancelled);
 			}
 			let Some((source_path, archive_path)) = content_file(root, entry)? else { continue };
-			if !whitelist::filter_default_ignored(&archive_path) {
-				continue;
-			}
-			if whitelist::is_ignored(&archive_path, &ignore) {
-				ignored += 1;
+			if !whitelist::filter_default_ignored(&archive_path) || whitelist::is_ignored(&archive_path, ignore) {
 				continue;
 			}
 			if !paths.insert(archive_path.clone()) {
@@ -175,7 +197,7 @@ impl ContentManifest {
 			return Err(GMAError::NoEntries);
 		}
 		entries.sort_unstable_by(|a, b| a.archive_path.cmp(&b.archive_path));
-		Ok(Self { entries, ignored })
+		Ok(Self { entries })
 	}
 
 	pub fn into_preview(self) -> (Vec<GMAEntry>, u64) {
@@ -191,11 +213,6 @@ impl ContentManifest {
 			})
 			.collect();
 		(entries, size)
-	}
-
-	/// How many files the custom patterns leave out, besides the ones that are always left out
-	pub fn ignored(&self) -> usize {
-		self.ignored
 	}
 
 	pub(crate) fn entries(&self) -> &[ContentEntry] {
@@ -238,12 +255,35 @@ pub(super) mod tests {
 		let ignore = vec!["lua/skip.lua".to_owned(), "*.exe".to_owned(), "*.md".to_owned()];
 		let manifest = ContentManifest::build(&root.join(""), &ignore, || false).unwrap();
 		assert_eq!(manifest.entries[0].source_path, root.join("LUA/Nested/Test.LUA"));
-		assert_eq!(manifest.ignored(), 2);
+		assert_eq!(count_ignored(&root, &ignore).unwrap(), 2);
 		let (preview, size) = manifest.into_preview();
 		assert_eq!(preview.len(), 1);
 		assert_eq!(preview[0].path, "lua/nested/test.lua");
 		assert_eq!(preview[0].size, 4);
 		assert_eq!(size, 4);
+	}
+
+	#[test]
+	fn skips_ignored_folders_without_reading_them() {
+		let directory = tempfile::tempdir().unwrap();
+		let (root, outside) = (directory.path().join("root"), directory.path().join("outside"));
+		for path in ["lua/keep.lua", "Reference/Nested/a.exe", "Reference/notes.md", "lua/dev/b.lua", "lua/part/c.lua", ".git/config"] {
+			let path = root.join(path);
+			fs::create_dir_all(path.parent().unwrap()).unwrap();
+			fs::write(path, b"test").unwrap();
+		}
+		let ignore = ["reference/*", "lua/dev", "part"].map(str::to_owned);
+		assert_eq!(count_ignored(&root, &ignore).unwrap(), 2);
+
+		// A broken link fails the scan of any folder that is read.
+		fs::create_dir(&outside).unwrap();
+		for folder in ["Reference/Nested", "lua/dev", ".git"] {
+			link_directory(&outside, &root.join(folder).join("broken"));
+		}
+		fs::remove_dir(&outside).unwrap();
+		let (preview, _) = ContentManifest::build(&root, &ignore, || false).unwrap().into_preview();
+		assert_eq!(preview.iter().map(|entry| entry.path.as_str()).collect::<Vec<_>>(), ["lua/keep.lua", "lua/part/c.lua"]);
+		assert!(matches!(ContentManifest::build(&root, &ignore[..1], || false), Err(GMAError::IOError(_))));
 	}
 
 	#[test]

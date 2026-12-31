@@ -387,10 +387,11 @@
 		checkingChanges = !!$updatingAddon;
 		tippyFollow(pathInputContainer, null);
 		if (reread || addonJsonPath !== path) {
+			ignoredCount = 0;
 			await loadAddonJson(path, current);
 			if (!current()) return;
 		}
-		return invoke('verify_whitelist', { path, addonIgnore }).then(([entries, size, ignored]) => {
+		return invoke('verify_whitelist', { path, addonIgnore }).then(([entries, size]) => {
 			if (!current()) return;
 			pathPending = false;
 			validatedPath = path;
@@ -398,7 +399,12 @@
 
 			$gmaEntries = entries;
 			gmaSize = size;
-			ignoredCount = ignored;
+			invoke('total_ignored_files', { path, addonIgnore }).then(count => {
+				if (current()) ignoredCount = count;
+			}, error => {
+				console.warn('Could not count the ignored files:', error);
+				if (current()) ignoredCount = 0;
+			});
 
 			pathFailMessage = null;
 			rejectedFiles = null;
