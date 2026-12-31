@@ -30,6 +30,13 @@ export interface Translation {
 /** Texts by Steam language code. */
 export type Translations = Record<string, Translation>;
 
+/** `FileChanges` in steam/upload_records.rs */
+export interface FileChanges {
+	changed: number;
+	added: number;
+	removed: number;
+}
+
 /** `ExtractDestination` in gma/extract.rs */
 export type ExtractDestination = 'Temp' | 'Downloads' | 'Addons' | { Directory: string } | { NamedDirectory: string };
 

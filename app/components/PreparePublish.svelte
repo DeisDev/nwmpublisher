@@ -41,6 +41,8 @@
 	import { Steam } from '../steam';
 	import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
 	import { publisherPresence } from '../discord.js';
+	import { ADDON_TAGS, ADDON_TYPES, DESCRIPTION_MAX_BYTES, NO_TYPE, byteLength, descriptionProblem, gmaNameFromTitle, readWorkshopTags, tagKey, titleProblem } from '../addon-details';
+	import { hasFileChanges, updateMode } from '../update-mode';
 
 	$: publisherPresence.set($preparePublish ? ($updatingAddon ? 'editing_addon' : 'preparing_addon') : null);
 	onDestroy(() => publisherPresence.set(null));
@@ -122,7 +124,7 @@
 	let folderIgnore = [];
 	let ignoredCount = 0;
 	let addonJsonPath = null;
-	const noDetails = { title: '', addonType: 'default', tags: '' };
+	const noDetails = { title: '', addonType: NO_TYPE, tags: '' };
 	let filledDetails = noDetails;
 
 	let titleInput;
@@ -142,19 +144,14 @@
 	let publishModeOpen = false;
 	let publishActions;
 	let publishModeButton;
-	const titleMaxBytes = 128;
-	const descriptionMaxBytes = 7999;
-	const descriptionEncoder = new TextEncoder();
 	let activeTab = 'files';
 	let editorHistoryKey = 0;
 	let ignoreOpen = false;
 	$: patternCount = ignoreGlobs.length + folderIgnore.length + addonIgnore.length;
 	const tabs = ['files', 'description', 'changelog', 'settings'];
 	$: editorText = translationLanguage ? translation?.description ?? '' : description;
-	$: descriptionBytes = descriptionEncoder.encode(editorText).length;
-	$: titleError = descriptionEncoder.encode(title.trim()).length > titleMaxBytes ? 'ERR_TITLE_TOO_LONG'
-		: title.includes('\0') ? 'ERR_TITLE_CONTAINS_NUL'
-		: $updatingAddon && !title.trim() ? 'ERR_TITLE_EMPTY' : null;
+	$: descriptionBytes = byteLength(editorText);
+	$: titleError = titleProblem(title, !!$updatingAddon);
 	$: canUpdateTitle = !!$updatingAddon && titleError === null && title.trim() !== savedTitle.trim();
 	$: canUpdateDescription = !!$updatingAddon && descriptionTouched && descriptionError === null
 		&& description !== ($updatingAddon.description ?? '');
@@ -168,19 +165,15 @@
 	let originalTags = null;
 	let publishedIcon = null;
 	let changelogEdited = false;
-	const tagKey = (type, tags) => [type, ...tags.filter(Boolean).sort()].join();
 	$: if (!$preparePublish) manualMode = null;
-	$: filesChanged = !!uploadChanges && uploadChanges.changed + uploadChanges.added + uploadChanges.removed > 0;
-	$: needsPackage = filesChanged || iconBusy || (selectedIcon && selectedIcon !== publishedIcon)
+	$: filesChanged = hasFileChanges(uploadChanges);
+	$: packageChanged = iconBusy || (!!selectedIcon && selectedIcon !== publishedIcon)
 		|| (changelogEdited && changes.trim().length > 0) || tagKey(addonType, chosenAddonTags) !== originalTags;
 	$: detailsChanged = canUpdateTitle || canUpdateDescription || hasTranslations || titleError !== null || descriptionError !== null || translationsInvalid !== null;
-	// Without a folder there are no files to upload, so changed details are sent by themselves.
-	$: smartMode = !uploadChanges ? ((!pathValue || pathMissing) && detailsChanged ? 'description' : null) : needsPackage ? 'package'
-		: detailsChanged ? 'description' : 'none';
-	$: updateMode = manualMode ?? smartMode ?? publishMode;
+	$: mode = updateMode({ chosen: manualMode, saved: publishMode, fileChanges: uploadChanges, hasFolder: !!pathValue && !pathMissing, packageChanged, detailsChanged });
 	$: waitingForChanges = !packageOnly && !!$updatingAddon && checkingChanges && !manualMode;
-	$: nothingToUpdate = !packageOnly && !!$updatingAddon && updateMode === 'none';
-	$: descriptionOnly = !packageOnly && !!$updatingAddon && updateMode === 'description';
+	$: nothingToUpdate = !packageOnly && !!$updatingAddon && mode === 'none';
+	$: descriptionOnly = !packageOnly && !!$updatingAddon && mode === 'description';
 	$: canSubmit = !savingPublishMode && !changelogSettingsBusy && !waitingForChanges && !nothingToUpdate && (descriptionOnly
 		? titleError === null && descriptionError === null && !translationsBusy && (canUpdateTitle || canUpdateDescription || hasTranslations)
 		: readyForPublish && (packageOnly || (titleError === null && !iconBusy && !changelogBusy && descriptionError === null && !translationsBusy)));
@@ -284,9 +277,7 @@
 	function onDescriptionInput(event) {
 		description = event.detail;
 		descriptionTouched = true;
-		descriptionError = descriptionEncoder.encode(description).length > descriptionMaxBytes
-			? 'ERR_DESCRIPTION_TOO_LONG'
-			: description.includes('\0') ? 'ERR_DESCRIPTION_CONTAINS_NUL' : null;
+		descriptionError = descriptionProblem(description);
 		checkForm();
 	}
 
@@ -505,16 +496,6 @@
 		}
 	}
 
-	// Keeps the suggested .gma name in the same shape the backend accepts
-	function gmaNameFromTitle(title) {
-		return title
-			.replace(/[/\\:*?"<>|]/g, '')
-			.replace(/\s+/g, ' ')
-			.trim()
-			.replace(/\.+$/, '')
-			.trim();
-	}
-
 	function onTitleChanged() {
 		title = titleInput.value;
 		if (!gmaNameTouched && gmaNameInput) {
@@ -536,8 +517,6 @@
 
 	let tagChoiceContainer;
 	let chosenAddonTags = [null, null, null];
-	const addonTags = ['fun', 'roleplay', 'scenic', 'movie', 'realism', 'cartoon', 'water', 'comic', 'build'];
-	const addonTypes = ['ServerContent', 'gamemode', 'map', 'weapon', 'vehicle', 'npc', 'tool', 'effects', 'model', 'entity'];
 	function tagChosen() {
 		const chosen = [];
 		tagChoiceContainer.querySelectorAll(':scope > .tag-choice').forEach((choice, i) => {
@@ -797,7 +776,6 @@
 		}
 	}
 
-	const tagSearchMax = Math.max(addonTypes.length, addonTags.length);
 	onMount(() => updatingAddon.subscribe(async updatingAddon => {
 		const session = ++addonSession;
 		pathRequest++;
@@ -840,32 +818,9 @@
 			return;
 		}
 
-		addonTypeInput.value = 'default';
-		addonTypeInput = addonTypeInput;
-
-		chosenAddonTags = [null, null, null];
-		let chosen = 0;
-		for (let i = 0; i < updatingAddon.tags.length; i++) {
-			if (updatingAddon.tags[i] === 'ServerContent') {
-				addonTypeInput.value = 'ServerContent';
-				addonTypeInput = addonTypeInput;
-				continue;
-			}
-			if (updatingAddon.tags[i] === 'Addon') continue;
-
-			const tag = updatingAddon.tags[i].toLowerCase();
-			let search = -1;
-			while (++search < tagSearchMax) {
-				if (addonTags[search] === tag) {
-					chosenAddonTags[chosen++] = tag;
-				} else if (addonTypes[search] === tag) {
-					addonTypeInput.value = tag;
-					addonTypeInput = addonTypeInput;
-				}
-			}
-		}
-		chosenAddonTags = chosenAddonTags;
-		addonType = addonTypeInput.value;
+		const published = readWorkshopTags(updatingAddon.tags);
+		addonTypeInput.value = addonType = published.type;
+		chosenAddonTags = published.tags;
 		originalTags = tagKey(addonType, chosenAddonTags);
 
 		titleInput.value = title = savedTitle = updatingAddon.title;
@@ -967,7 +922,7 @@
 
 		<select id="addon-type" bind:this={addonTypeInput} on:blur={checkForm} on:change={checkForm}>
 			<option value="default" selected hidden disabled>{$_('addon_type')}</option>
-			{#each addonTypes as addonType}
+			{#each ADDON_TYPES as addonType}
 				<option value={addonType}>{$_('addon_types.' + addonType)}</option>
 			{/each}
 		</select>
@@ -975,7 +930,7 @@
 		<div id="addon-tags" bind:this={tagChoiceContainer}>
 			<select on:change={tagChosen} class="tag-choice" value={chosenAddonTags[0] ?? 'default'}>
 				<option value="default">{$_('tag_1')}</option>
-				{#each addonTags as tag}
+				{#each ADDON_TAGS as tag}
 					{#if chosenAddonTags.findIndex(choice => choice === tag) === -1}
 						<option value={tag}>{$_('addon_tags.' + tag)}</option>
 					{:else}
@@ -985,7 +940,7 @@
 			</select>
 			<select on:change={tagChosen} class="tag-choice" value={chosenAddonTags[1] ?? 'default'}>
 				<option value="default">{$_('tag_2')}</option>
-				{#each addonTags as tag}
+				{#each ADDON_TAGS as tag}
 					{#if chosenAddonTags.findIndex(choice => choice === tag) === -1}
 						<option value={tag}>{$_('addon_tags.' + tag)}</option>
 					{:else}
@@ -995,7 +950,7 @@
 			</select>
 			<select on:change={tagChosen} class="tag-choice" value={chosenAddonTags[2] ?? 'default'}>
 				<option value="default">{$_('tag_3')}</option>
-				{#each addonTags as tag}
+				{#each ADDON_TAGS as tag}
 					{#if chosenAddonTags.findIndex(choice => choice === tag) === -1}
 						<option value={tag}>{$_('addon_tags.' + tag)}</option>
 					{:else}
@@ -1070,7 +1025,7 @@
 		</div>
 		<div id="publish-panel-description" class="workspace-panel" role="tabpanel" aria-labelledby="publish-tab-description" tabindex="0" hidden={activeTab !== 'description'}>
 			<TranslationPicker bind:this={translationPicker} addonId={$updatingAddon?.id ?? null} contentPath={pathValue || null} active={$preparePublish} disabled={$isPublishing} bind:language={translationLanguage} bind:drafts={translationDrafts} bind:current={translation} bind:languageName={translationName} bind:descriptionError={translationDescriptionError} bind:busy={translationsBusy} bind:invalid={translationsInvalid}/>
-			<BBCodeEditor bind:this={descriptionEditor} id="description" label={translationLanguage ? $_('translation_description', { values: { language: translationName } }) : $_('workshop_description')} value={editorText} on:input={onEditorInput} convertPaste={convertDescriptionPaste} importLabel={$_('addon_document.import', { values: { file: 'README.md' } })} importDisabled={!pathValue || importingReadme} on:import={importReadme} disabled={$isPublishing || (!!translationLanguage && !translation)} error={translationLanguage ? translationDescriptionError : descriptionError} help={translationLanguage ? '' : $_('workshop_description_help')} size={$_('workshop_description_size', { values: { bytes: descriptionBytes, max: descriptionMaxBytes } })} active={$preparePublish && activeTab === 'description'} historyKey={`${editorHistoryKey}:${translationLanguage}`}/>
+			<BBCodeEditor bind:this={descriptionEditor} id="description" label={translationLanguage ? $_('translation_description', { values: { language: translationName } }) : $_('workshop_description')} value={editorText} on:input={onEditorInput} convertPaste={convertDescriptionPaste} importLabel={$_('addon_document.import', { values: { file: 'README.md' } })} importDisabled={!pathValue || importingReadme} on:import={importReadme} disabled={$isPublishing || (!!translationLanguage && !translation)} error={translationLanguage ? translationDescriptionError : descriptionError} help={translationLanguage ? '' : $_('workshop_description_help')} size={$_('workshop_description_size', { values: { bytes: descriptionBytes, max: DESCRIPTION_MAX_BYTES } })} active={$preparePublish && activeTab === 'description'} historyKey={`${editorHistoryKey}:${translationLanguage}`}/>
 		</div>
 		<div id="publish-panel-changelog" class="workspace-panel" role="tabpanel" aria-labelledby="publish-tab-changelog" tabindex="0" hidden={activeTab !== 'changelog'}>
 			<ChangelogEditor bind:this={changelogEditor} {addonIgnore} addonId={$updatingAddon?.id ?? null} contentPath={pathValue || null} bind:value={changes} bind:busy={changelogBusy} bind:invalid={changelogInvalid} bind:edited={changelogEdited} disabled={$isPublishing} active={$preparePublish} editorActive={activeTab === 'changelog'}/>
