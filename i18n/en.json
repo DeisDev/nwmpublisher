@@ -1258,6 +1258,60 @@
 	"ignored_for_convenience": "This file pattern is ignored by default.",
 	"addon_json_failed": "Could not read addon.json: {error}",
 	"addon_json_pattern": "From this addon's addon.json. Click to stop ignoring it this time.",
+	"shortcuts": {
+		"title": "Keyboard shortcuts",
+		"tooltip": "Keyboard shortcuts ({key})",
+		"keys": {
+			"ctrl": "Ctrl",
+			"shift": "Shift",
+			"alt": "Alt",
+			"escape": "Esc",
+			"enter": "Enter",
+			"space": "Space",
+			"delete": "Delete",
+			"home": "Home",
+			"end": "End",
+			"page_up": "Page Up",
+			"page_down": "Page Down"
+		},
+		"general": {
+			"title": "Everywhere",
+			"show": "Show or hide this list",
+			"search": "Search this page or addon",
+			"clear": "Clear the search, or close"
+		},
+		"lists": {
+			"title": "Lists",
+			"move": "Move",
+			"page": "Move one screen",
+			"ends": "First or last item",
+			"open": "Open",
+			"menu": "Show more actions",
+			"select_all": "Select all",
+			"select": "Select (Installed Addons)",
+			"select_range": "Select several",
+			"remove": "Delete or unsubscribe (Installed Addons)"
+		},
+		"browse": {
+			"title": "Browse Workshop",
+			"quick_look": "Quick look",
+			"back": "Go back"
+		},
+		"editor": {
+			"title": "Description and changelog",
+			"format": "Bold, italic, underline",
+			"link": "Link",
+			"suggest": "Suggest tags",
+			"undo": "Undo",
+			"redo": "Redo"
+		},
+		"images": {
+			"title": "Image viewer",
+			"image": "Previous or next image",
+			"zoom": "Zoom",
+			"fit": "Reset zoom"
+		}
+	},
 	"file_browser": "File Browser",
 	"file_browser_search": "Search files",
 	"file_browser_no_matches": "No files match your search.",
